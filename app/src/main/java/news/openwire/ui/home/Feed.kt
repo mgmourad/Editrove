@@ -234,7 +234,7 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
             val density = androidx.compose.ui.platform.LocalDensity.current
             val style = if (!wide) base else {
                 val w = remember(maxWidth, AppFonts.primary) { measurer.measure("Editrove", base.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
-                val k = with(density) { maxWidth.toPx() } * 0.98f / w
+                val k = with(density) { maxWidth.toPx() } * 0.62f / w
                 base.copy(fontSize = 46.sp * k, lineHeight = 46.sp * k * 1.02f)
             }
             Column(Modifier.fillMaxWidth()) {

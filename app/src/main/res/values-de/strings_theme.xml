@@ -29,4 +29,14 @@
     <string name="audio_open">Artikel öffnen</string>
     <string name="audio_now_reading">Wird vorgelesen</string>
     <string name="narration_via">Wie %1$s berichtet.</string>
+    <string name="ag_tap_t">Tippe auf eine Geschichte</string>
+    <string name="ag_tap_b">Jede Geschichte in Audio-Nachrichten kann vorgelesen werden. Tippe sie an: Ein Play-Zeichen blinkt auf, und sie wird mit Stimme und Tempo deines Briefings vorgelesen.</string>
+    <string name="ag_load_t">Die Geschichte wird geholt</string>
+    <string name="ag_load_b">Während der Text geladen wird, dreht sich ein Kreisel in der Mitte der Karte. Hinter einer Bezahlschranke wird dieselbe Geschichte von einem anderen Medium gelesen – mit Nennung der Quelle.</string>
+    <string name="ag_play_t">Mitlesen</string>
+    <string name="ag_play_b">Die laufende Geschichte leuchtet in der Farbe des Designs und füllt sich beim Vorlesen dunkler. Die Wellenform folgt der Stimme Wort für Wort; ein Lautsprecher sitzt in der Ecke.</string>
+    <string name="ag_pause_t">Pause, Stopp oder Öffnen</string>
+    <string name="ag_pause_b">Erneut tippen pausiert (ein Pause-Zeichen blinkt); noch einmal tippen setzt am selben Satz fort. Neben Merken und Gefällt mir: Stopp beendet, Öffnen zeigt den ganzen Artikel.</string>
+    <string name="ag_mini_t">Weiterscrollen</string>
+    <string name="ag_mini_b">Scrolle weiter, und ein kleiner Player begleitet dich: Pause oder Wiedergabe, Fortschritt oder Stopp.</string>
 </resources>

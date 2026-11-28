@@ -382,6 +382,17 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     },
                 ) { news.openwire.delivery.DeliveryCheck.showing = false; news.openwire.delivery.DeliveryCheck.markChecked(deliveryCtx) }
             }
+            // The first visit to Audio News: how to listen, with screenshots (once).
+            run {
+                val ctx = LocalContext.current
+                var audioGuide by remember { mutableStateOf(news.openwire.guide.AudioGuide.due(ctx)) }
+                if (audioGuide && shownTab == NavTab.AUDIO && whatsNew == null && !news.openwire.guide.Guide.showing && !sheetOpen) {
+                    news.openwire.guide.FeatureTourScreen(
+                        onDone = { audioGuide = false; news.openwire.guide.AudioGuide.markSeen(ctx) },
+                        only = news.openwire.guide.AudioGuide.slides,
+                    )
+                }
+            }
             // The welcome tour sits over everything, Settings included (first launch, or replayed from the guide).
             if (news.openwire.guide.Guide.showing) {
                 val ctx = LocalContext.current

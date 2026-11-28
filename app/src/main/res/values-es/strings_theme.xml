@@ -29,4 +29,14 @@
     <string name="audio_open">Abrir artículo</string>
     <string name="audio_now_reading">Leyendo ahora</string>
     <string name="narration_via">Según informa %1$s.</string>
+    <string name="ag_tap_t">Toca una historia para escucharla</string>
+    <string name="ag_tap_b">Cada historia de Noticias en audio se puede leer en voz alta. Tócala: un signo de reproducción parpadea y se lee con la voz y la velocidad de tu resumen.</string>
+    <string name="ag_load_t">Obteniendo la historia</string>
+    <string name="ag_load_b">Mientras se descarga el texto, un indicador gira en el centro de la tarjeta. Si hay muro de pago, se lee la misma historia de otro medio y el narrador dice de quién es.</string>
+    <string name="ag_play_t">Sigue la lectura</string>
+    <string name="ag_play_b">La historia en curso se ilumina con el color del tema y se rellena con un tono más intenso a medida que se lee. La onda sigue la voz palabra por palabra; un altavoz aparece en su esquina.</string>
+    <string name="ag_pause_t">Pausar, detener o abrir</string>
+    <string name="ag_pause_b">Toca de nuevo para pausar (parpadea un signo de pausa) y otra vez para seguir desde la misma frase. Junto a guardar y me gusta: Detener la termina, Abrir muestra el artículo completo.</string>
+    <string name="ag_mini_t">Sigue desplazándote</string>
+    <string name="ag_mini_b">Al desplazarte, un pequeño reproductor te acompaña: pausa o reproduce, mira el progreso o detén.</string>
 </resources>

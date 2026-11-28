@@ -29,4 +29,14 @@
     <string name="audio_open">Ouvrir l\'article</string>
     <string name="audio_now_reading">En lecture</string>
     <string name="narration_via">Selon %1$s.</string>
+    <string name="ag_tap_t">Touchez un article pour l\'écouter</string>
+    <string name="ag_tap_b">Chaque article des Infos audio peut être lu à voix haute. Touchez-en un : un signe lecture clignote et il est lu avec la voix et la vitesse de votre briefing.</string>
+    <string name="ag_load_t">Récupération de l\'article</string>
+    <string name="ag_load_b">Pendant le chargement du texte, un indicateur tourne au centre de la carte. Derrière un paywall, le même sujet est lu chez un autre média, et le narrateur cite sa source.</string>
+    <string name="ag_play_t">Suivez la lecture</string>
+    <string name="ag_play_b">L\'article en cours s\'éclaire de la couleur du thème et se remplit d\'une teinte plus soutenue au fil de la lecture. L\'onde suit la voix mot à mot ; un haut-parleur s\'affiche dans le coin.</string>
+    <string name="ag_pause_t">Pause, arrêt ou ouverture</string>
+    <string name="ag_pause_b">Touchez à nouveau pour mettre en pause (un signe pause clignote), puis encore pour reprendre à la même phrase. À côté d\'enregistrer et j\'aime : Arrêter met fin, Ouvrir affiche l\'article complet.</string>
+    <string name="ag_mini_t">Continuez à défiler</string>
+    <string name="ag_mini_b">Faites défiler : un petit lecteur vous suit pour mettre en pause, voir la progression ou arrêter.</string>
 </resources>

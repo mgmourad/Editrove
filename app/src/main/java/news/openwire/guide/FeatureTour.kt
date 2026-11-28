@@ -129,13 +129,31 @@ object FeatureTour {
 }
 
 /**
+ * How to listen on Audio News, with screenshots: shown the first time the Audio page is
+ * opened (and never again).
+ */
+object AudioGuide {
+    val slides = listOf(
+        TourSlide("a_tap", R.string.ft_k_listen, R.string.ag_tap_t, R.string.ag_tap_b, glow = Amber400),
+        TourSlide("a_loading", R.string.ft_k_listen, R.string.ag_load_t, R.string.ag_load_b, glow = Amber400),
+        TourSlide("a_playing", R.string.ft_k_listen, R.string.ag_play_t, R.string.ag_play_b, glow = Amber400),
+        TourSlide("a_pause", R.string.ft_k_listen, R.string.ag_pause_t, R.string.ag_pause_b, glow = Amber400),
+        TourSlide("a_mini", R.string.ft_k_listen, R.string.ag_mini_t, R.string.ag_mini_b, glow = Amber400),
+    )
+
+    private const val PREFS = "audio_guide"
+    fun due(context: Context): Boolean = !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("seen", false)
+    fun markSeen(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("seen", true).apply()
+}
+
+/**
  * The feature tour: one slide per feature with a real screenshot, what it does and where to find
  * it. On a big screen the shot sits beside the words; on a phone, above them.
  */
 @Composable
-fun FeatureTourScreen(onDone: () -> Unit) {
+fun FeatureTourScreen(onDone: () -> Unit, only: List<TourSlide>? = null) {
     val context = LocalContext.current
-    val slides = remember { FeatureTour.slidesFor(context) }
+    val slides = remember(only) { only ?: FeatureTour.slidesFor(context) }
     val g = Glass
     val pager = rememberPagerState { slides.size }
     val scope = rememberCoroutineScope()

@@ -1,0 +1,472 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package news.openwire.ui.home
+
+import android.content.Context
+import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
+import news.openwire.R
+import news.openwire.domain.model.Article
+import news.openwire.i18n.tr
+import news.openwire.ui.theme.Glass
+import news.openwire.ui.theme.PillShape
+import java.util.Locale
+
+/**
+ * Reads one story aloud (the Audio page: tap a story to hear it). The publisher's text is read
+ * with the briefing's voice and speed; it pauses where it is and picks up from the same
+ * sentence. Word by word it reports where it is (the card's progress) and how loud the word
+ * is likely to be (the card's waveform), from the speech engine's own word timings: nothing
+ * listens to the microphone or the audio output.
+ */
+class StoryNarrator(
+    context: Context,
+    private val prefs: () -> news.openwire.domain.model.BriefingPrefs,
+    private val extractor: news.openwire.data.remote.ArticleTextExtractor?,
+    private val briefing: () -> BriefingPlayer,
+    /** The edition's country, for finding a paywalled story at another outlet. */
+    private val country: () -> String = { "US" },
+) {
+    private val app = context.applicationContext
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+
+    /** The story loaded (playing or paused), or null. */
+    var current by mutableStateOf<Article?>(null)
+        private set
+    var playing by mutableStateOf(false)
+        private set
+    /** The story's text is on its way, or the voice hasn't started yet. */
+    var loading by mutableStateOf(false)
+        private set
+    /** How much of the story has been read, 0–1. */
+    var progress by mutableFloatStateOf(0f)
+        private set
+    /** When the word being spoken started (elapsed ms), how strong it is (0–1) and how long it lasts. */
+    var wordAt by mutableLongStateOf(0L)
+        private set
+    var wordLevel by mutableFloatStateOf(0f)
+        private set
+    var wordMs by mutableLongStateOf(300L)
+        private set
+    /** Whether the playing story's card is on screen (else the mini player shows). */
+    var cardOnScreen by mutableStateOf(false)
+        internal set
+
+    val active: Boolean get() = current != null
+
+    private var ready = false
+    private var session = 0
+    private var chunks: List<String> = emptyList()
+    private var offsets: IntArray = IntArray(0)
+    private var total = 1
+    /** Where to pick up: the chunk and the character the last word started at. */
+    private var chunkIndex = 0
+    private var charInChunk = 0
+    private var job: kotlinx.coroutines.Job? = null
+
+    private val tts: TextToSpeech = TextToSpeech(app, { status -> ready = status == TextToSpeech.SUCCESS }, news.openwire.i18n.VoiceSetup.engine(app)).apply {
+        setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+            override fun onStart(utteranceId: String?) {
+                val u = parse(utteranceId) ?: return
+                scope.launch { if (u.session == session) loading = false }
+            }
+            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                val u = parse(utteranceId) ?: return
+                scope.launch {
+                    if (u.session != session) return@launch
+                    val at = u.base + start
+                    chunkIndex = u.chunk; charInChunk = at
+                    progress = ((offsets.getOrElse(u.chunk) { 0 } + at).toFloat() / total).coerceIn(0f, 1f)
+                    val word = chunks.getOrNull(u.chunk)?.let { c -> c.substring(at.coerceAtMost(c.length), (u.base + end).coerceAtMost(c.length)) }.orEmpty()
+                    val letters = word.count { it.isLetterOrDigit() }
+                    // Longer and stressed words carry more energy; short function words less.
+                    wordLevel = (0.35f + 0.65f * (letters.coerceAtMost(10) / 10f)) * (if (word.any { it.isUpperCase() }) 1f else 0.9f)
+                    wordMs = ((letters * 62 + 90) / prefs().speed.coerceIn(0.5f, 2.5f)).toLong()
+                    wordAt = SystemClock.elapsedRealtime()
+                }
+            }
+            override fun onDone(utteranceId: String?) {
+                val u = parse(utteranceId) ?: return
+                if (u.chunk == chunks.lastIndex) scope.launch { if (u.session == session) finish() }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onError(utteranceId: String?) {
+                val u = parse(utteranceId) ?: return
+                if (u.chunk == chunks.lastIndex) scope.launch { if (u.session == session) finish() }
+            }
+        })
+    }
+
+    private data class U(val session: Int, val chunk: Int, val base: Int)
+    private fun parse(id: String?): U? = id?.split(':')?.takeIf { it.size == 4 && it[0] == "n" }?.let {
+        U(it[1].toIntOrNull() ?: return null, it[2].toIntOrNull() ?: return null, it[3].toIntOrNull() ?: return null)
+    }
+
+    /** Tap on a story: start it, or pause / resume it when it's the one loaded. */
+    fun toggle(a: Article) {
+        if (current?.id == a.id) { if (playing) pause() else resume() } else play(a)
+    }
+
+    fun play(a: Article) {
+        stop()
+        briefing().let { if (it.active) it.stop() }
+        current = a
+        playing = true
+        loading = true
+        progress = 0f
+        val s = session
+        job = scope.launch {
+            // The publisher's text; behind a paywall (or too short to read), the same story from another outlet.
+            val c = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val own = a.originalUrl?.let { url -> runCatching { extractor?.extract(url, a.title) }.getOrNull() }
+                if (own != null && !own.partial && own.text.length >= 600) own
+                else runCatching { extractor?.fromOtherOutlets(a.title, a.originalUrl, country()) }.getOrNull() ?: own
+            }
+            if (s != session) return@launch
+            val text = buildString {
+                append(a.title.trim().trimEnd('.')).append(". ")
+                a.source?.let { append(tr(R.string.narration_from, it)).append(" ") }
+                // Read from another outlet: say whose reporting it is.
+                c?.viaName?.takeIf { it.isNotBlank() && !it.equals(a.source, true) }?.let { append(tr(R.string.narration_via, it)).append(" ") }
+                val body = c?.text?.takeIf { it.length > 200 && !c.partial }
+                val deck = c?.description ?: a.summary
+                deck?.takeIf { it.isNotBlank() && body?.startsWith(it.take(40)) != true }?.let { append(it.trim()).append(" ") }
+                body?.let { append(it) }
+            }
+            val max = TextToSpeech.getMaxSpeechInputLength() - 200
+            chunks = text.split(SENTENCES).fold(mutableListOf(StringBuilder())) { acc, part ->
+                if (acc.last().length + part.length > max) acc.add(StringBuilder())
+                acc.last().append(part).append(' ')
+                acc
+            }.map { it.toString() }.filter { it.isNotBlank() }
+            offsets = IntArray(chunks.size).also { o -> var n = 0; chunks.forEachIndexed { i, c -> o[i] = n; n += c.length } }
+            total = chunks.sumOf { it.length }.coerceAtLeast(1)
+            kotlinx.coroutines.withTimeoutOrNull(6_000) { while (!ready) kotlinx.coroutines.delay(50) }
+            if (s != session) return@launch
+            val p = prefs()
+            tts.setSpeechRate(p.speed)
+            val lang = if (RX_ARABIC.containsMatchIn(a.title)) "ar" else news.openwire.domain.engine.Languages.effective(null)
+            val voices = runCatching { tts.voices }.getOrNull().orEmpty()
+            (p.voice?.let { name -> voices.firstOrNull { it.name == name && it.locale.language == lang } } ?: BriefingVoices.preferred(voices, lang))
+                ?.let { tts.voice = it } ?: run { tts.language = Locale(lang) }
+            speakFrom(0, 0)
+        }
+    }
+
+    private fun speakFrom(chunk: Int, char: Int) {
+        if (chunks.isEmpty()) return
+        val s = session
+        for (i in chunk until chunks.size) {
+            val base = if (i == chunk) char.coerceIn(0, chunks[i].length) else 0
+            tts.speak(chunks[i].substring(base), if (i == chunk) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "n:$s:$i:$base")
+        }
+    }
+
+    fun pause() {
+        if (!playing) return
+        playing = false
+        session++
+        runCatching { tts.stop() }
+    }
+
+    fun resume() {
+        if (playing || current == null) return
+        if (chunks.isEmpty()) { current?.let(::play); return }
+        playing = true
+        session++
+        speakFrom(chunkIndex, charInChunk)
+    }
+
+    fun stop() {
+        session++
+        job?.cancel()
+        runCatching { tts.stop() }
+        current = null
+        playing = false
+        loading = false
+        progress = 0f
+        chunks = emptyList()
+        chunkIndex = 0; charInChunk = 0
+    }
+
+    private fun finish() {
+        progress = 1f
+        stop()
+    }
+
+    fun shutdown() { stop(); tts.shutdown() }
+
+    private companion object {
+        val SENTENCES = Regex("(?<=[.!?])\\s+")
+        val RX_ARABIC = Regex("[\\u0600-\\u06FF]")
+    }
+}
+
+/** On the Audio page: the narrator, and opening a story (a tap plays it instead). */
+class StoryAudio(val narrator: StoryNarrator, val open: (Article) -> Unit)
+
+val LocalStoryAudio = staticCompositionLocalOf<StoryAudio?> { null }
+
+/**
+ * The playing story's card: tinted in the theme's accent, a deeper tint filling it from the
+ * leading edge as the story is read, a waveform drawn across it that moves with the voice,
+ * and a speaker label in its top corner. [outset] reaches past the card's padding (the
+ * Newspaper boxes pad their cells), [shape] is the card's own shape.
+ */
+fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset: Dp = 0.dp): Modifier = composed {
+    val audio = LocalStoryAudio.current ?: return@composed this
+    val n = audio.narrator
+    val on = n.current?.id == article.id
+    if (!on) return@composed this
+    val g = Glass
+    // The card is on screen while it's composed and inside the window.
+    DisposableEffect(article.id) { onDispose { if (n.current?.id == article.id) n.cardOnScreen = false } }
+    // One sample every 45 ms, newest at the trailing edge.
+    val samples = remember { FloatArray(SAMPLES) }
+    val clock = remember { mutableLongStateOf(0L) }
+    LaunchedEffect(article.id) {
+        var last = 0L
+        while (true) {
+            withFrameMillis { t ->
+                clock.longValue = t
+                if (t - last >= 45) {
+                    last = t
+                    System.arraycopy(samples, 1, samples, 0, SAMPLES - 1)
+                    samples[SAMPLES - 1] = if (n.playing) envelope(n) else samples[SAMPLES - 2] * 0.82f
+                }
+            }
+        }
+    }
+    val speaker = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeUp)
+    val square = g.paper
+    this
+        .onGloballyPositioned { c -> n.cardOnScreen = c.boundsInWindow().height > 48f }
+        .drawWithContent {
+            drawContent()
+            clock.longValue // redraw every frame
+            val o = outset.toPx()
+            val box = Size(size.width + 2 * o, size.height + 2 * o)
+            translate(-o, -o) {
+                val outline = shape.createOutline(box, layoutDirection, this)
+                val path = Path().apply {
+                    when (outline) {
+                        is Outline.Rectangle -> addRect(outline.rect)
+                        is Outline.Rounded -> addRoundRect(outline.roundRect)
+                        is Outline.Generic -> addPath(outline.path)
+                    }
+                }
+                clipPath(path) {
+                    // The tint, then the read part a good shade deeper (from the leading edge).
+                    drawRect(g.accent.copy(alpha = 0.24f), size = box)
+                    val p = n.progress
+                    val w = box.width * p
+                    if (w > 0f) {
+                        if (layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl) drawRect(g.accent.copy(alpha = 0.26f), topLeft = Offset(box.width - w, 0f), size = Size(w, box.height))
+                        else drawRect(g.accent.copy(alpha = 0.26f), size = Size(w, box.height))
+                    }
+                    // The waveform: a smooth, mirrored ribbon across the card that swells with each
+                    // word, the newest sound at the trailing edge; a softer, wider echo behind it.
+                    val mid = box.height / 2
+                    val maxH = box.height * 0.34f
+                    val pts = 48
+                    val ys = FloatArray(pts + 1) { i ->
+                        // Each point averages a few samples, so the line flows instead of stepping.
+                        val at = SAMPLES - 1 - ((pts - i) * (SAMPLES - 1) / pts)
+                        var sum = 0f; var k = 0
+                        for (j in (at - 2).coerceAtLeast(0)..(at + 2).coerceAtMost(SAMPLES - 1)) { sum += samples[j]; k++ }
+                        // Tapered at both ends so the ribbon fades in and out of the card's edges.
+                        val edge = kotlin.math.sin(Math.PI * i / pts).toFloat()
+                        (0.012f + sum / k) * edge
+                    }
+                    fun ribbon(scale: Float): Path = Path().apply {
+                        val dx = box.width / pts
+                        moveTo(0f, mid)
+                        for (i in 0..pts) {
+                            val x = i * dx; val y = mid - ys[i] * maxH * scale
+                            if (i == 0) lineTo(x, y) else {
+                                val px = (i - 1) * dx; val py = mid - ys[i - 1] * maxH * scale
+                                cubicTo(px + dx / 2, py, x - dx / 2, y, x, y)
+                            }
+                        }
+                        for (i in pts downTo 0) {
+                            val x = i * dx; val y = mid + ys[i] * maxH * scale
+                            if (i == pts) lineTo(x, y) else {
+                                val px = (i + 1) * dx; val py = mid + ys[i + 1] * maxH * scale
+                                cubicTo(px - dx / 2, py, x + dx / 2, y, x, y)
+                            }
+                        }
+                        close()
+                    }
+                    drawPath(ribbon(1.45f), g.accent.copy(alpha = 0.14f))
+                    drawPath(ribbon(1f), g.accent.copy(alpha = 0.30f))
+                    drawPath(ribbon(1f), g.accent.copy(alpha = 0.55f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+                    // The speaker label, top corner.
+                    val pad = 6.dp.toPx()
+                    val lw = 28.dp.toPx(); val lh = 22.dp.toPx()
+                    drawRoundRect(
+                        Color.Black.copy(alpha = 0.50f), topLeft = Offset(pad, pad), size = Size(lw, lh),
+                        cornerRadius = if (square) CornerRadius.Zero else CornerRadius(lh / 2, lh / 2),
+                    )
+                    val icon = 15.dp.toPx()
+                    translate(pad + (lw - icon) / 2, pad + (lh - icon) / 2) {
+                        with(speaker) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(Color.White)) }
+                    }
+                }
+            }
+        }
+}
+
+/** How loud the voice is now: the current word's swell (with a syllable flutter), quiet between words. */
+private fun envelope(n: StoryNarrator): Float {
+    if (n.loading) return 0.015f
+    val t = SystemClock.elapsedRealtime() - n.wordAt
+    val d = n.wordMs.coerceAtLeast(120)
+    if (t < 0 || t > d) return 0.01f + 0.02f * Math.random().toFloat()
+    val x = t.toFloat() / d
+    val swell = kotlin.math.sin(Math.PI * x).toFloat().let { kotlin.math.sqrt(it) }
+    val flutter = 0.72f + 0.28f * kotlin.math.abs(kotlin.math.sin(t / 55.0)).toFloat()
+    return (n.wordLevel * swell * flutter * (0.85f + 0.3f * Math.random().toFloat())).coerceIn(0f, 1f)
+}
+
+private const val SAMPLES = 160
+
+/** Stop and Open, after the save button on an Audio-page card (nothing elsewhere). */
+@Composable
+fun AudioCardButtons(article: Article, tint: Color = Glass.textPrimary.copy(alpha = 0.7f), background: Color = Color.Transparent, border: Color = Color.Transparent, padding: Dp = 6.dp, iconSize: Dp = 16.dp, gap: Dp = 0.dp) {
+    val audio = LocalStoryAudio.current ?: return
+    val on = audio.narrator.current?.id == article.id
+    if (gap > 0.dp) Spacer(Modifier.width(gap))
+    CardIcon(Icons.Filled.Stop, tr(R.string.audio_stop), if (on) Glass.accent else tint.copy(alpha = tint.alpha * 0.55f), background, border, padding, iconSize, enabled = on) { audio.narrator.stop() }
+    if (gap > 0.dp) Spacer(Modifier.width(gap))
+    CardIcon(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.audio_open), tint, background, border, padding, iconSize) { audio.open(article) }
+}
+
+@Composable
+private fun CardIcon(icon: ImageVector, label: String, tint: Color, background: Color, border: Color, padding: Dp, size: Dp, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.clip(PillShape).background(background).border(1.dp, border, PillShape).clickable(enabled = enabled, onClick = onClick).padding(padding),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, label, tint = tint, modifier = Modifier.size(size)) }
+}
+
+/** The app-wide story narrator. */
+@Composable
+fun rememberStoryNarrator(): StoryNarrator {
+    val context = LocalContext.current
+    return remember { (context.applicationContext as news.openwire.OpenWireApp).container.storyNarrator }
+}
+
+/** While a story plays and its card is off screen: the story, play/pause, its progress, stop. */
+@Composable
+fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp = 16.dp) {
+    val a = n.current
+    AnimatedVisibility(
+        a != null && !n.cardOnScreen,
+        enter = slideInVertically(springTween(420)) { it / 2 } + fadeIn(springTween(300)),
+        exit = slideOutVertically(springTween(320)) { it / 2 } + fadeOut(),
+        modifier = modifier,
+    ) {
+        val g = Glass
+        val story = a ?: n.current ?: return@AnimatedVisibility
+        Column(
+            Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = bottom).widthIn(max = 420.dp).fillMaxWidth()
+                .glassSurface(PillShape, fill = g.glassElevated, elevation = 18.dp),
+        ) {
+            Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.glowShadow(g.accent, 10.dp).size(40.dp).clip(CircleShape).background(g.accent).clickable { n.toggle(story) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        if (n.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        tr(if (n.playing) R.string.cd_pause_briefing else R.string.briefing_play), tint = g.onAccent, modifier = Modifier.size(20.dp),
+                    )
+                }
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        tr(R.string.audio_now_reading).uppercase() + "  ·  " + (story.source ?: story.domain).orEmpty().uppercase(),
+                        style = mono(9.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(story.title, style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(4.dp))
+                    Box(Modifier.height(16.dp)) { Waveform(n.playing) }
+                }
+                Spacer(Modifier.width(8.dp))
+                CardIcon(Icons.Filled.Stop, tr(R.string.audio_stop), g.textSecondary, Color.Transparent, Color.Transparent, 7.dp, 18.dp) { n.stop() }
+            }
+            // How far through the story.
+            Box(Modifier.padding(horizontal = 22.dp).padding(bottom = 6.dp).fillMaxWidth().height(2.dp).background(g.hairline)) {
+                Box(Modifier.fillMaxHeight().fillMaxWidth(n.progress).background(g.accent))
+            }
+        }
+    }
+}

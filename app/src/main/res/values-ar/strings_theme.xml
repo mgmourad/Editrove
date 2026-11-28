@@ -19,4 +19,14 @@
     <string name="font_sample_headline">مجلس المدينة يقرّ خطة لحديقة جديدة على ضفة النهر</string>
     <string name="font_sample_body">تضيف الخطة ثلاثة أميال من ممرات المشي على طول النهر وتُفتتح في الربيع المقبل، وفق ما قاله المسؤولون يوم الثلاثاء.</string>
     <string name="paper_edition">الطبعة اليومية</string>
+    <string name="page_discover">اكتشف</string>
+    <string name="page_audio">أخبار مسموعة</string>
+    <string name="page_saved">القصص المحفوظة</string>
+    <string name="slogan_discover">أهم قصص اليوم من كل الطبعات، مرتّبة في مكان واحد.</string>
+    <string name="slogan_audio">كل قصة تُقرأ بصوت عالٍ. انقر للاستماع، وانقر مجددًا للإيقاف المؤقت.</string>
+    <string name="slogan_saved">القصص التي احتفظت بها، بانتظارك.</string>
+    <string name="audio_stop">إيقاف القراءة</string>
+    <string name="audio_open">فتح المقال</string>
+    <string name="audio_now_reading">تُقرأ الآن</string>
+    <string name="narration_via">كما نقلت %1$s.</string>
 </resources>

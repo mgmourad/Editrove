@@ -81,6 +81,13 @@ class AppContainer(context: Context) {
         )
             .also { news.openwire.widget.WidgetSync.attach(context, it) }
     }
+    /** Reads one story aloud (the Audio page). A briefing starting stops it, and it stops a briefing. */
+    val storyNarrator: news.openwire.ui.home.StoryNarrator by lazy {
+        news.openwire.ui.home.StoryNarrator(
+            context, prefs = { settingsRepository.settings.value.briefing }, extractor = articleTextExtractor, briefing = { briefingPlayer },
+            country = { settingsRepository.settings.value.edition.country },
+        ).also { n -> briefingPlayer.addListener { if (briefingPlayer.playing && n.active) n.stop() } }
+    }
     val changelog: news.openwire.update.Changelog by lazy { news.openwire.update.Changelog(context) }
 
     /** Paywall routing with service health checks and fallbacks. */

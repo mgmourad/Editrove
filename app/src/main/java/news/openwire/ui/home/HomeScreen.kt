@@ -265,6 +265,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                                 )
                             }
                             PaneMiniPlayer(briefing, Modifier.align(Alignment.BottomCenter))
+                            StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }
@@ -299,6 +300,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                         )
                         Box(Modifier.align(Alignment.CenterEnd).width(1.dp).fillMaxHeight().background(Glass.hairline))
                         PaneMiniPlayer(briefing, Modifier.align(Alignment.BottomCenter))
+                        StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter))
                     }
                     if (tab != NavTab.LIVE) ReaderPane(
                         article = selected,
@@ -510,6 +512,7 @@ private fun CompactLayout(
         ) {
             FloatingPlayerPill(player, haze, Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp))
         }
+        StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter), bottom = if (Glass.paper) 78.dp else 100.dp)
         if (Glass.paper) PaperNavBar(shownTab, onSelectTab, Modifier.align(Alignment.BottomCenter))
         else BottomNavPill(
             selectedTab = shownTab,
@@ -658,9 +661,21 @@ private fun TabFeed(
             val top = (feeds[topic.id] as? FeedResult.Success)?.articles?.take(12)?.map { it.id }?.toSet().orEmpty()
             LaunchedEffect(topic.id, likedIds, top) { vm.buildForYou(topic.id, top) }
         }
+        // Audio page: a tap on a story reads it aloud (again: pause); its Open button opens it.
+        val narrator = rememberStoryNarrator()
+        val storyAudio = remember(narrator, onOpen) { StoryAudio(narrator, onOpen) }
+        val tapStory: (Article) -> Unit = if (t == NavTab.AUDIO) narrator::toggle else onOpen
+        CompositionLocalProvider(LocalStoryAudio provides if (t == NavTab.AUDIO) storyAudio else null) {
         EditorialGrid(stateFor(t), padding, Modifier.fillMaxSize(), columns = columns) {
             fullRow("masthead") {
-                Masthead(userSettings.edition.city, onEdition = { vm.openSettings() }, onSettings = { vm.openSettings() })
+                // Today carries the paper's name and edition; the other pages their own name and a line on what they hold.
+                val (title, slogan) = when (t) {
+                    NavTab.DISCOVER -> tr(R.string.page_discover) to tr(R.string.slogan_discover)
+                    NavTab.AUDIO -> tr(R.string.page_audio) to tr(R.string.slogan_audio)
+                    NavTab.SAVED -> tr(R.string.page_saved) to tr(R.string.slogan_saved)
+                    else -> "Editrove" to null
+                }
+                Masthead(userSettings.edition.city, onEdition = { vm.openSettings() }, onSettings = { vm.openSettings() }, title = title, slogan = slogan)
             }
             // The live bar: the latest from every topic shown, live coverage and breaking stories first.
             val tickerItems = news.openwire.ui.home.TickerFeed.build(topicsList.filter { it.isVisible }.map { tp ->
@@ -670,7 +685,7 @@ private fun TabFeed(
                 archive = archive,
                 articles = articles, category = category, compact = compact,
                 selectedId = ui.selectedId, savedIds = ui.savedIds, likedIds = ui.likedIds,
-                onOpen = onOpen, onToggleSaved = { vm.toggleSaved(it) }, onToggleLiked = { vm.toggleLiked(it) },
+                onOpen = tapStory, onToggleSaved = { vm.toggleSaved(it) }, onToggleLiked = { vm.toggleLiked(it) },
                 showTicker = ticker, sectionTitle = title, magazine = magazine,
                 marketWatch = ticker && topic.id == "BUSINESS",
                 ticker = tickerItems,
@@ -734,6 +749,7 @@ private fun TabFeed(
                 }
                 NavTab.LIVE, NavTab.OPINION -> Unit // drawn by their own screens above
             }
+        }
         }
         }
     }

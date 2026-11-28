@@ -150,9 +150,9 @@ fun Article.badgeLabel(): String? {
 
 /** "SUNDAY • NOV 15" / Editrove masthead with the edition pill and settings on the right. */
 @Composable
-fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier, title: String = "Editrove", slogan: String? = null) {
     val g = Glass
-    if (g.paper) { PaperMasthead(edition, onEdition, onSettings, modifier); return }
+    if (g.paper) { PaperMasthead(edition, onEdition, onSettings, modifier, title, slogan); return }
     val date = remember {
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE • MMM d", Locale.getDefault())).uppercase()
     }
@@ -162,7 +162,7 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(date, style = mono(11.sp, FontWeight.SemiBold, 0.18.em), color = g.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
-            Box(
+            if (slogan == null) Box(
                 modifier = Modifier
                     .widthIn(max = 220.dp)
                     .clip(PillShape)
@@ -189,7 +189,7 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
         val inkState = LocalPullInk.current
         val ink: Int by remember(inkState) { androidx.compose.runtime.derivedStateOf { (inkState.value * 5f).roundToInt() } }
         Text(
-            "Editrove",
+            title,
             style = if (ink == 0) serif(40.sp, FontWeight.Bold, lineHeight = 40.sp, tracking = (-0.02).em)
             else serif(40.sp, FontWeight(700 + ink * 20), lineHeight = 40.sp, tracking = (40 * -0.02f - 0.1f * ink).sp)
                 .copy(fontFamily = news.openwire.ui.theme.VariableType.headline(700 + ink * 20)),
@@ -198,6 +198,9 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
             softWrap = false,
             modifier = Modifier.padding(top = 6.dp),
         )
+        slogan?.let {
+            Text(it, style = serif(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary, modifier = Modifier.padding(top = 4.dp))
+        }
     }
 }
 
@@ -207,16 +210,17 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
  * edition on the dateline strip.
  */
 @Composable
-private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, modifier: Modifier) {
+private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, modifier: Modifier, title: String, slogan: String?) {
     val g = Glass
     val today = remember {
         java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL).format(LocalDate.now())
     }
     Column(modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            // Today: the edition (tap to change it). The other pages: the paper's name in the ear.
             Text(
-                edition.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = g.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clickable(onClick = onEdition).padding(vertical = 8.dp),
+                (if (slogan == null) edition else "Editrove").uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = g.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).then(if (slogan == null) Modifier.clickable(onClick = onEdition) else Modifier).padding(vertical = 8.dp),
             )
             androidx.compose.material3.Icon(
                 androidx.compose.material.icons.Icons.Outlined.Settings, contentDescription = tr(R.string.settings), tint = g.textSecondary,
@@ -232,9 +236,12 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
             val base = serif(46.sp, FontWeight.Black, lineHeight = 48.sp, tracking = (-0.02).em)
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val density = androidx.compose.ui.platform.LocalDensity.current
-            val style = if (!wide) base else {
+            val style = if (!wide) (if (title.length > 9) base.copy(fontSize = 38.sp, lineHeight = 42.sp) else base) else {
+                // Every page's name at the size "Editrove" takes, smaller only when a longer name wouldn't fit.
                 val w = remember(maxWidth, AppFonts.primary) { measurer.measure("Editrove", base.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
-                val k = with(density) { maxWidth.toPx() } * 0.62f / w
+                val tw = remember(maxWidth, AppFonts.primary, title) { measurer.measure(title, base.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
+                val px = with(density) { maxWidth.toPx() }
+                val k = minOf(px * 0.62f / w, px * 0.95f / tw)
                 base.copy(fontSize = 46.sp * k, lineHeight = 46.sp * k * 1.02f)
             }
             Column(Modifier.fillMaxWidth()) {
@@ -243,7 +250,7 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
                     Spacer(Modifier.height(10.dp))
                 }
                 Text(
-                    "Editrove",
+                    title,
                     style = style.let { if (ink == 0) it else it.copy(fontFamily = news.openwire.ui.theme.VariableType.headline(800 + ink * 20)) },
                     color = g.textPrimary, maxLines = 1, softWrap = false,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -259,6 +266,14 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
             Text(tr(R.string.paper_edition), style = mono(9.5.sp, FontWeight.Bold, 0.12.em), color = g.accent, maxLines = 1)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
+        // The page's line, set like the Analysis & Opinion pages' own.
+        slogan?.let {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                it, style = serif(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -517,7 +532,7 @@ fun LazyGridScope.feedItems(
     fullRow("hero-slides") {
         // The magazine card has its buttons bottom-right: dots go bottom-left, over the photo.
         LeadSlideshow(leads, dotsAtStart = magazine) { hero ->
-            Box(Modifier.landing(hero.id)) {
+            Box(Modifier.landing(hero.id).storyAudio(hero, Corner(BentoRadius))) {
                 if (magazine) LeadStoryCard(
                     article = hero.withArchive(state(hero)),
                     locked = state(hero) == ArchiveState.Locked,
@@ -597,7 +612,7 @@ private fun LazyGridScope.bento(
         key = { _, a -> a.id },
         span = { i0, _ -> GridItemSpan(spans[i0].coerceAtMost(maxLineSpan)) },
     ) { i0, article ->
-        Box(feedItemMotion().landing(article.id)) {
+        Box(feedItemMotion().landing(article.id).storyAudio(article, Corner(BentoRadius))) {
             BentoCard(
                 article = article.withArchive(state(article)),
                 locked = state(article) == ArchiveState.Locked,
@@ -887,6 +902,7 @@ fun HeroCard(
                     border = Color.White.copy(alpha = 0.20f),
                     padding = 8.dp,
                 )
+                AudioCardButtons(article, tint = Color.White, background = Color.Black.copy(alpha = 0.45f), border = Color.White.copy(alpha = 0.20f), padding = 8.dp, iconSize = 15.dp, gap = 6.dp)
             }
             Column(modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1016,6 +1032,7 @@ fun LeadStoryCard(
                     ShareButton(article, background = g.chipFill, padding = 8.dp, iconSize = 15.dp)
                     Spacer(Modifier.width(6.dp))
                     SpringToggle(saved, ToggleKind.BOOKMARK, { onToggleSaved(article) }, iconSize = 15.dp, background = g.chipFill, padding = 8.dp)
+                    AudioCardButtons(article, background = g.chipFill, padding = 8.dp, iconSize = 15.dp, gap = 6.dp)
                 }
             }
         }
@@ -1101,6 +1118,7 @@ fun BentoCard(
             SpringToggle(liked, ToggleKind.LIKE, { onToggleLiked(article) })
             ShareButton(article, tint = Glass.textPrimary.copy(alpha = 0.7f))
             SpringToggle(saved, ToggleKind.BOOKMARK, { onToggleSaved(article) })
+            AudioCardButtons(article)
         }
     }
 }

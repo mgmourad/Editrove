@@ -19,4 +19,14 @@
     <string name="font_sample_headline">Stadtrat billigt Plan für neuen Park am Flussufer</string>
     <string name="font_sample_body">Der Plan sieht fünf Kilometer Fußwege entlang des Flusses vor; eröffnet wird im nächsten Frühjahr, teilte die Stadt am Dienstag mit.</string>
     <string name="paper_edition">TAGESAUSGABE</string>
+    <string name="page_discover">Entdecken</string>
+    <string name="page_audio">Audio-Nachrichten</string>
+    <string name="page_saved">Gespeicherte Artikel</string>
+    <string name="slogan_discover">Die wichtigsten Geschichten des Tages aus jeder Ausgabe, an einem Ort gereiht.</string>
+    <string name="slogan_audio">Jede Geschichte vorgelesen. Antippen zum Hören, erneut antippen zum Pausieren.</string>
+    <string name="slogan_saved">Die Geschichten, die du behalten hast – sie warten auf dich.</string>
+    <string name="audio_stop">Vorlesen beenden</string>
+    <string name="audio_open">Artikel öffnen</string>
+    <string name="audio_now_reading">Wird vorgelesen</string>
+    <string name="narration_via">Wie %1$s berichtet.</string>
 </resources>

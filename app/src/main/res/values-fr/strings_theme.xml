@@ -19,4 +19,14 @@
     <string name="font_sample_headline">Le conseil municipal approuve un nouveau parc au bord du fleuve</string>
     <string name="font_sample_body">Le projet ajoute cinq kilomètres de promenades le long du fleuve et ouvrira au printemps prochain, a annoncé la mairie mardi.</string>
     <string name="paper_edition">ÉDITION DU JOUR</string>
+    <string name="page_discover">Découvrir</string>
+    <string name="page_audio">Infos audio</string>
+    <string name="page_saved">Articles enregistrés</string>
+    <string name="slogan_discover">Les grandes histoires du jour, de toutes les éditions, classées en un seul endroit.</string>
+    <string name="slogan_audio">Chaque article lu à voix haute. Touchez pour écouter, encore pour mettre en pause.</string>
+    <string name="slogan_saved">Les articles que vous avez gardés vous attendent.</string>
+    <string name="audio_stop">Arrêter la lecture</string>
+    <string name="audio_open">Ouvrir l\'article</string>
+    <string name="audio_now_reading">En lecture</string>
+    <string name="narration_via">Selon %1$s.</string>
 </resources>

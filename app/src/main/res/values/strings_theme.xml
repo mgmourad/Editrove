@@ -19,4 +19,14 @@
     <string name="font_sample_headline">City Council Approves Plan for New Riverside Park</string>
     <string name="font_sample_body">The plan adds three miles of walking paths along the river and opens next spring, officials said on Tuesday.</string>
     <string name="paper_edition">DAILY EDITION</string>
+    <string name="page_discover">Discover</string>
+    <string name="page_audio">Audio News</string>
+    <string name="page_saved">Saved Stories</string>
+    <string name="slogan_discover">The day\'s biggest stories from every edition, ranked in one place.</string>
+    <string name="slogan_audio">Every story, read aloud. Tap one to listen, tap again to pause.</string>
+    <string name="slogan_saved">The stories you kept, waiting for you.</string>
+    <string name="audio_stop">Stop reading</string>
+    <string name="audio_open">Open article</string>
+    <string name="audio_now_reading">Now reading</string>
+    <string name="narration_via">As reported by %1$s.</string>
 </resources>

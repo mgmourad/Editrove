@@ -263,6 +263,8 @@ fun ShareButton(
     padding: androidx.compose.ui.unit.Dp = 6.dp,
     iconSize: androidx.compose.ui.unit.Dp = 18.dp,
 ) {
+    // On the Audio page the card offers Stop and Open instead (after the save button).
+    if (LocalStoryAudio.current != null) return
     val context = androidx.compose.ui.platform.LocalContext.current
     Box(
         Modifier.clip(PillShape).background(background).border(1.dp, border, PillShape)

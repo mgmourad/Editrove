@@ -19,4 +19,14 @@
     <string name="font_sample_headline">El ayuntamiento aprueba un nuevo parque junto al río</string>
     <string name="font_sample_body">El plan añade cinco kilómetros de paseos a lo largo del río y abrirá la próxima primavera, informó el ayuntamiento el martes.</string>
     <string name="paper_edition">EDICIÓN DIARIA</string>
+    <string name="page_discover">Descubrir</string>
+    <string name="page_audio">Noticias en audio</string>
+    <string name="page_saved">Historias guardadas</string>
+    <string name="slogan_discover">Las grandes historias del día de todas las ediciones, ordenadas en un solo lugar.</string>
+    <string name="slogan_audio">Cada historia, leída en voz alta. Toca para escuchar y otra vez para pausar.</string>
+    <string name="slogan_saved">Las historias que guardaste te esperan.</string>
+    <string name="audio_stop">Dejar de leer</string>
+    <string name="audio_open">Abrir artículo</string>
+    <string name="audio_now_reading">Leyendo ahora</string>
+    <string name="narration_via">Según informa %1$s.</string>
 </resources>

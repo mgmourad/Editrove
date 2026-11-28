@@ -91,6 +91,7 @@ import news.openwire.ui.home.LocalArticleExcerpt
 import news.openwire.ui.home.mono
 import news.openwire.ui.home.sans
 import news.openwire.ui.home.serif
+import news.openwire.ui.home.storyAudio
 import news.openwire.ui.theme.Glass
 
 /**
@@ -178,6 +179,7 @@ private fun NewsButtons(c: OpEdPalette, a: Article, n: NewsCardActions) {
         tint = if (kept) c.accent else c.dim,
         modifier = Modifier.clip(CircleShape).clickable { n.onSave(a) }.padding(5.dp).size(17.dp),
     )
+    news.openwire.ui.home.AudioCardButtons(a, tint = c.dim, padding = 5.dp, iconSize = 17.dp)
 }
 
 /** What the page needs from the app. */
@@ -701,7 +703,7 @@ private fun Photo(c: OpEdPalette, a: Article, modifier: Modifier, large: Boolean
 
 @Composable
 private fun StoryLead(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
-    Column(Modifier.fillMaxWidth().clickable { actions.openArticle(a) }) {
+    Column(Modifier.fillMaxWidth().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
         Kicker(c, LocalNewsCard.current?.leadKicker ?: tr(R.string.op_lead))
         Spacer(Modifier.height(6.dp))
         Text(a.title, style = serif(28.sp, FontWeight.Bold, lineHeight = 33.sp, tracking = (-0.01).em), color = c.text, maxLines = 5, overflow = TextOverflow.Ellipsis)
@@ -721,7 +723,7 @@ private fun StoryLead(c: OpEdPalette, a: Article, followed: Boolean, actions: Op
 
 @Composable
 private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions, photo: Boolean, big: Boolean = false, roomy: Boolean = true) {
-    Column(Modifier.fillMaxSize().clickable { actions.openArticle(a) }) {
+    Column(Modifier.fillMaxSize().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
         Kicker(c, (a.source ?: a.domain).orEmpty())
         Spacer(Modifier.height(4.dp))
         Row {
@@ -744,7 +746,7 @@ private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: O
 
 @Composable
 private fun StoryColumn(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
-    Column(Modifier.fillMaxSize().clickable { actions.openArticle(a) }) {
+    Column(Modifier.fillMaxSize().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
         Photo(c, a, Modifier.padding(bottom = 10.dp).fillMaxWidth().aspectRatio(4f / 3f))
         Kicker(c, (a.source ?: a.domain).orEmpty())
         Spacer(Modifier.height(4.dp))
@@ -778,12 +780,12 @@ private fun StoryFeature(c: OpEdPalette, a: Article, followed: Boolean, actions:
         }
     }
     if (sideBySide && a.imageUrl != null) {
-        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).clickable { actions.openArticle(a) }) {
+        Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
             Photo(c, a, Modifier.weight(1f).fillMaxHeight().heightIn(min = 200.dp))
             Spacer(Modifier.width(16.dp))
             text(Modifier.weight(1f).fillMaxHeight())
         }
-    } else Column(Modifier.fillMaxWidth().clickable { actions.openArticle(a) }) {
+    } else Column(Modifier.fillMaxWidth().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
         Photo(c, a, Modifier.padding(bottom = 10.dp).fillMaxWidth().height(190.dp))
         text(Modifier.fillMaxWidth())
     }
@@ -792,7 +794,7 @@ private fun StoryFeature(c: OpEdPalette, a: Article, followed: Boolean, actions:
 /** A pull-quote box: the headline set as a quotation, attributed. */
 @Composable
 private fun StoryQuote(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
-    Column(Modifier.fillMaxSize().clickable { actions.openArticle(a) }) {
+    Column(Modifier.fillMaxSize().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
         Text("“", style = serif(54.sp, FontWeight.Bold, lineHeight = 54.sp), color = c.accent, modifier = Modifier.height(34.dp))
         Text(a.title, style = serif(19.sp, FontWeight.SemiBold, lineHeight = 25.sp).copy(fontStyle = FontStyle.Italic), color = c.text, maxLines = 6, overflow = TextOverflow.Ellipsis)
         FillText(c, a, Modifier.weight(1f), actions)
@@ -981,7 +983,7 @@ private fun FollowChip(c: OpEdPalette, followed: Boolean, onClick: () -> Unit) {
 @Composable
 private fun ColumnCard(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions, rule: Boolean = true) {
     // A brief: kicker, headline, a line of standfirst, a small newsprint photo, the byline.
-    Column(Modifier.fillMaxWidth().clickable { actions.openArticle(a) }.padding(vertical = 14.dp)) {
+    Column(Modifier.fillMaxWidth().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }.padding(vertical = 14.dp)) {
         Row {
             Column(Modifier.weight(1f)) {
                 Text(

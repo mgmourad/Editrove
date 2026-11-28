@@ -29,12 +29,15 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.animation.core.animateFloat
@@ -94,7 +97,7 @@ import news.openwire.ui.theme.Glass
  * The op-ed page's own look: a newspaper's comment pages. Night is warm charcoal with
  * cream type and an ochre accent; day is cream paper with ink type and an oxblood accent.
  */
-private data class OpEdPalette(
+internal data class OpEdPalette(
     val bg: Color, val surface: Color, val text: Color, val dim: Color, val accent: Color, val rule: Color, val onAccent: Color,
 )
 
@@ -106,6 +109,76 @@ private val Day = OpEdPalette(
     bg = Color(0xFFF7F0E1), surface = Color(0xFFFFFBF2), text = Color(0xFF1B1712), dim = Color(0xFF5E5547),
     accent = Color(0xFF8E2B2B), rule = Color(0xFFD9CDB6), onAccent = Color(0xFFFFF8EC),
 )
+
+/** The newsprint palette (shared with the Newspaper theme, whose tokens use the same colours). */
+internal fun paperPalette(dark: Boolean): OpEdPalette = if (dark) Night else Day
+
+/**
+ * In the Newspaper theme the news pages are made up from these same boxes. A news story's
+ * byline offers save and love (instead of follow and the bell), and the lead carries the
+ * section's name.
+ */
+internal class NewsCardActions(
+    val saved: Set<String>,
+    val liked: Set<String>,
+    val onSave: (Article) -> Unit,
+    val onLike: (Article) -> Unit,
+    val leadKicker: String,
+)
+internal val LocalNewsCard = androidx.compose.runtime.staticCompositionLocalOf<NewsCardActions?> { null }
+
+/** A run of news stories made up into the paper's boxes (Newspaper theme). */
+class NewsPage internal constructor(internal val modules: List<PageModule>, internal val stories: List<Article>) {
+    val size: Int get() = modules.size
+    fun key(i: Int): String = modules[i].stories.first().id
+}
+
+fun newsPage(stories: List<Article>): NewsPage = NewsPage(pageModules(stories), stories)
+
+/** One box of a news page, drawn exactly as the Analysis & Opinion pages draw theirs. */
+@Composable
+fun NewsPageBox(
+    page: NewsPage,
+    index: Int,
+    section: String,
+    saved: Set<String>,
+    liked: Set<String>,
+    onOpen: (Article) -> Unit,
+    onSave: (Article) -> Unit,
+    onLike: (Article) -> Unit,
+) {
+    val c = paperPalette(Glass.isDark)
+    val actions = remember(onOpen) {
+        OpinionActions(openArticle = onOpen, openLink = {}, toggleAuthor = {}, toggleAccount = {}, addTab = {}, removeTab = {})
+    }
+    androidx.compose.runtime.CompositionLocalProvider(
+        LocalNewsCard provides NewsCardActions(saved, liked, onSave, onLike, section),
+        LocalPageStories provides page.stories,
+    ) {
+        ModuleView(c, page.modules[index], emptySet(), actions)
+    }
+}
+
+/** A section heading on a news page: the paper's heavy rule with the title set in it. */
+@Composable
+fun NewsPageRule(title: String) = Rule(paperPalette(Glass.isDark), title)
+
+/** Save and love on a news story's byline (Newspaper theme). */
+@Composable
+private fun NewsButtons(c: OpEdPalette, a: Article, n: NewsCardActions) {
+    val loved = a.id in n.liked
+    val kept = a.id in n.saved
+    Icon(
+        if (loved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, tr(R.string.video_love),
+        tint = if (loved) c.accent else c.dim,
+        modifier = Modifier.clip(CircleShape).clickable { n.onLike(a) }.padding(5.dp).size(17.dp),
+    )
+    Icon(
+        if (kept) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, tr(R.string.video_save),
+        tint = if (kept) c.accent else c.dim,
+        modifier = Modifier.clip(CircleShape).clickable { n.onSave(a) }.padding(5.dp).size(17.dp),
+    )
+}
 
 /** What the page needs from the app. */
 class OpinionActions(
@@ -129,7 +202,7 @@ private class Bells(val authors: Set<String>, val accounts: Set<String>, val tab
 private val LocalBells = androidx.compose.runtime.staticCompositionLocalOf { Bells(emptySet(), emptySet(), emptyList(), emptySet()) }
 
 /** Every story on the page, for "More from …" indexes in columns whose text can't be read. */
-private val LocalPageStories = androidx.compose.runtime.staticCompositionLocalOf<List<Article>> { emptyList() }
+internal val LocalPageStories = androidx.compose.runtime.staticCompositionLocalOf<List<Article>> { emptyList() }
 
 private const val FOLLOWING = "\u0000following"
 private const val ALL = "\u0000all"
@@ -372,15 +445,15 @@ private fun LazyListScope.columnItems(c: OpEdPalette, prefix: String, list: List
 }
 
 /** One block of the page: a ruled, square box holding one to three stories in a fixed arrangement. */
-private enum class ModuleKind { LEAD, THREE, PAIR, FEATURE, QUOTES }
-private class PageModule(val kind: ModuleKind, val stories: List<Article>)
+internal enum class ModuleKind { LEAD, THREE, PAIR, FEATURE, QUOTES }
+internal class PageModule(val kind: ModuleKind, val stories: List<Article>)
 
 /**
  * Lays the stories out the way a comment page is made up: a lead with a side column, three
  * columns across, a photo feature, a box of pull-quotes, and round again. Leftovers at the
  * end go into the smaller blocks.
  */
-private fun pageModules(list: List<Article>): List<PageModule> {
+internal fun pageModules(list: List<Article>): List<PageModule> {
     val out = mutableListOf<PageModule>()
     if (list.isEmpty()) return out
     // The front always opens with the lead column (with its side column when there are stories for it).
@@ -412,6 +485,7 @@ private fun ModuleView(c: OpEdPalette, m: PageModule, followedKeys: Set<String>,
     // A square box: heavy rule on top, hairlines round the rest, column rules between cells.
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().padding(top = 14.dp)) {
         val wide = maxWidth >= 600.dp
+        val sideRoomy = maxWidth / 3 >= 300.dp
         Column(Modifier.fillMaxWidth().border(1.dp, c.rule)) {
             Box(Modifier.fillMaxWidth().height(3.dp).background(c.text))
             val st = m.stories
@@ -423,7 +497,8 @@ private fun ModuleView(c: OpEdPalette, m: PageModule, followedKeys: Set<String>,
                         st.drop(1).forEachIndexed { j, a ->
                             if (j > 0) HRule(c)
                             // Each brief takes its share of the column; the article's text fills what's left.
-                            Box(Modifier.weight(1f).fillMaxWidth().padding(14.dp)) { StoryBrief(c, a, follows(a), actions, photo = true) }
+                            // In a narrow side column the photo would squeeze the headline into broken words: it's left out.
+                            Box(Modifier.weight(1f).fillMaxWidth().padding(14.dp)) { StoryBrief(c, a, follows(a), actions, photo = true, roomy = sideRoomy) }
                         }
                     }
                 } else Column {
@@ -478,6 +553,16 @@ private fun Kicker(c: OpEdPalette, text: String) =
 /** "By NAME" over "time · Follow · bell": the name is never squeezed by the buttons. */
 @Composable
 private fun SmallByline(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
+    LocalNewsCard.current?.let { n ->
+        Column(Modifier.fillMaxWidth()) {
+            a.author?.let { Text(tr(R.string.op_by, it).uppercase(), style = mono(9.5.sp, FontWeight.SemiBold, 0.08.em), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(NewsProcessor.formatRelativeTime(a.publishedAt), style = mono(9.5.sp, tracking = 0.04.em), color = c.dim, maxLines = 1, modifier = Modifier.weight(1f))
+                NewsButtons(c, a, n)
+            }
+        }
+        return
+    }
     Column(Modifier.fillMaxWidth()) {
         a.author?.let { Text(tr(R.string.op_by, it).uppercase(), style = mono(9.5.sp, FontWeight.SemiBold, 0.08.em), color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis) }
         Row(Modifier.fillMaxWidth().padding(top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -617,7 +702,7 @@ private fun Photo(c: OpEdPalette, a: Article, modifier: Modifier, large: Boolean
 @Composable
 private fun StoryLead(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
     Column(Modifier.fillMaxWidth().clickable { actions.openArticle(a) }) {
-        Kicker(c, tr(R.string.op_lead))
+        Kicker(c, LocalNewsCard.current?.leadKicker ?: tr(R.string.op_lead))
         Spacer(Modifier.height(6.dp))
         Text(a.title, style = serif(28.sp, FontWeight.Bold, lineHeight = 33.sp, tracking = (-0.01).em), color = c.text, maxLines = 5, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
@@ -635,7 +720,7 @@ private fun StoryLead(c: OpEdPalette, a: Article, followed: Boolean, actions: Op
 }
 
 @Composable
-private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions, photo: Boolean, big: Boolean = false) {
+private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions, photo: Boolean, big: Boolean = false, roomy: Boolean = true) {
     Column(Modifier.fillMaxSize().clickable { actions.openArticle(a) }) {
         Kicker(c, (a.source ?: a.domain).orEmpty())
         Spacer(Modifier.height(4.dp))
@@ -644,7 +729,7 @@ private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: O
                 a.title, style = if (big) serif(21.sp, FontWeight.Bold, lineHeight = 27.sp) else serif(17.sp, FontWeight.Bold, lineHeight = 22.sp),
                 color = c.text, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-            if (photo && a.imageUrl != null) { Spacer(Modifier.width(12.dp)); Photo(c, a, Modifier.size(if (big) 96.dp else 64.dp), large = big) }
+            if (photo && roomy && a.imageUrl != null) { Spacer(Modifier.width(12.dp)); Photo(c, a, Modifier.size(if (big) 96.dp else 64.dp), large = big) }
         }
         a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
             Spacer(Modifier.height(6.dp))
@@ -722,6 +807,7 @@ private fun StoryQuote(c: OpEdPalette, a: Article, followed: Boolean, actions: O
 /** "By NAME · Source" with Follow and the bell. */
 @Composable
 private fun Byline(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
+    val news = LocalNewsCard.current
     Row(verticalAlignment = Alignment.CenterVertically) {
         SourceLogo(a.domain, a.source, size = 16.dp)
         Spacer(Modifier.width(6.dp))
@@ -730,6 +816,12 @@ private fun Byline(c: OpEdPalette, a: Article, followed: Boolean, actions: Opini
             style = mono(10.5.sp, FontWeight.SemiBold, 0.1.em), color = c.text,
             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
         )
+        if (news != null) {
+            Spacer(Modifier.weight(1f))
+            Text(NewsProcessor.formatRelativeTime(a.publishedAt), style = mono(9.5.sp, tracking = 0.04.em), color = c.dim, maxLines = 1)
+            NewsButtons(c, a, news)
+            return@Row
+        }
         a.author?.let { name ->
             Spacer(Modifier.width(8.dp))
             FollowChip(c, followed) { actions.toggleAuthor(name) }
@@ -820,7 +912,7 @@ private fun Trending(c: OpEdPalette, topics: List<String>, onAdd: (String) -> Un
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             topics.forEach { t ->
                 Row(
-                    Modifier.clip(RoundedCornerShape(6.dp)).background(c.surface).border(1.dp, c.rule, RoundedCornerShape(6.dp))
+                    Modifier.clip(Corner(6.dp)).background(c.surface).border(1.dp, c.rule, Corner(6.dp))
                         .clickable { onAdd(t) }.padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -835,8 +927,8 @@ private fun Trending(c: OpEdPalette, topics: List<String>, onAdd: (String) -> Un
 @Composable
 private fun SearchField(c: OpEdPalette, text: String, onChange: (String) -> Unit, onDone: (String) -> Unit) {
     Row(
-        Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(c.surface)
-            .border(1.dp, if (text.isNotEmpty()) c.accent else c.rule, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 11.dp),
+        Modifier.padding(top = 10.dp).fillMaxWidth().clip(Corner(10.dp)).background(c.surface)
+            .border(1.dp, if (text.isNotEmpty()) c.accent else c.rule, Corner(10.dp)).padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Outlined.Search, null, tint = c.dim, modifier = Modifier.size(18.dp))

@@ -58,7 +58,8 @@ import androidx.compose.material.icons.outlined.VerticalSplit
 import androidx.compose.material.icons.outlined.ViewDay
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.animation.core.animateFloat
@@ -112,6 +113,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -437,7 +439,7 @@ private fun SharedTransitionScope.ReaderSheetHost(
                         val s = 1f - 0.1f * p
                         scaleX = s; scaleY = s
                         translationY = 40.dp.toPx() * p
-                        shape = RoundedCornerShape((36 * p).dp)
+                        shape = Corner((36 * p).dp)
                         clip = p > 0f
                     },
                 ) {
@@ -508,7 +510,8 @@ private fun CompactLayout(
         ) {
             FloatingPlayerPill(player, haze, Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp))
         }
-        BottomNavPill(
+        if (Glass.paper) PaperNavBar(shownTab, onSelectTab, Modifier.align(Alignment.BottomCenter))
+        else BottomNavPill(
             selectedTab = shownTab,
             onSelectTab = onSelectTab,
             compact = navCompact,
@@ -740,7 +743,7 @@ private fun TabFeed(
 private fun SearchPill(query: String, onQuery: (String) -> Unit) {
     val g = Glass
     Row(
-        Modifier.fillMaxWidth().padding(bottom = 4.dp).glassSurface(CircleShape, fill = g.glassPill, elevation = 8.dp)
+        Modifier.fillMaxWidth().padding(bottom = 4.dp).glassSurface(PillShape, fill = g.glassPill, elevation = 8.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -806,7 +809,7 @@ private fun HeadlineBriefingCard(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr(R.string.audio_briefing_kicker), style = mono(10.sp, FontWeight.SemiBold, 0.16.sp), color = g.accentSoft, modifier = Modifier.weight(1f))
             Row(
-                Modifier.clip(CircleShape).background(g.chipFill).clickable(onClick = onSettings).padding(horizontal = 10.dp, vertical = 4.dp),
+                Modifier.clip(PillShape).background(g.chipFill).clickable(onClick = onSettings).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(androidx.compose.material.icons.Icons.Outlined.Tune, null, tint = g.textSecondary, modifier = Modifier.size(14.dp))
@@ -848,7 +851,7 @@ private fun HeadlineBriefingCard(
         Spacer(Modifier.height(14.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.glowShadow(g.accent).clip(CircleShape).background(g.accent)
+                Modifier.glowShadow(g.accent).clip(PillShape).background(g.accent)
                     .clickable(enabled = player.ready && !updating) {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (mine) player.toggle()
@@ -882,7 +885,7 @@ private fun HeadlineBriefingCard(
         }
         androidx.compose.animation.AnimatedVisibility(refreshNote != null && !refreshing) {
             val note = refreshNote
-            Row(Modifier.padding(top = 12.dp).clip(RoundedCornerShape(12.dp)).background(g.chipFill).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.padding(top = 12.dp).clip(Corner(12.dp)).background(g.chipFill).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     if (note?.second == false) Icons.Outlined.CloudOff else Icons.Filled.CheckCircle,
                     null, tint = if (note?.second == false) g.textSecondary else g.accent, modifier = Modifier.size(16.dp),
@@ -916,7 +919,7 @@ private fun BottomNavPill(
     Row(
         modifier = modifier
             .graphicsLayer { scaleX = scale; scaleY = scale; this.alpha = alpha }
-            .glassSurface(CircleShape, fill = Color.Transparent, elevation = 16.dp)
+            .glassSurface(PillShape, fill = Color.Transparent, elevation = 16.dp)
             .frostedGlass(haze)
             .padding(horizontal = if (narrow) 6.dp else 14.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(if (narrow) 1.dp else 8.dp),
@@ -929,7 +932,7 @@ private fun BottomNavPill(
             Row(
                 modifier = Modifier
                     .glowShadow(g.accent, if (active) 8.dp else 0.dp)
-                    .clip(CircleShape)
+                    .clip(PillShape)
                     .background(bg)
                     .clickable { onSelectTab(tab) }
                     .padding(horizontal = if (active) (if (narrow) 13.dp else 18.dp) else (if (narrow) 10.dp else 14.dp), vertical = 11.dp),
@@ -948,6 +951,42 @@ private fun BottomNavPill(
     }
 }
 
+/**
+ * Newspaper: the pages along the foot of the screen like a newspaper's section index — a
+ * full-width strip of the paper itself, under a heavy rule, the page you're on marked in the
+ * accent with a bar above it.
+ */
+@Composable
+private fun PaperNavBar(selectedTab: NavTab, onSelectTab: (NavTab) -> Unit, modifier: Modifier = Modifier) {
+    val g = Glass
+    Column(modifier.fillMaxWidth().background(g.deviceBg)) {
+        Box(Modifier.fillMaxWidth().height(2.dp).background(g.textPrimary))
+        Spacer(Modifier.height(2.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
+            NavTab.entries.forEachIndexed { i, tab ->
+                val active = tab == selectedTab
+                val tint by animateColorAsState(if (active) g.accent else g.textSecondary, springTween(260), label = "paperNav")
+                if (i > 0) Box(Modifier.width(1.dp).height(30.dp).background(g.rule))
+                Column(
+                    Modifier.weight(1f).fillMaxHeight().clickable { onSelectTab(tab) },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(Modifier.width(28.dp).height(3.dp).background(if (active) g.accent else Color.Transparent))
+                    Spacer(Modifier.weight(1f))
+                    Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        tab.label.uppercase(), style = mono(8.5.sp, if (active) FontWeight.Bold else FontWeight.Medium, 0.08.em),
+                        color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun SideRail(
     selectedTab: NavTab,
@@ -959,7 +998,8 @@ private fun SideRail(
 ) {
     val g = Glass
     val systemDark = isSystemInDarkTheme()
-    Box(Modifier.width(64.dp).fillMaxHeight()) {
+    // Newspaper: the rail is the paper itself, ruled off from the page like a margin.
+    Box(Modifier.width(64.dp).fillMaxHeight().then(if (g.paper) Modifier.background(g.deviceBg) else Modifier)) {
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -967,7 +1007,7 @@ private fun SideRail(
             Image(
                 painter = painterResource(R.drawable.ic_brand),
                 contentDescription = "Editrove",
-                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(16.dp)),
+                modifier = Modifier.size(36.dp).clip(Corner(16.dp)),
             )
             Spacer(Modifier.height(20.dp))
             Box(Modifier.width(24.dp).height(1.dp).background(g.hairline))
@@ -975,13 +1015,13 @@ private fun SideRail(
             Column(verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 NavTab.entries.forEach { tab ->
                     val active = tab == selectedTab
-                    val bg by animateColorAsState(if (active) g.accent.copy(alpha = 0.15f) else Color.Transparent, springTween(320), label = "railBg")
-                    val border by animateColorAsState(if (active) g.accent.copy(alpha = 0.30f) else Color.Transparent, springTween(320), label = "railBorder")
-                    val tint by animateColorAsState(if (active) g.accentSoft else g.textPrimary.copy(alpha = 0.6f), springTween(320), label = "railTint")
+                    val bg by animateColorAsState(if (active) (if (g.paper) g.accent else g.accent.copy(alpha = 0.15f)) else Color.Transparent, springTween(320), label = "railBg")
+                    val border by animateColorAsState(if (active && !g.paper) g.accent.copy(alpha = 0.30f) else Color.Transparent, springTween(320), label = "railBorder")
+                    val tint by animateColorAsState(if (active) (if (g.paper) g.onAccent else g.accentSoft) else g.textPrimary.copy(alpha = 0.6f), springTween(320), label = "railTint")
                     Box(
-                        Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
+                        Modifier.size(40.dp).clip(Corner(16.dp))
                             .background(bg)
-                            .border(1.dp, border, RoundedCornerShape(16.dp))
+                            .border(1.dp, border, Corner(16.dp))
                             .clickable { onSelectTab(tab) },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -993,7 +1033,7 @@ private fun SideRail(
             // Split view ↔ Full view.
             val full = layout == news.openwire.domain.model.UnfoldedLayout.FULL
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(16.dp))
+                Modifier.size(40.dp).clip(Corner(16.dp))
                     .background(if (full) g.accent.copy(alpha = 0.15f) else Color.Transparent)
                     .clickable(onClick = onToggleLayout),
                 contentAlignment = Alignment.Center,
@@ -1008,7 +1048,7 @@ private fun SideRail(
             }
             Spacer(Modifier.height(12.dp))
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(16.dp)).clickable(onClick = onSettings),
+                Modifier.size(40.dp).clip(Corner(16.dp)).clickable(onClick = onSettings),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(androidx.compose.material.icons.Icons.Outlined.Settings, contentDescription = tr(R.string.settings), tint = g.textPrimary.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
@@ -1035,7 +1075,11 @@ private fun SideRail(
                 }
             }
         }
-        Box(Modifier.align(Alignment.CenterEnd).width(1.dp).fillMaxHeight().background(g.hairline))
+        if (g.paper) Row(Modifier.align(Alignment.CenterEnd).fillMaxHeight()) {
+            Box(Modifier.width(1.dp).fillMaxHeight().background(g.textPrimary))
+            Spacer(Modifier.width(2.dp))
+            Box(Modifier.width(2.dp).fillMaxHeight().background(g.textPrimary))
+        } else Box(Modifier.align(Alignment.CenterEnd).width(1.dp).fillMaxHeight().background(g.hairline))
     }
 }
 
@@ -1058,7 +1102,7 @@ private fun LinkDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
     ) {
         GlassCard(
             modifier = Modifier.padding(24.dp).fillMaxWidth().widthIn(max = 520.dp)
-                .background(g.deviceBg.copy(alpha = 0.94f), RoundedCornerShape(BentoRadius))
+                .background(g.deviceBg.copy(alpha = 0.94f), Corner(BentoRadius))
                 .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {},
             contentPadding = PaddingValues(22.dp),
         ) {
@@ -1068,7 +1112,7 @@ private fun LinkDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Text(tr(R.string.open_link_body), style = sans(12.sp, lineHeight = 18.sp), color = g.textSecondary)
             Spacer(Modifier.height(14.dp))
-            Box(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(16.dp), fill = g.glassPill, elevation = 0.dp).padding(14.dp)) {
+            Box(Modifier.fillMaxWidth().glassSurface(Corner(16.dp), fill = g.glassPill, elevation = 0.dp).padding(14.dp)) {
                 if (text.isEmpty()) Text("https://…", style = sans(14.sp), color = g.textMuted)
                 BasicTextField(
                     value = text, onValueChange = { text = it }, singleLine = true,
@@ -1080,13 +1124,13 @@ private fun LinkDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Box(
-                    Modifier.weight(1f).clip(CircleShape).background(g.chipFill).clickable(onClick = onDismiss).padding(vertical = 12.dp),
+                    Modifier.weight(1f).clip(PillShape).background(g.chipFill).clickable(onClick = onDismiss).padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
                 ) { Text(tr(R.string.action_cancel), style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary) }
                 Box(
-                    Modifier.weight(1f).clip(CircleShape).background(g.accent).clickable { onOpen(text) }.padding(vertical = 12.dp),
+                    Modifier.weight(1f).clip(PillShape).background(g.accent).clickable { onOpen(text) }.padding(vertical = 12.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(tr(R.string.action_open), style = sans(13.sp, FontWeight.SemiBold), color = Color.White) }
+                ) { Text(tr(R.string.action_open), style = sans(13.sp, FontWeight.SemiBold), color = g.onAccent) }
             }
         }
     }

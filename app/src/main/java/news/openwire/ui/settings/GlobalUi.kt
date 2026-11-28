@@ -22,7 +22,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Icon
@@ -105,7 +106,7 @@ fun GlassDialog(icon: ImageVector, kicker: String, onDismiss: () -> Unit, conten
     ) {
         GlassCard(
             modifier = Modifier.padding(24.dp).widthIn(max = 520.dp).fillMaxWidth()
-                .background(g.deviceBg.copy(alpha = 0.94f), RoundedCornerShape(news.openwire.ui.home.BentoRadius))
+                .background(g.deviceBg.copy(alpha = 0.94f), Corner(news.openwire.ui.home.BentoRadius))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             contentPadding = PaddingValues(24.dp),
         ) {
@@ -124,11 +125,11 @@ fun GlassDialog(icon: ImageVector, kicker: String, onDismiss: () -> Unit, conten
 fun DialogButton(text: String, primary: Boolean, onClick: () -> Unit) {
     val g = Glass
     Box(
-        Modifier.fillMaxWidth().clip(CircleShape)
+        Modifier.fillMaxWidth().clip(PillShape)
             .background(if (primary) g.accent else g.chipFill)
             .clickable(onClick = onClick).padding(vertical = 13.dp, horizontal = 16.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = sans(13.sp, FontWeight.SemiBold).copy(textDirection = TextDirection.Content), color = if (primary) Color.White else g.textPrimary, textAlign = TextAlign.Center)
+        Text(text, style = sans(13.sp, FontWeight.SemiBold).copy(textDirection = TextDirection.Content), color = if (primary) g.onAccent else g.textPrimary, textAlign = TextAlign.Center)
     }
 }

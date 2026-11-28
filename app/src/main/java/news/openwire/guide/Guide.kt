@@ -28,7 +28,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -119,7 +120,7 @@ private fun Shot(shot: String, modifier: Modifier = Modifier, scale: ContentScal
     val lang = Languages.effective(null)
     coil.compose.AsyncImage(
         model = Guide.shotUri(context, shot, lang), contentDescription = null, contentScale = scale,
-        modifier = modifier.clip(RoundedCornerShape(20.dp)).border(1.dp, Glass.hairline, RoundedCornerShape(20.dp)),
+        modifier = modifier.clip(Corner(20.dp)).border(1.dp, Glass.hairline, Corner(20.dp)),
     )
 }
 
@@ -131,12 +132,12 @@ fun GuidePage(onReplayTour: () -> Unit) {
         Text(tr(R.string.g_intro), style = sans(13.sp, lineHeight = 20.sp), color = g.textSecondary, modifier = Modifier.padding(horizontal = 4.dp))
         Text(
             tr(R.string.g_replay), style = sans(13.sp, FontWeight.SemiBold), color = Color.White,
-            modifier = Modifier.clip(CircleShape).background(g.accent).clickable(onClick = onReplayTour).padding(horizontal = 18.dp, vertical = 10.dp),
+            modifier = Modifier.clip(PillShape).background(g.accent).clickable(onClick = onReplayTour).padding(horizontal = 18.dp, vertical = 10.dp),
         )
         Guide.SECTIONS.forEachIndexed { i, s ->
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(g.chipFill)
-                    .border(1.dp, g.hairline, RoundedCornerShape(22.dp)).padding(18.dp),
+                Modifier.fillMaxWidth().clip(Corner(22.dp)).background(g.chipFill)
+                    .border(1.dp, g.hairline, Corner(22.dp)).padding(18.dp),
             ) {
                 Text("%02d".format(i + 1), style = mono(11.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft)
                 Spacer(Modifier.height(4.dp))
@@ -166,7 +167,7 @@ fun WelcomeTour(onDone: () -> Unit) {
                 Text("EDITROVE", style = mono(11.sp, FontWeight.SemiBold, 0.2.em), color = g.accentSoft, modifier = Modifier.weight(1f))
                 if (!last) Text(
                     tr(R.string.w_skip), style = sans(14.sp, FontWeight.SemiBold), color = g.textSecondary,
-                    modifier = Modifier.clip(CircleShape).clickable(onClick = onDone).padding(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.clip(PillShape).clickable(onClick = onDone).padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth()) { i ->
@@ -188,14 +189,14 @@ fun WelcomeTour(onDone: () -> Unit) {
                     val on = i == pager.currentPage
                     val w by animateDpAsState(if (on) 22.dp else 8.dp, label = "dot")
                     val c by animateColorAsState(if (on) g.accent else g.hairline, label = "dotc")
-                    Box(Modifier.padding(horizontal = 4.dp).height(8.dp).width(w).clip(CircleShape).background(c))
+                    Box(Modifier.padding(horizontal = 4.dp).height(8.dp).width(w).clip(PillShape).background(c))
                 }
             }
             Box(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
                 Text(
                     tr(if (last) R.string.w_start else R.string.w_next),
-                    style = sans(16.sp, FontWeight.SemiBold), color = Color.White, textAlign = TextAlign.Center,
-                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(CircleShape).background(g.accent)
+                    style = sans(16.sp, FontWeight.SemiBold), color = g.onAccent, textAlign = TextAlign.Center,
+                    modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(PillShape).background(g.accent)
                         .clickable { if (last) onDone() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } }
                         .padding(vertical = 15.dp),
                 )

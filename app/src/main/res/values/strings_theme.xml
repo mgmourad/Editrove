@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">Newspaper</string>
+    <string name="theme_editrove_sub">Black Glass · Editorial Paper</string>
+    <string name="theme_newspaper_sub">Newspaper Dark · Newspaper Light</string>
+    <string name="theme_paper_dark">Newspaper Dark</string>
+    <string name="theme_paper_light">Newspaper Light</string>
+    <string name="theme_mode">Mode</string>
+    <string name="theme_hint">Newspaper sets every page like the Analysis &amp; Opinion pages: ruled boxes, square corners, newsprint colours.</string>
+    <string name="fonts">Fonts</string>
+    <string name="font_primary">Primary Font</string>
+    <string name="font_primary_hint">Headlines</string>
+    <string name="font_secondary">Secondary Font</string>
+    <string name="font_secondary_hint">Article text and the rest of the app. Labels stay in JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">Use Editrove\'s Fonts</string>
+    <string name="font_sample_headline">City Council Approves Plan for New Riverside Park</string>
+    <string name="font_sample_body">The plan adds three miles of walking paths along the river and opens next spring, officials said on Tuesday.</string>
+    <string name="paper_edition">DAILY EDITION</string>
+</resources>

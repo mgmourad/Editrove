@@ -51,7 +51,8 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -99,10 +100,9 @@ import news.openwire.ui.theme.Amber400
 import news.openwire.ui.theme.Emerald400
 import news.openwire.ui.theme.Fuchsia400
 import news.openwire.ui.theme.Glass
+import news.openwire.ui.theme.AppFonts
 import news.openwire.ui.theme.Indigo400
-import news.openwire.ui.theme.InterFamily
 import news.openwire.ui.theme.JetBrainsMonoFamily
-import news.openwire.ui.theme.NewsreaderFamily
 import news.openwire.ui.theme.Obsidian
 import news.openwire.ui.theme.Rose200
 import news.openwire.ui.theme.Rose400
@@ -114,13 +114,13 @@ fun mono(size: TextUnit, weight: FontWeight = FontWeight.Normal, tracking: TextU
     TextStyle(fontFamily = JetBrainsMonoFamily, fontSize = size, fontWeight = weight, letterSpacing = tracking)
 
 fun sans(size: TextUnit, weight: FontWeight = FontWeight.Normal, lineHeight: TextUnit = TextUnit.Unspecified) =
-    TextStyle(fontFamily = InterFamily, fontSize = size, fontWeight = weight, lineHeight = lineHeight)
+    TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.body, fontSize = size, fontWeight = weight, lineHeight = lineHeight)
 
 /** Reading text (excerpts, decks, key points): Arabic sits on the right, whatever the app's language. */
 fun TextStyle.reading(): TextStyle = copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
 
 fun serif(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp) =
-    TextStyle(fontFamily = NewsreaderFamily, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+    TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.headline, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
 
 fun Article.publication(): String = (source ?: domain ?: "").uppercase()
 
@@ -152,6 +152,7 @@ fun Article.badgeLabel(): String? {
 @Composable
 fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
     val g = Glass
+    if (g.paper) { PaperMasthead(edition, onEdition, onSettings, modifier); return }
     val date = remember {
         LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE • MMM d", Locale.getDefault())).uppercase()
     }
@@ -164,9 +165,9 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
             Box(
                 modifier = Modifier
                     .widthIn(max = 220.dp)
-                    .clip(CircleShape)
+                    .clip(PillShape)
                     .background(g.chipFill)
-                    .border(1.dp, g.hairline, CircleShape)
+                    .border(1.dp, g.hairline, PillShape)
                     .clickable(onClick = onEdition)
                     .padding(horizontal = 12.dp, vertical = 6.dp),
             ) {
@@ -191,12 +192,73 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
             "Editrove",
             style = if (ink == 0) serif(40.sp, FontWeight.Bold, lineHeight = 40.sp, tracking = (-0.02).em)
             else serif(40.sp, FontWeight(700 + ink * 20), lineHeight = 40.sp, tracking = (40 * -0.02f - 0.1f * ink).sp)
-                .copy(fontFamily = news.openwire.ui.theme.VariableType.newsreader(700 + ink * 20)),
+                .copy(fontFamily = news.openwire.ui.theme.VariableType.headline(700 + ink * 20)),
             color = g.textPrimary,
             maxLines = 1,
             softWrap = false,
             modifier = Modifier.padding(top = 6.dp),
         )
+    }
+}
+
+/**
+ * Newspaper: the front page's nameplate, as the Analysis & Opinion pages set theirs. The
+ * edition and settings sit in the ears, "Editrove" between heavy rules, the date and
+ * edition on the dateline strip.
+ */
+@Composable
+private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, modifier: Modifier) {
+    val g = Glass
+    val today = remember {
+        java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.FULL).format(LocalDate.now())
+    }
+    Column(modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                edition.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = g.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).clickable(onClick = onEdition).padding(vertical = 8.dp),
+            )
+            androidx.compose.material3.Icon(
+                androidx.compose.material.icons.Icons.Outlined.Settings, contentDescription = tr(R.string.settings), tint = g.textSecondary,
+                modifier = Modifier.clip(CircleShape).clickable(onClick = onSettings).padding(8.dp).size(19.dp),
+            )
+        }
+        val inkState = LocalPullInk.current
+        val ink: Int by remember(inkState) { androidx.compose.runtime.derivedStateOf { (inkState.value * 5f).roundToInt() } }
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // Unfolded: the nameplate spans the page like a front page's title, with no rule above it.
+            // Folded: a ruled nameplate at a fixed size.
+            val wide = maxWidth >= 600.dp
+            val base = serif(46.sp, FontWeight.Black, lineHeight = 48.sp, tracking = (-0.02).em)
+            val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val style = if (!wide) base else {
+                val w = remember(maxWidth, AppFonts.primary) { measurer.measure("Editrove", base.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
+                val k = with(density) { maxWidth.toPx() } * 0.98f / w
+                base.copy(fontSize = 46.sp * k, lineHeight = 46.sp * k * 1.02f)
+            }
+            Column(Modifier.fillMaxWidth()) {
+                if (!wide) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
+                    Spacer(Modifier.height(10.dp))
+                }
+                Text(
+                    "Editrove",
+                    style = style.let { if (ink == 0) it else it.copy(fontFamily = news.openwire.ui.theme.VariableType.headline(800 + ink * 20)) },
+                    color = g.textPrimary, maxLines = 1, softWrap = false,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Box(Modifier.fillMaxWidth().height(3.dp).background(g.textPrimary))
+        Spacer(Modifier.height(2.dp))
+        Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(today.uppercase(), style = mono(9.5.sp, FontWeight.SemiBold, 0.12.em), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Text(tr(R.string.paper_edition), style = mono(9.5.sp, FontWeight.Bold, 0.12.em), color = g.accent, maxLines = 1)
+        }
+        Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
     }
 }
 
@@ -213,14 +275,14 @@ fun FeedControls(
     val g = Glass
     Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Row(
-            Modifier.clip(CircleShape).background(g.chipFill).border(1.dp, g.hairline, CircleShape).padding(3.dp),
+            Modifier.clip(PillShape).background(g.chipFill).border(1.dp, g.hairline, PillShape).padding(3.dp),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             news.openwire.domain.model.SortMode.entries.forEach { m ->
                 val active = m == sortMode
                 val bg by animateColorAsState(if (active) g.glassElevated else Color.Transparent, tween(240, easing = SpringEasing), label = "sortBg")
                 Box(
-                    Modifier.clip(CircleShape).background(bg).clickable { onSort(m) }.padding(horizontal = 10.dp, vertical = 5.dp),
+                    Modifier.clip(PillShape).background(bg).clickable { onSort(m) }.padding(horizontal = 10.dp, vertical = 5.dp),
                 ) { Text(m.text, style = sans(11.sp, if (active) FontWeight.SemiBold else FontWeight.Medium), color = if (active) g.textPrimary else g.textSecondary) }
             }
         }
@@ -240,7 +302,7 @@ fun FeedControls(
             } + if (shownFailed.isNotEmpty()) " · " + tr(if (shownFailed.size > 1) R.string.status_offline_many else R.string.status_offline_one, shownFailed.size) else ""
         }
         Row(
-            Modifier.clip(CircleShape).clickable(enabled = !refreshing, onClickLabel = tr(R.string.action_refresh), onClick = onRefresh).padding(horizontal = 8.dp, vertical = 6.dp),
+            Modifier.clip(PillShape).clickable(enabled = !refreshing, onClickLabel = tr(R.string.action_refresh), onClick = onRefresh).padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PulseDot(refreshing)
@@ -260,7 +322,7 @@ private fun PulseDot(refreshing: Boolean) {
         Modifier.size(6.dp).graphicsLayer {
             val v = k?.value ?: 0f
             alpha = 1f - .55f * v; scaleX = 1f + .35f * v; scaleY = scaleX
-        }.clip(CircleShape).background(Glass.accent),
+        }.clip(PillShape).background(Glass.accent),
     )
 }
 
@@ -299,6 +361,31 @@ fun CategoryPills(
     val haptics = LocalHapticFeedback.current
     val listState = rememberLazyListState()
     LaunchedEffect(selectedIndex) { if (selectedIndex != null) listState.animateScrollToItem(maxOf(0, selectedIndex - 1)) }
+    // Newspaper: the paper's section index — small capitals, the open section underlined.
+    if (g.paper) {
+        Column(modifier.fillMaxWidth().padding(bottom = 10.dp)) {
+            LazyRow(state = listState, modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                itemsIndexed(topics, key = { _, t -> t.id }) { index, topic ->
+                    val active = index == selectedIndex
+                    Column(
+                        Modifier.width(androidx.compose.foundation.layout.IntrinsicSize.Max).clickable {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(index)
+                        }.padding(horizontal = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            topic.label.uppercase(), style = mono(11.sp, if (active) FontWeight.Bold else FontWeight.Medium, 0.14.em),
+                            color = if (active) g.textPrimary else g.textSecondary, maxLines = 1, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+                        )
+                        Box(Modifier.height(3.dp).fillMaxWidth().background(if (active) g.accent else Color.Transparent))
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(g.rule))
+        }
+        return
+    }
     LazyRow(
         state = listState,
         modifier = modifier.fillMaxWidth().padding(bottom = 12.dp),
@@ -307,14 +394,14 @@ fun CategoryPills(
         itemsIndexed(topics, key = { _, t -> t.id }) { index, topic ->
             val active = index == selectedIndex
             val bg by animateColorAsState(if (active) g.accent else g.chipFill, tween(280, easing = SpringEasing), label = "pillBg")
-            val fg by animateColorAsState(if (active) Color.White else g.textPrimary, tween(280), label = "pillFg")
+            val fg by animateColorAsState(if (active) g.onAccent else g.textPrimary, tween(280), label = "pillFg")
             val glow by animateDpAsState(if (active) 8.dp else 0.dp, tween(280), label = "pillGlow")
             Box(
                 modifier = Modifier
                     .glowShadow(g.accent, glow)
-                    .clip(CircleShape)
+                    .clip(PillShape)
                     .background(bg)
-                    .border(1.dp, if (active) Color.Transparent else g.hairline, CircleShape)
+                    .border(1.dp, if (active) Color.Transparent else g.hairline, PillShape)
                     .clickable {
                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onSelect(index)
@@ -333,7 +420,8 @@ fun CategoryPills(
 
 /** Soft colored glow under an accent element (`shadow-md shadow-rose-500/25`). */
 fun Modifier.glowShadow(color: Color, radius: Dp = 8.dp): Modifier =
-    this.shadow(radius, CircleShape, clip = false, ambientColor = color, spotColor = color)
+    if (news.openwire.ui.theme.UiStyle.newspaper) this // ink doesn't glow
+    else this.shadow(radius, CircleShape, clip = false, ambientColor = color, spotColor = color)
 
 // ---- Feed grid -----------------------------------------------------------------
 
@@ -405,6 +493,25 @@ fun LazyGridScope.feedItems(
     fun state(a: Article) = a.originalUrl?.let { archive[it] }
     if (showTicker) fullRow("ticker") { LiveTicker(ticker ?: articles.drop(1).take(12).map { TickerItem(it, category, category) }, onOpen) }
     if (showTicker && marketWatch) fullRow("markets") { MarketBar() }
+    // Newspaper: the stories made up into the Analysis & Opinion pages' ruled boxes (the lead
+    // box first, then pairs, threes, features and pull-quotes), Video moments and For You
+    // set between them.
+    if (news.openwire.ui.theme.UiStyle.newspaper) {
+        val page = news.openwire.opinion.newsPage(articles.map { it.withArchive(state(it)) })
+        var videosShown = false
+        var forYouShown = false
+        for (i in 0 until page.size) {
+            if (i == 1) fullRow("paper-rule") { news.openwire.opinion.NewsPageRule(sectionTitle) }
+            fullRow("paper-${page.key(i)}") {
+                news.openwire.opinion.NewsPageBox(page, i, category, savedIds, likedIds, onOpen, onToggleSaved, onToggleLiked)
+            }
+            if (i == 2 && videos.isNotEmpty()) { fullRow("videos") { VideoMoments(videos, compact) }; videosShown = true }
+            if (i == 5 && forYou.size >= 4) { fullRow("foryou") { ForYouSection(forYou, compact, savedIds, likedIds, onOpen, onToggleSaved, onToggleLiked) }; forYouShown = true }
+        }
+        if (!videosShown && videos.isNotEmpty()) fullRow("videos") { VideoMoments(videos, compact) }
+        if (!forYouShown && forYou.size >= 4) fullRow("foryou") { ForYouSection(forYou, compact, savedIds, likedIds, onOpen, onToggleSaved, onToggleLiked) }
+        return
+    }
     // The lead: the top four stories as a slideshow (5 s each; a touch holds it for 10 s).
     val leads = articles.take(LEAD_SLIDES)
     fullRow("hero-slides") {
@@ -599,7 +706,8 @@ object TickerFeed {
 /** Topic colours for the live bar, in the app's palette. */
 private val TopicTint = listOf(Rose400, Indigo400, Emerald400, Amber400, Fuchsia400, Color(0xFF38BDF8), Color(0xFFA3E635), Color(0xFFF472B6))
 
-private fun tintFor(topicId: String) = TopicTint[Math.floorMod(topicId.hashCode(), TopicTint.size)]
+private fun tintFor(topicId: String) =
+    if (news.openwire.ui.theme.UiStyle.newspaper) null else TopicTint[Math.floorMod(topicId.hashCode(), TopicTint.size)]
 
 /**
  * The live bar: the latest across your topics, drifting continuously (Arabic headlines drift the
@@ -650,7 +758,7 @@ fun LiveTicker(items: List<TickerItem>, onOpen: (Article) -> Unit) {
                             Text("•", style = sans(12.sp), color = g.textPrimary.copy(alpha = 0.3f), modifier = Modifier.padding(horizontal = 10.dp))
                             Text(
                                 buildAnnotatedString {
-                                    withStyle(SpanStyle(fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, color = tintFor(item.topicId))) {
+                                    withStyle(SpanStyle(fontFamily = JetBrainsMonoFamily, fontWeight = FontWeight.Bold, color = tintFor(item.topicId) ?: g.accent)) {
                                         append(item.topicLabel.uppercase())
                                     }
                                     append("  ")
@@ -693,9 +801,9 @@ private fun LivePill(pulsing: Boolean) {
     }
     Row(
         modifier = Modifier
-            .clip(CircleShape)
+            .clip(PillShape)
             .background(g.accent.copy(alpha = 0.20f))
-            .border(1.dp, g.accent.copy(alpha = 0.30f), CircleShape)
+            .border(1.dp, g.accent.copy(alpha = 0.30f), PillShape)
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -704,7 +812,7 @@ private fun LivePill(pulsing: Boolean) {
             Box(
                 Modifier.size(6.dp)
                     .graphicsLayer { val p = ping.value; scaleX = 1f + p; scaleY = 1f + p; alpha = 1f - p }
-                    .clip(CircleShape).background(g.accent),
+                    .clip(PillShape).background(g.accent),
             )
             Box(Modifier.size(6.dp).clip(CircleShape).background(g.accent))
         }
@@ -845,7 +953,7 @@ fun LeadStoryCard(
         contentPadding = PaddingValues(12.dp),
     ) {
         Row(Modifier.fillMaxWidth().height(370.dp)) {
-            Box(Modifier.weight(0.6f).fillMaxHeight().clip(RoundedCornerShape(InnerRadius + 4.dp))) {
+            Box(Modifier.weight(0.6f).fillMaxHeight().clip(Corner(InnerRadius + 4.dp))) {
                 ArticleImage(
                     article,
                     Modifier.fillMaxSize().sharedArticleImage(article.id, article.imageUrl != null, InnerRadius + 4.dp),
@@ -864,7 +972,7 @@ fun LeadStoryCard(
                         Spacer(Modifier.width(8.dp))
                         Text(
                             badge, style = mono(9.5.sp), color = g.textPrimary.copy(alpha = .85f), maxLines = 1, softWrap = false,
-                            modifier = Modifier.clip(CircleShape).background(g.chipFill).border(1.dp, g.hairline, CircleShape).padding(horizontal = 9.dp, vertical = 3.dp),
+                            modifier = Modifier.clip(PillShape).background(g.chipFill).border(1.dp, g.hairline, PillShape).padding(horizontal = 9.dp, vertical = 3.dp),
                         )
                     }
                 }
@@ -940,7 +1048,7 @@ fun BentoCard(
         selected = selected,
     ) {
         // Concentric 18dp inner thumbnail
-        Box(modifier = Modifier.fillMaxWidth().height(if (big) 150.dp else 112.dp).clip(RoundedCornerShape(InnerRadius))) {
+        Box(modifier = Modifier.fillMaxWidth().height(if (big) 150.dp else 112.dp).clip(Corner(InnerRadius))) {
             ArticleImage(
                 article,
                 Modifier.fillMaxSize().sharedArticleImage(article.id, article.imageUrl != null, InnerRadius),
@@ -951,9 +1059,9 @@ fun BentoCard(
             Box(
                 modifier = Modifier
                     .padding(8.dp)
-                    .clip(CircleShape)
+                    .clip(PillShape)
                     .background(Color.Black.copy(alpha = 0.55f))
-                    .border(1.dp, Color.White.copy(alpha = 0.15f), CircleShape)
+                    .border(1.dp, Color.White.copy(alpha = 0.15f), PillShape)
                     .padding(horizontal = 8.dp, vertical = 2.dp),
             ) {
                 Text(category.uppercase(), style = mono(9.sp, tracking = 0.1.em), color = Color.White, maxLines = 1)
@@ -1068,7 +1176,7 @@ private fun PublisherCanvas(article: Article, modifier: Modifier, logoSize: Dp, 
             val side = (minOf(maxWidth, maxHeight) * 0.46f).coerceIn(48.dp, 200.dp)
             AsyncImage(
                 model = l, contentDescription = article.source, contentScale = ContentScale.Fit, colorFilter = filter, onError = onError,
-                modifier = Modifier.size(side).clip(RoundedCornerShape(side * 0.22f)),
+                modifier = Modifier.size(side).clip(Corner(side * 0.22f)),
             )
         }
     }
@@ -1102,9 +1210,9 @@ fun MessageCard(title: String, body: String, action: String? = null, onAction: (
         if (action != null) {
             Spacer(Modifier.height(14.dp))
             Box(
-                Modifier.align(Alignment.CenterHorizontally).clip(CircleShape).background(g.accent)
+                Modifier.align(Alignment.CenterHorizontally).clip(PillShape).background(g.accent)
                     .clickable(onClick = onAction).padding(horizontal = 16.dp, vertical = 8.dp),
-            ) { Text(action, style = sans(12.sp, FontWeight.SemiBold), color = Color.White) }
+            ) { Text(action, style = sans(12.sp, FontWeight.SemiBold), color = g.onAccent) }
         }
     }
 }
@@ -1173,7 +1281,7 @@ private fun NewSinceGrid(stories: List<Article>, onOpen: (Article) -> Unit) {
             Text(
                 if (open) tr(R.string.refresh_show_less) else tr(R.string.refresh_show_more, stories.size - 4),
                 style = mono(11.sp, FontWeight.SemiBold, 0.08.em), color = Glass.accent,
-                modifier = Modifier.clip(CircleShape).clickable { open = !open }.padding(horizontal = 6.dp, vertical = 10.dp),
+                modifier = Modifier.clip(PillShape).clickable { open = !open }.padding(horizontal = 6.dp, vertical = 10.dp),
             )
         }
     }
@@ -1187,7 +1295,7 @@ private fun NewStoryCell(a: Article, index: Int, onOpen: (Article) -> Unit, modi
     LaunchedEffect(a.id) { if (!reduce) { kotlinx.coroutines.delay(70L * (index % 4)); k.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) } }
     Column(
         modifier.graphicsLayer { alpha = k.value; translationY = -8.dp.toPx() * (1f - k.value) }
-            .clip(RoundedCornerShape(14.dp)).background(g.chipFill).clickable { onOpen(a) }.padding(horizontal = 11.dp, vertical = 9.dp),
+            .clip(Corner(14.dp)).background(g.chipFill).clickable { onOpen(a) }.padding(horizontal = 11.dp, vertical = 9.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(6.dp).clip(CircleShape).background(g.accent).semantics { contentDescription = tr(R.string.refresh_new_dot) })
@@ -1243,7 +1351,7 @@ private fun LeadSlideshow(stories: List<Article>, dotsAtStart: Boolean = false, 
         ) { page -> card(stories[page]) }
         // Position dots inside the card, bottom corner (clear of the headline and the top pills).
         Row(
-            Modifier.align(if (dotsAtStart) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).clip(CircleShape)
+            Modifier.align(if (dotsAtStart) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).clip(PillShape)
                 .background(Color.Black.copy(alpha = .35f)).padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -1251,7 +1359,7 @@ private fun LeadSlideshow(stories: List<Article>, dotsAtStart: Boolean = false, 
                 val on = pager.currentPage == i
                 val w by androidx.compose.animation.core.animateDpAsState(if (on) 14.dp else 5.dp, tween(300), label = "dot")
                 Box(
-                    Modifier.padding(horizontal = 2.dp).height(5.dp).width(w).clip(CircleShape)
+                    Modifier.padding(horizontal = 2.dp).height(5.dp).width(w).clip(PillShape)
                         .background(if (on) Color.White else Color.White.copy(alpha = .45f)),
                 )
             }

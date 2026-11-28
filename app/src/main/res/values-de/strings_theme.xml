@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">Zeitung</string>
+    <string name="theme_editrove_sub">Black Glass · Editorial Paper</string>
+    <string name="theme_newspaper_sub">Zeitung Dunkel · Zeitung Hell</string>
+    <string name="theme_paper_dark">Zeitung Dunkel</string>
+    <string name="theme_paper_light">Zeitung Hell</string>
+    <string name="theme_mode">Modus</string>
+    <string name="theme_hint">Zeitung gestaltet jede Seite wie die Seiten Analyse &amp; Meinung: linierte Kästen, eckige Kanten, Zeitungsfarben.</string>
+    <string name="fonts">Schriften</string>
+    <string name="font_primary">Hauptschrift</string>
+    <string name="font_primary_hint">Schlagzeilen</string>
+    <string name="font_secondary">Zweitschrift</string>
+    <string name="font_secondary_hint">Artikeltext und der Rest der App. Beschriftungen bleiben in JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">Editrove-Schriften verwenden</string>
+    <string name="font_sample_headline">Stadtrat billigt Plan für neuen Park am Flussufer</string>
+    <string name="font_sample_body">Der Plan sieht fünf Kilometer Fußwege entlang des Flusses vor; eröffnet wird im nächsten Frühjahr, teilte die Stadt am Dienstag mit.</string>
+    <string name="paper_edition">TAGESAUSGABE</string>
+</resources>

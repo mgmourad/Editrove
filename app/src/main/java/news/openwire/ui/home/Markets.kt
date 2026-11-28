@@ -26,7 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,7 +97,7 @@ fun MarketBar() {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.clip(CircleShape).background(Up.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
+                Modifier.clip(PillShape).background(Up.copy(alpha = 0.16f)).padding(horizontal = 10.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) { Text(tr(R.string.markets), style = mono(10.sp, FontWeight.SemiBold), color = Up) }
             Spacer(Modifier.width(10.dp))
@@ -130,7 +131,7 @@ private fun MarketSheet(initial: List<MarketQuote>, source: MarketDataSource, on
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier.padding(20.dp).widthIn(max = 560.dp).fillMaxWidth()
-                .clip(RoundedCornerShape(28.dp)).background(g.canvas).padding(20.dp),
+                .clip(Corner(28.dp)).background(g.canvas).padding(20.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -138,7 +139,7 @@ private fun MarketSheet(initial: List<MarketQuote>, source: MarketDataSource, on
                     Text(tr(R.string.markets_today), style = serif(24.sp), color = g.textPrimary)
                 }
                 Text(tr(R.string.action_close), style = sans(13.sp, FontWeight.SemiBold), color = g.accentSoft,
-                    modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(horizontal = 12.dp, vertical = 6.dp))
+                    modifier = Modifier.clip(PillShape).clickable(onClick = onClose).padding(horizontal = 12.dp, vertical = 6.dp))
             }
             Spacer(Modifier.height(4.dp))
             Text(
@@ -149,7 +150,7 @@ private fun MarketSheet(initial: List<MarketQuote>, source: MarketDataSource, on
             LazyColumn(Modifier.heightIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(quotes, key = { it.symbol }) { q ->
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        Modifier.fillMaxWidth().clip(Corner(14.dp))
                             .clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Markets.quotePage(q.symbol)))) }
                             .padding(vertical = 10.dp, horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -174,7 +175,7 @@ private fun MarketSheet(initial: List<MarketQuote>, source: MarketDataSource, on
             }
             Spacer(Modifier.height(12.dp))
             Box(
-                Modifier.fillMaxWidth().clip(CircleShape).background(g.chipFill)
+                Modifier.fillMaxWidth().clip(PillShape).background(g.chipFill)
                     .clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Markets.YAHOO_MARKETS))) }
                     .padding(vertical = 12.dp),
                 contentAlignment = Alignment.Center,

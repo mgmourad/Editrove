@@ -31,7 +31,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
@@ -153,7 +154,7 @@ fun FeatureTourScreen(onDone: () -> Unit) {
             Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 slides.indices.forEach { i ->
                     val k by animateFloatAsState(if (i <= page) 1f else 0f, tween(300), label = "seg")
-                    Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(g.hairline)) {
+                    Box(Modifier.weight(1f).height(3.dp).clip(PillShape).background(g.hairline)) {
                         Box(Modifier.fillMaxHeight().fillMaxWidth(k).background(g.accent))
                     }
                 }
@@ -162,7 +163,7 @@ fun FeatureTourScreen(onDone: () -> Unit) {
                 Text("EDITROVE · ${"%02d".format(page + 1)} / ${"%02d".format(slides.size)}", style = mono(11.sp, FontWeight.SemiBold, 0.16.em), color = g.accentSoft, modifier = Modifier.weight(1f))
                 if (!last) Text(
                     tr(R.string.w_skip), style = sans(14.sp, FontWeight.SemiBold), color = g.textSecondary,
-                    modifier = Modifier.clip(CircleShape).clickable(onClick = onDone).padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.clip(PillShape).clickable(onClick = onDone).padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -196,7 +197,7 @@ fun FeatureTourScreen(onDone: () -> Unit) {
                     tr(if (last) R.string.w_start else R.string.w_next),
                     style = sans(16.sp, FontWeight.SemiBold), color = Color.White,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    modifier = Modifier.weight(1f).widthIn(max = 460.dp).clip(CircleShape).background(g.accent)
+                    modifier = Modifier.weight(1f).widthIn(max = 460.dp).clip(PillShape).background(g.accent)
                         .clickable { if (last) onDone() else scope.launch { pager.animateScrollToPage(page + 1) } }
                         .padding(vertical = 15.dp),
                 )
@@ -213,7 +214,7 @@ private fun ShotFrame(s: TourSlide, modifier: Modifier) {
     if (s.shot == null) {
         Box(
             modifier.size(160.dp).shadow(40.dp, CircleShape, ambientColor = s.glow, spotColor = s.glow).clip(CircleShape)
-                .background(g.chipFill).border(1.dp, s.glow.copy(alpha = .5f), CircleShape),
+                .background(g.chipFill).border(1.dp, s.glow.copy(alpha = .5f), PillShape),
             contentAlignment = Alignment.Center,
         ) {
             androidx.compose.foundation.Image(
@@ -224,7 +225,7 @@ private fun ShotFrame(s: TourSlide, modifier: Modifier) {
         return
     }
     val radius: Dp = if (s.wide) 22.dp else 26.dp
-    val shape = RoundedCornerShape(radius)
+    val shape = Corner(radius)
     coil.compose.AsyncImage(
         model = FeatureTour.shotUri(context, s.shot), contentDescription = tr(s.title), contentScale = ContentScale.Fit,
         modifier = modifier
@@ -248,7 +249,7 @@ private fun SlideText(s: TourSlide, modifier: Modifier, center: Boolean) {
             Spacer(Modifier.height(12.dp))
             Text(
                 tr(it), style = mono(11.sp, FontWeight.SemiBold, 0.04.em), color = g.textPrimary,
-                modifier = Modifier.clip(CircleShape).background(s.glow.copy(alpha = .16f)).border(1.dp, s.glow.copy(alpha = .45f), CircleShape)
+                modifier = Modifier.clip(PillShape).background(s.glow.copy(alpha = .16f)).border(1.dp, s.glow.copy(alpha = .45f), PillShape)
                     .padding(horizontal = 12.dp, vertical = 7.dp),
             )
         }

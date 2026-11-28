@@ -50,7 +50,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -97,7 +98,6 @@ import news.openwire.domain.engine.NewsProcessor
 import news.openwire.domain.model.Article
 import news.openwire.ui.theme.Glass
 import news.openwire.ui.theme.Indigo
-import news.openwire.ui.theme.NewsreaderFamily
 import news.openwire.ui.theme.Slate900
 
 private sealed interface BodyState {
@@ -128,7 +128,7 @@ fun TextSizeControl(onChange: (Float) -> Unit, background: Color = Glass.chipFil
     val g = Glass
     val scale = LocalTextScale.current
     Row(
-        Modifier.clip(CircleShape).background(background).then(if (border != null) Modifier.border(1.dp, border, CircleShape) else Modifier),
+        Modifier.clip(PillShape).background(background).then(if (border != null) Modifier.border(1.dp, border, PillShape) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val canDown = scale > news.openwire.domain.model.TEXT_SCALES.first() + 0.01f
@@ -222,7 +222,7 @@ fun ReaderSheet(
             ) {
                 Row(
                     modifier = Modifier
-                        .clip(CircleShape)
+                        .clip(PillShape)
                         .background(g.chipFill)
                         .clickable(onClick = onClose)
                         .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -320,8 +320,8 @@ internal fun ArticleBody(
         if (showMetaBar) {
             Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).cascadeIn(0, settled), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.clip(CircleShape).background(g.accent.copy(alpha = 0.15f))
-                        .border(1.dp, g.accent.copy(alpha = 0.30f), CircleShape)
+                    Modifier.clip(PillShape).background(g.accent.copy(alpha = 0.15f))
+                        .border(1.dp, g.accent.copy(alpha = 0.30f), PillShape)
                         .padding(horizontal = 12.dp, vertical = 4.dp),
                 ) { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = g.accentSoft) }
                 Spacer(Modifier.width(8.dp))
@@ -355,8 +355,8 @@ internal fun ArticleBody(
         ) {
         if (service != null) {
             Row(
-                Modifier.clip(CircleShape)
-                    .background(g.indigo.copy(alpha = 0.14f)).border(1.dp, g.indigo.copy(alpha = 0.32f), CircleShape)
+                Modifier.clip(PillShape)
+                    .background(g.indigo.copy(alpha = 0.14f)).border(1.dp, g.indigo.copy(alpha = 0.32f), PillShape)
                     .clickable { actions.router.open(actions.scope, context, article) }
                     .padding(horizontal = 12.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -417,8 +417,8 @@ internal fun ArticleBody(
                 Spacer(Modifier.width(8.dp))
             }
             Box(
-                Modifier.clip(CircleShape).background(g.chipFill.copy(alpha = g.chipFill.alpha / 2))
-                    .border(1.dp, g.hairline, CircleShape).padding(horizontal = 10.dp, vertical = 4.dp),
+                Modifier.clip(PillShape).background(g.chipFill.copy(alpha = g.chipFill.alpha / 2))
+                    .border(1.dp, g.hairline, PillShape).padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
                 CountUp(content?.readMinutes) { m ->
                     Text(
@@ -466,7 +466,7 @@ internal fun ArticleBody(
                     Text(
                         tr(R.string.reader_auto_other, article.source ?: article.domain ?: "", s.content.viaName ?: tr(R.string.reader_other_outlet)),
                         style = sans(13.sp, FontWeight.Medium, lineHeight = 19.sp), color = g.indigo,
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(RoundedCornerShape(14.dp))
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp).clip(Corner(14.dp))
                             .background(g.indigo.copy(alpha = .10f)).padding(horizontal = 14.dp, vertical = 10.dp),
                     )
                 }
@@ -511,7 +511,7 @@ internal fun ArticleBody(
                     Text(
                         tr(R.string.reader_text_via, if (s.content.via == news.openwire.data.remote.TextSource.OTHER_OUTLETS) s.content.viaName ?: s.content.via.label else s.content.via.label),
                         style = mono(10.sp, tracking = 0.06.em), color = g.textPrimary.copy(alpha = 0.55f),
-                        modifier = Modifier.clip(CircleShape).clickable(enabled = viaUrl != null) {
+                        modifier = Modifier.clip(PillShape).clickable(enabled = viaUrl != null) {
                             viaUrl?.let { androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(context, android.net.Uri.parse(it)) }
                         }.padding(vertical = 6.dp),
                     )
@@ -610,9 +610,9 @@ internal fun SweepBar(modifier: Modifier = Modifier) {
         androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.FastOutSlowInEasing)),
         label = "sweep",
     )
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().height(3.dp).clip(CircleShape).background(g.hairline)) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().height(3.dp).clip(PillShape).background(g.hairline)) {
             Box(
-                Modifier.fillMaxHeight().width(maxWidth * 0.4f).offset(x = maxWidth * x).clip(CircleShape)
+                Modifier.fillMaxHeight().width(maxWidth * 0.4f).offset(x = maxWidth * x).clip(PillShape)
                     .background(Brush.horizontalGradient(listOf(g.accent.copy(alpha = 0f), g.accent, g.accentSoft))),
             )
     }
@@ -631,7 +631,7 @@ private fun SlowArticleCard(failed: Boolean, onRetry: () -> Unit, onOthers: (() 
             Spacer(Modifier.height(14.dp))
         }
         // Two full-width, round-cornered buttons (stacked on a narrow screen, side by side otherwise).
-        val shape = RoundedCornerShape(14.dp)
+        val shape = Corner(14.dp)
         @Composable
         fun RetryButton(m: Modifier) = Text(
             tr(R.string.reader_retry), style = sans(14.sp, FontWeight.SemiBold), color = g.textPrimary, textAlign = TextAlign.Center,
@@ -656,7 +656,7 @@ private fun SlowArticleCard(failed: Boolean, onRetry: () -> Unit, onOthers: (() 
         if (smryUrl.isNotEmpty()) {
             Text(
                 tr(R.string.reader_smry), style = mono(10.sp, FontWeight.SemiBold, 0.06.em), color = g.indigo,
-                modifier = Modifier.padding(top = 12.dp).clip(CircleShape).clickable {
+                modifier = Modifier.padding(top = 12.dp).clip(PillShape).clickable {
                     runCatching { androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(context, android.net.Uri.parse("https://smry.ai/$smryUrl")) }
                 }.padding(vertical = 4.dp),
             )
@@ -671,7 +671,7 @@ private fun BodySkeleton() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         listOf(1f, 0.95f, 0.98f, 0.7f, 0f, 1f, 0.92f, 0.6f).forEach { w ->
             if (w == 0f) Spacer(Modifier.height(6.dp))
-            else Box(Modifier.fillMaxWidth(w).height(12.dp).clip(CircleShape).background(Glass.textPrimary.copy(alpha = a * 0.25f)))
+            else Box(Modifier.fillMaxWidth(w).height(12.dp).clip(PillShape).background(Glass.textPrimary.copy(alpha = a * 0.25f)))
         }
     }
 }
@@ -757,7 +757,7 @@ internal fun Waveform(playing: Boolean, modifier: Modifier = Modifier) {
                             transformOrigin = TransformOrigin(0.5f, 1f)
                             scaleY = if (playing) pulse else 1f
                         }
-                        .clip(CircleShape).background(g.accent.copy(alpha = 0.85f)),
+                        .clip(PillShape).background(g.accent.copy(alpha = 0.85f)),
                 )
             }
         }
@@ -835,9 +835,9 @@ private fun OtherOutletsPill(showing: Boolean, original: String, onClick: () -> 
     val g = Glass
     val gold = if (g.deviceBg.luminance() < 0.5f) GOLD_ON_DARK else GOLD_ON_LIGHT
     Row(
-        Modifier.clip(CircleShape)
+        Modifier.clip(PillShape)
             .background(gold.copy(alpha = if (showing) 0.24f else 0.15f))
-            .border(1.dp, gold.copy(alpha = 0.40f), CircleShape)
+            .border(1.dp, gold.copy(alpha = 0.40f), PillShape)
             .clickable(onClickLabel = if (showing) tr(R.string.reader_others_back, original) else tr(R.string.reader_others_pill), onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -878,7 +878,7 @@ private fun OtherOutletsView(state: OthersState, original: String, onBack: () ->
                     Text(
                         tr(R.string.reader_others_back, original), style = sans(12.sp, FontWeight.Medium), color = g.textSecondary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.clip(CircleShape).clickable(onClick = onBack).padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.clip(PillShape).clickable(onClick = onBack).padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
                 // Tabs: each outlet's logo and name; the selected one filled.
@@ -891,7 +891,7 @@ private fun OtherOutletsView(state: OthersState, original: String, onBack: () ->
                         val on = i == selected
                         val bg by animateColorAsState(if (on) g.accent else g.chipFill, springTween(260), label = "tab")
                         Row(
-                            Modifier.clip(CircleShape).background(bg).border(1.dp, if (on) Color.Transparent else g.hairline, CircleShape)
+                            Modifier.clip(PillShape).background(bg).border(1.dp, if (on) Color.Transparent else g.hairline, PillShape)
                                 .semantics { this.selected = on; role = androidx.compose.ui.semantics.Role.Tab }
                                 .clickable { selected = i }
                                 .padding(start = 6.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
@@ -936,7 +936,7 @@ private fun OtherOutletsView(state: OthersState, original: String, onBack: () ->
                     reports.getOrNull(selected + 1)?.let { n ->
                         Text(
                             tr(R.string.reader_others_next, n.viaName ?: ""), style = sans(13.sp, FontWeight.SemiBold), color = g.accentSoft,
-                            modifier = Modifier.clip(CircleShape).clickable { selected++ }.padding(horizontal = 12.dp, vertical = 8.dp),
+                            modifier = Modifier.clip(PillShape).clickable { selected++ }.padding(horizontal = 12.dp, vertical = 8.dp),
                         )
                     }
                 }
@@ -989,7 +989,7 @@ private fun OutletReport(c: news.openwire.data.remote.ArticleContent, loadPost: 
         if (c.embeds.isNotEmpty()) { EmbeddedPosts(c.embeds, loadPost); Spacer(Modifier.height(16.dp)) }
         c.viaUrl?.let { link ->
             Row(
-                Modifier.clip(CircleShape).background(g.chipFill).border(1.dp, g.hairline, CircleShape)
+                Modifier.clip(PillShape).background(g.chipFill).border(1.dp, g.hairline, PillShape)
                     .clickable { runCatching { androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(context, android.net.Uri.parse(link)) } }
                     .padding(horizontal = 14.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1093,8 +1093,8 @@ internal fun HeroPhoto(
     Box(
         modifier.fillMaxWidth().aspectRatio(aspect)
             .sharedArticleImage(article.id, hasImage = feed != null, cornerRadius = radius)
-            .clip(RoundedCornerShape(radius))
-            .border(1.dp, Color.White.copy(alpha = 0.15f), RoundedCornerShape(radius)),
+            .clip(Corner(radius))
+            .border(1.dp, Color.White.copy(alpha = 0.15f), Corner(radius)),
     ) {
         var failed by remember(full) { mutableStateOf(false) }
         val settled = rememberReaderSettled()

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">صحيفة</string>
+    <string name="theme_editrove_sub">الزجاج الأسود · الورق التحريري</string>
+    <string name="theme_newspaper_sub">صحيفة داكنة · صحيفة فاتحة</string>
+    <string name="theme_paper_dark">صحيفة داكنة</string>
+    <string name="theme_paper_light">صحيفة فاتحة</string>
+    <string name="theme_mode">الوضع</string>
+    <string name="theme_hint">يعرض نمط الصحيفة كل الصفحات مثل صفحات التحليل والرأي: مربعات مسطّرة وزوايا حادة وألوان ورق الجرائد.</string>
+    <string name="fonts">الخطوط</string>
+    <string name="font_primary">الخط الأساسي</string>
+    <string name="font_primary_hint">العناوين</string>
+    <string name="font_secondary">الخط الثانوي</string>
+    <string name="font_secondary_hint">نص المقالات وبقية التطبيق. تبقى التسميات بخط JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">استخدام خطوط Editrove</string>
+    <string name="font_sample_headline">مجلس المدينة يقرّ خطة لحديقة جديدة على ضفة النهر</string>
+    <string name="font_sample_body">تضيف الخطة ثلاثة أميال من ممرات المشي على طول النهر وتُفتتح في الربيع المقبل، وفق ما قاله المسؤولون يوم الثلاثاء.</string>
+    <string name="paper_edition">الطبعة اليومية</string>
+</resources>

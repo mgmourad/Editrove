@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import news.openwire.ui.theme.PillShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -85,13 +86,13 @@ fun UpdateBanner(manager: UpdateManager, onOpen: () -> Unit, modifier: Modifier 
         val r = release ?: return@AnimatedVisibility
         Row(
             Modifier.statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 560.dp).fillMaxWidth()
-                .glassSurface(CircleShape, fill = g.deviceBg.copy(alpha = 0.96f), elevation = 20.dp)
+                .glassSurface(PillShape, fill = g.deviceBg.copy(alpha = 0.96f), elevation = 20.dp)
                 .clickable(onClick = onOpen)
                 .padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.glowShadow(g.accent).size(36.dp).clip(CircleShape).background(g.accent), contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.SystemUpdate, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                Icon(Icons.Outlined.SystemUpdate, null, tint = g.onAccent, modifier = Modifier.size(18.dp))
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
@@ -106,7 +107,7 @@ fun UpdateBanner(manager: UpdateManager, onOpen: () -> Unit, modifier: Modifier 
                 when (val s = state) {
                     is UpdateState.Downloading -> LinearProgressIndicator(
                         progress = { s.progress }, color = g.accent, trackColor = g.chipFill,
-                        modifier = Modifier.padding(top = 6.dp, end = 8.dp).fillMaxWidth().height(3.dp).clip(CircleShape),
+                        modifier = Modifier.padding(top = 6.dp, end = 8.dp).fillMaxWidth().height(3.dp).clip(PillShape),
                     )
                     else -> Text(tr(R.string.upd_tap), style = sans(11.sp), color = g.textSecondary, maxLines = 1)
                 }
@@ -133,7 +134,7 @@ fun WhatsNewDialog(entry: Changelog.Entry, onDismiss: () -> Unit) {
     ) {
         GlassCard(
             modifier = Modifier.padding(24.dp).widthIn(max = 560.dp).fillMaxWidth()
-                .background(g.deviceBg.copy(alpha = 0.94f), androidx.compose.foundation.shape.RoundedCornerShape(news.openwire.ui.home.BentoRadius))
+                .background(g.deviceBg.copy(alpha = 0.94f), news.openwire.ui.theme.Corner(news.openwire.ui.home.BentoRadius))
                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
             contentPadding = PaddingValues(24.dp),
         ) {
@@ -150,9 +151,9 @@ fun WhatsNewDialog(entry: Changelog.Entry, onDismiss: () -> Unit) {
             }
             Spacer(Modifier.height(18.dp))
             Box(
-                Modifier.fillMaxWidth().clip(CircleShape).background(g.accent).clickable(onClick = onDismiss).padding(vertical = 13.dp),
+                Modifier.fillMaxWidth().clip(PillShape).background(g.accent).clickable(onClick = onDismiss).padding(vertical = 13.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(tr(R.string.got_it), style = sans(13.sp, FontWeight.SemiBold), color = Color.White) }
+            ) { Text(tr(R.string.got_it), style = sans(13.sp, FontWeight.SemiBold), color = g.onAccent) }
         }
     }
 }
@@ -200,7 +201,7 @@ fun UpdatesSettings(
                 style = sans(13.sp, lineHeight = 19.sp), color = if (state is UpdateState.Failed) g.accentSoft else g.textSecondary,
             )
             (state as? UpdateState.Downloading)?.let { s ->
-                LinearProgressIndicator(progress = { s.progress }, color = g.accent, trackColor = g.chipFill, modifier = Modifier.padding(top = 10.dp).fillMaxWidth().height(4.dp).clip(CircleShape))
+                LinearProgressIndicator(progress = { s.progress }, color = g.accent, trackColor = g.chipFill, modifier = Modifier.padding(top = 10.dp).fillMaxWidth().height(4.dp).clip(PillShape))
             }
             Spacer(Modifier.height(14.dp))
             val release = when (val s = state) {
@@ -259,10 +260,10 @@ private fun SwitchLine(title: String, body: String, checked: Boolean, onChange: 
 private fun Pill(text: String, primary: Boolean, onClick: () -> Unit) {
     val g = Glass
     Box(
-        Modifier.fillMaxWidth().clip(CircleShape)
+        Modifier.fillMaxWidth().clip(PillShape)
             .background(if (primary) g.accent else g.chipFill)
-            .border(1.dp, if (primary) Color.Transparent else g.hairline, CircleShape)
+            .border(1.dp, if (primary) Color.Transparent else g.hairline, PillShape)
             .clickable(onClick = onClick).padding(vertical = 13.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = sans(13.sp, FontWeight.SemiBold), color = if (primary) Color.White else g.textPrimary) }
+    ) { Text(text, style = sans(13.sp, FontWeight.SemiBold), color = if (primary) g.onAccent else g.textPrimary) }
 }

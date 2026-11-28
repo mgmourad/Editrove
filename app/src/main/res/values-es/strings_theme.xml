@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">Periódico</string>
+    <string name="theme_editrove_sub">Black Glass · Editorial Paper</string>
+    <string name="theme_newspaper_sub">Periódico oscuro · Periódico claro</string>
+    <string name="theme_paper_dark">Periódico oscuro</string>
+    <string name="theme_paper_light">Periódico claro</string>
+    <string name="theme_mode">Modo</string>
+    <string name="theme_hint">Periódico compone cada página como las de Análisis y opinión: recuadros con filetes, esquinas rectas, colores de papel prensa.</string>
+    <string name="fonts">Fuentes</string>
+    <string name="font_primary">Fuente principal</string>
+    <string name="font_primary_hint">Titulares</string>
+    <string name="font_secondary">Fuente secundaria</string>
+    <string name="font_secondary_hint">Texto de los artículos y el resto de la app. Las etiquetas siguen en JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">Usar las fuentes de Editrove</string>
+    <string name="font_sample_headline">El ayuntamiento aprueba un nuevo parque junto al río</string>
+    <string name="font_sample_body">El plan añade cinco kilómetros de paseos a lo largo del río y abrirá la próxima primavera, informó el ayuntamiento el martes.</string>
+    <string name="paper_edition">EDICIÓN DIARIA</string>
+</resources>

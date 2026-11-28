@@ -23,7 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.PlayArrow
@@ -148,7 +149,7 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
                         Text(
                             java.time.LocalTime.of(slot.hour, slot.minute).format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT)),
                             style = mono(13.sp, FontWeight.SemiBold), color = if (slot.enabled) g.accentSoft else g.textSecondary,
-                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable {
+                            modifier = Modifier.clip(Corner(8.dp)).clickable {
                                 android.app.TimePickerDialog(context, news.openwire.R.style.Editrove_TimePicker, { _, h, m ->
                                     vm.setBriefing { b -> b.copy(slots = b.slots.map { if (it.kind == slot.kind) it.copy(minuteOfDay = h * 60 + m, enabled = true) else it }) }
                                 }, slot.hour, slot.minute, android.text.format.DateFormat.is24HourFormat(context)).show()
@@ -188,7 +189,7 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
             Text(
                 "“$sample”", style = serif(14.sp, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
                 color = g.textPrimary.copy(alpha = 0.85f),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(g.chipFill).padding(12.dp),
+                modifier = Modifier.fillMaxWidth().clip(Corner(14.dp)).background(g.chipFill).padding(12.dp),
             )
         }
 
@@ -264,7 +265,7 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
             // No Google engine: how to get it (its voices are the most natural), or switch it back on.
             if (!news.openwire.i18n.VoiceSetup.hasGoogle(context)) {
                 Column(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(g.chipFill).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(Corner(14.dp)).background(g.chipFill).padding(14.dp),
                 ) {
                     Text(tr(R.string.gv_title), style = sans(14.sp, FontWeight.SemiBold), color = g.textPrimary)
                     Spacer(Modifier.height(4.dp))
@@ -310,7 +311,7 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
                     Text(msg, style = sans(12.sp, FontWeight.Medium, lineHeight = 17.sp), color = if (st == news.openwire.i18n.VoiceSetup.State.READY) g.textSecondary else g.accentSoft, modifier = Modifier.weight(1f))
                     if (action != null) Text(
                         action, style = sans(12.sp, FontWeight.SemiBold), color = g.textPrimary,
-                        modifier = Modifier.padding(start = 8.dp).clip(CircleShape).background(g.chipFill)
+                        modifier = Modifier.padding(start = 8.dp).clip(PillShape).background(g.chipFill)
                             .clickable {
                                 if (st == news.openwire.i18n.VoiceSetup.State.OWN_VOICE) news.openwire.voice.VoicePacks.forLanguage(appLang)?.let { voiceStore.download(it) }
                                 else { runCatching { context.startActivity(news.openwire.i18n.VoiceSetup.installIntent(context)) }; voiceCheck++ }
@@ -328,7 +329,7 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
             Text(
                 if (showAll) tr(R.string.voices_only, locale.displayLanguage) else tr(R.string.voices_all),
                 style = sans(12.sp, FontWeight.SemiBold), color = g.accentSoft,
-                modifier = Modifier.clip(CircleShape).clickable { showAll = !showAll }.padding(vertical = 8.dp),
+                modifier = Modifier.clip(PillShape).clickable { showAll = !showAll }.padding(vertical = 8.dp),
             )
             Text(tr(R.string.more_voices), style = sans(10.sp, lineHeight = 15.sp), color = g.textMuted)
         }
@@ -370,7 +371,7 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
                             news.openwire.voice.VoiceStore.State.Installed -> Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     tr(R.string.preview), style = sans(12.sp, FontWeight.SemiBold), color = Color.White,
-                                    modifier = Modifier.clip(CircleShape).background(g.accent).clickable(enabled = ownReady) {
+                                    modifier = Modifier.clip(PillShape).background(g.accent).clickable(enabled = ownReady) {
                                         own.stop()
                                         own.voices?.firstOrNull { it.name == pack.voiceName }?.let { own.voice = it }
                                         own.setSpeechRate(p.speed)
@@ -384,12 +385,12 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
                                 Spacer(Modifier.width(6.dp))
                                 Text(
                                     tr(R.string.voice_own_delete), style = sans(12.sp, FontWeight.SemiBold), color = g.textPrimary,
-                                    modifier = Modifier.clip(CircleShape).background(g.chipFill).clickable { voiceStore.delete(pack) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    modifier = Modifier.clip(PillShape).background(g.chipFill).clickable { voiceStore.delete(pack) }.padding(horizontal = 12.dp, vertical = 7.dp),
                                 )
                             }
                             else -> Text(
                                 tr(R.string.voice_own_get), style = sans(12.sp, FontWeight.SemiBold), color = Color.White,
-                                modifier = Modifier.clip(CircleShape).background(g.accent).clickable { voiceStore.download(pack) }.padding(horizontal = 12.dp, vertical = 7.dp),
+                                modifier = Modifier.clip(PillShape).background(g.accent).clickable { voiceStore.download(pack) }.padding(horizontal = 12.dp, vertical = 7.dp),
                             )
                         }
                     }
@@ -423,14 +424,14 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 private fun OptionRow(title: String, detail: String?, selected: Boolean, playing: Boolean, onPreview: (() -> Unit)?, onSelect: () -> Unit) {
     val g = Glass
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onSelect).padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clip(Corner(14.dp)).clickable(onClick = onSelect).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             Modifier.size(22.dp).clip(CircleShape).background(if (selected) g.accent else Color.Transparent)
-                .border(1.5.dp, if (selected) g.accent else g.textMuted, CircleShape),
+                .border(1.5.dp, if (selected) g.accent else g.textMuted, PillShape),
             contentAlignment = Alignment.Center,
-        ) { if (selected) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+        ) { if (selected) Icon(Icons.Filled.Check, null, tint = g.onAccent, modifier = Modifier.size(14.dp)) }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = sans(13.sp, FontWeight.Medium), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -451,7 +452,7 @@ private fun GvButton(text: String, primary: Boolean, onClick: () -> Unit) {
     Text(
         text, style = sans(13.sp, FontWeight.SemiBold), color = if (primary) Color.White else g.textPrimary,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        modifier = Modifier.fillMaxWidth().clip(CircleShape).background(if (primary) g.accent else g.deviceBg.copy(alpha = 0.6f))
+        modifier = Modifier.fillMaxWidth().clip(PillShape).background(if (primary) g.accent else g.deviceBg.copy(alpha = 0.6f))
             .clickable(onClick = onClick).padding(vertical = 11.dp, horizontal = 14.dp),
     )
 }

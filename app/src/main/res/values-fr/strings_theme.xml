@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">Journal</string>
+    <string name="theme_editrove_sub">Black Glass · Editorial Paper</string>
+    <string name="theme_newspaper_sub">Journal sombre · Journal clair</string>
+    <string name="theme_paper_dark">Journal sombre</string>
+    <string name="theme_paper_light">Journal clair</string>
+    <string name="theme_mode">Mode</string>
+    <string name="theme_hint">Journal met en page chaque écran comme les pages Analyses et opinions : cadres filetés, angles droits, couleurs de papier journal.</string>
+    <string name="fonts">Polices</string>
+    <string name="font_primary">Police principale</string>
+    <string name="font_primary_hint">Titres</string>
+    <string name="font_secondary">Police secondaire</string>
+    <string name="font_secondary_hint">Texte des articles et reste de l\'application. Les étiquettes restent en JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">Utiliser les polices d\'Editrove</string>
+    <string name="font_sample_headline">Le conseil municipal approuve un nouveau parc au bord du fleuve</string>
+    <string name="font_sample_body">Le projet ajoute cinq kilomètres de promenades le long du fleuve et ouvrira au printemps prochain, a annoncé la mairie mardi.</string>
+    <string name="paper_edition">ÉDITION DU JOUR</string>
+</resources>

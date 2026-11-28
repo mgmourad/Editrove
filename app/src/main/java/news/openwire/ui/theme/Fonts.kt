@@ -9,23 +9,42 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import news.openwire.R
 
-/** One variable font file, at each weight from [from] to [to] (in hundreds). */
-private fun variable(@FontRes res: Int, from: Int = 400, to: Int = 900) = FontFamily(
-    (from..to step 100).map { w -> Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(w))) },
+/**
+ * One variable font file, at each weight from [from] to [to] (in hundreds). [boost] sets every
+ * weight that much heavier (bolder text), up to the font's heaviest.
+ */
+private fun variable(@FontRes res: Int, from: Int = 400, to: Int = 900, boost: Int = 0) = FontFamily(
+    (100..900 step 100).map { w ->
+        val actual = (maxOf(w, from) + boost).coerceIn(from, to)
+        Font(res, FontWeight(w), variationSettings = FontVariation.Settings(FontVariation.weight(actual)))
+    },
 )
 
-/** A single-weight display face: the one cut answers every weight, so nothing is faked bold. */
-private fun singleWeight(@FontRes res: Int, @FontRes italic: Int? = null) = FontFamily(
+/** A family built from fixed cuts ([cuts]: weight to file), each weight answered by the cut [boost] heavier. */
+private fun cuts(cuts: List<Pair<Int, Int>>, boost: Int) = FontFamily(
+    (100..900 step 100).map { w ->
+        val want = w + boost
+        val res = cuts.minByOrNull { (cw, _) -> kotlin.math.abs(cw - want) + (if (cw < want) 1 else 0) }!!.second
+        Font(res, FontWeight(w))
+    },
+)
+
+/**
+ * A single-weight display face: the one cut answers every weight, so nothing is faked bold —
+ * except with bolder text on ([bold]), when the system thickens it.
+ */
+private fun singleWeight(@FontRes res: Int, @FontRes italic: Int? = null, bold: Boolean = false) = FontFamily(
     (100..900 step 100).flatMap { w ->
-        listOfNotNull(Font(res, FontWeight(w)), italic?.let { Font(it, FontWeight(w), FontStyle.Italic) })
+        val cut = if (bold) FontWeight.Normal else FontWeight(w)
+        listOfNotNull(Font(res, cut), italic?.let { Font(it, cut, FontStyle.Italic) })
     },
 )
 
 /** Newsreader — Editrove's editorial serif for headlines (variable font, weight axis). */
-val NewsreaderFamily = variable(R.font.newsreader, 400, 800)
+val NewsreaderFamily = variable(R.font.newsreader, 200, 800)
 
 /** Inter — Editrove's geometric sans for body text. */
-val InterFamily = variable(R.font.inter, 400, 800)
+val InterFamily = variable(R.font.inter, 100, 900)
 
 /** JetBrains Mono — tickers, timestamps, labels. Never changes with the reader's font choice. */
 val JetBrainsMonoFamily = FontFamily(
@@ -44,12 +63,18 @@ enum class PrimaryFont(val id: String, val label: String, @FontRes val res: Int,
     EB_GARAMOND("eb_garamond", "EB Garamond", R.font.eb_garamond, 400, 800, null),
     ;
 
-    val family: FontFamily by lazy {
-        when (this) {
-            NEWSREADER -> NewsreaderFamily
-            INSTRUMENT_SERIF -> singleWeight(R.font.instrument_serif, R.font.instrument_serif_italic)
-            else -> variable(res, maxOf(100, minWeight / 100 * 100), maxWeight)
-        }
+    val family: FontFamily get() = family(AppFonts.boost)
+
+    private val families = arrayOfNulls<FontFamily>(4)
+
+    /** This font with every weight [boost] heavier (0, 100, 200 or 300). */
+    fun family(boost: Int): FontFamily = families[(boost / 100).coerceIn(0, 3)] ?: synchronized(families) {
+        val k = (boost / 100).coerceIn(0, 3)
+        families[k] ?: when (this) {
+            NEWSREADER -> if (k == 0) NewsreaderFamily else variable(res, minWeight, maxWeight, boost)
+            INSTRUMENT_SERIF -> singleWeight(R.font.instrument_serif, R.font.instrument_serif_italic, bold = k > 0)
+            else -> variable(res, maxOf(100, minWeight / 100 * 100), maxWeight, boost)
+        }.also { families[k] = it }
     }
 
     companion object {
@@ -68,19 +93,22 @@ enum class SecondaryFont(val id: String, val label: String) {
     GEIST("geist", "Geist"),
     ;
 
-    val family: FontFamily by lazy {
-        when (this) {
-            INTER -> InterFamily
-            LITERATA -> variable(R.font.literata, 200, 900)
-            DOMINE -> variable(R.font.domine, 400, 700)
-            MERRIWEATHER -> variable(R.font.merriweather, 300, 900)
-            LATO -> FontFamily(
-                Font(R.font.lato_regular, FontWeight.Normal), Font(R.font.lato_medium, FontWeight.Medium),
-                Font(R.font.lato_semibold, FontWeight.SemiBold), Font(R.font.lato_bold, FontWeight.Bold),
-            )
-            ALEO -> variable(R.font.aleo, 100, 900)
-            GEIST -> variable(R.font.geist, 100, 900)
-        }
+    val family: FontFamily get() = family(AppFonts.boost)
+
+    private val families = arrayOfNulls<FontFamily>(4)
+
+    /** This font with every weight [boost] heavier (0, 100, 200 or 300). */
+    fun family(boost: Int): FontFamily = families[(boost / 100).coerceIn(0, 3)] ?: synchronized(families) {
+        val k = (boost / 100).coerceIn(0, 3)
+        families[k] ?: when (this) {
+            INTER -> if (k == 0) InterFamily else variable(R.font.inter, 100, 900, boost)
+            LITERATA -> variable(R.font.literata, 200, 900, boost)
+            DOMINE -> variable(R.font.domine, 400, 700, boost)
+            MERRIWEATHER -> variable(R.font.merriweather, 300, 900, boost)
+            LATO -> cuts(listOf(400 to R.font.lato_regular, 500 to R.font.lato_medium, 600 to R.font.lato_semibold, 700 to R.font.lato_bold), boost)
+            ALEO -> variable(R.font.aleo, 100, 900, boost)
+            GEIST -> variable(R.font.geist, 100, 900, boost)
+        }.also { families[k] = it }
     }
 
     companion object {
@@ -95,6 +123,9 @@ enum class SecondaryFont(val id: String, val label: String) {
 object AppFonts {
     @Volatile var primary: PrimaryFont = PrimaryFont.NEWSREADER
     @Volatile var secondary: SecondaryFont = SecondaryFont.INTER
+    /** Bolder text: 0 (off) to 3; both fonts are set this many steps (×100 weight) heavier. */
+    @Volatile var bold: Int = 0
+    val boost: Int get() = bold.coerceIn(0, 3) * 100
 
     /** Headlines. */
     val headline: FontFamily get() = primary.family

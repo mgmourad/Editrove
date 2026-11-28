@@ -1,6 +1,7 @@
 Editrove 0.9.6 — The Newspaper theme, and stories you can hear
 • New theme, Newspaper (Dark and Light): every page set like Analysis & Opinion, with a front-page nameplate, ruled boxes, square corners and newsprint colours. Settings › Appearance.
 • Fonts: choose a headline font (Newsreader, Instrument Serif, Fraunces, Playfair Display, EB Garamond) and a text font (Inter, Literata, Domine, Merriweather, Lato, Aleo, Geist). Settings › Appearance.
+• Bolder Text: one switch makes every font heavier, at three levels (Bold, Bolder, Boldest). Settings › Appearance › Fonts.
 • Audio News: tap any story to hear it read aloud; tap again to pause. The card lights up, fills as it's read, and a waveform moves with the voice. Stop and Open sit beside save and love; a mini player follows when you scroll. A short guide shows the first time you open the page.
 • Discover, Audio News and Saved Stories carry their own names and a line about what they hold.
 • Videos: the picture sits right under the back arrow (folded) and fills the height (unfolded); the empty space shows a soft haze of the video instead of black bars.

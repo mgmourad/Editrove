@@ -39,4 +39,9 @@
     <string name="ag_pause_b">Erneut tippen pausiert (ein Pause-Zeichen blinkt); noch einmal tippen setzt am selben Satz fort. Neben Merken und Gefällt mir: Stopp beendet, Öffnen zeigt den ganzen Artikel.</string>
     <string name="ag_mini_t">Weiterscrollen</string>
     <string name="ag_mini_b">Scrolle weiter, und ein kleiner Player begleitet dich: Pause oder Wiedergabe, Fortschritt oder Stopp.</string>
+    <string name="font_bold">Fettere Schrift</string>
+    <string name="font_bold_hint">Alle Schriften der App kräftiger: Schlagzeilen und Text gleichermaßen. Beschriftungen bleiben unverändert.</string>
+    <string name="font_bold_1">Fett</string>
+    <string name="font_bold_2">Fetter</string>
+    <string name="font_bold_3">Am fettesten</string>
 </resources>

@@ -39,4 +39,9 @@
     <string name="ag_pause_b">انقر على القصة مجددًا للإيقاف المؤقت (تومض علامة الإيقاف)، ومرة أخرى للمتابعة من الجملة نفسها. بجانب الحفظ والإعجاب: «إيقاف» ينهيها و«فتح» يعرض المقال كاملًا.</string>
     <string name="ag_mini_t">تابع التمرير</string>
     <string name="ag_mini_b">مرّر وسيلحق بك مشغل صغير: شغّل أو أوقف مؤقتًا، واعرف مدى تقدمك، أو أوقف القراءة.</string>
+    <string name="font_bold">نص أعرض</string>
+    <string name="font_bold_hint">كل خطوط التطبيق أعرض: العناوين والنصوص معًا. تبقى التسميات كما هي.</string>
+    <string name="font_bold_1">عريض</string>
+    <string name="font_bold_2">أعرض</string>
+    <string name="font_bold_3">الأعرض</string>
 </resources>

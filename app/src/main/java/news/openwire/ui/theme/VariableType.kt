@@ -30,9 +30,9 @@ object VariableType {
 
     private fun build(font: PrimaryFont, weight: Int, opsz: Int?): FontFamily {
         if (font.minWeight == font.maxWeight) return font.family
-        val w = weight.coerceIn(font.minWeight, font.maxWeight)
+        val w = (weight + AppFonts.boost).coerceIn(font.minWeight, font.maxWeight)
         val o = font.opsz?.let { r -> opsz?.coerceIn(r.first, r.last) }
-        val key = font.ordinal * 1_000_000 + w * 1000 + (o ?: 0)
+        val key = font.ordinal * 1_000_000 + w * 1000 + (o ?: 0) // w already includes the bold boost
         return synchronized(cache) {
             cache.getOrPut(key) {
                 val axes = if (o == null) FontVariation.Settings(FontVariation.weight(w))

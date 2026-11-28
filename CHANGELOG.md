@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **Fonts.** Settings › Appearance › Fonts: a **Primary Font** for headlines (Newsreader, Instrument Serif, Fraunces, Playfair Display, EB Garamond) and a **Secondary Font** for article text and the rest of the app (Inter, Literata, Domine, Merriweather, Lato, Aleo, Geist). Each choice is shown in its own type with a live sample; the JetBrains Mono labels never change. All fonts are bundled (SIL Open Font License, see `licenses/fonts/`); nothing is downloaded.
 
+**Bolder Text** (under Fonts): one switch sets both fonts heavier, at three levels (Bold, Bolder, Boldest), for easier reading. The mono labels stay as they are.
+
 <img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/appearance.webp" width="420" alt="Appearance: theme cards and font pickers">
 
 **Audio News: hear any story.** The Audio page is now a page to listen to, not just the briefing:

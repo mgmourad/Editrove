@@ -122,6 +122,8 @@ class MainActivity : ComponentActivity() {
         // before the first frame, and the activity is rebuilt when the reader changes them.
         val look = container.appearanceStore
         fun applied() = Triple(look.style.value, look.primaryFont.value, look.secondaryFont.value)
+        val boldNow = look.boldLevel.value
+        news.openwire.ui.theme.AppFonts.bold = boldNow
         val current = applied()
         news.openwire.ui.theme.UiStyle.newspaper = current.first == news.openwire.data.local.ThemeStyle.NEWSPAPER
         news.openwire.ui.theme.AppFonts.primary = news.openwire.ui.theme.PrimaryFont.of(current.second)
@@ -130,6 +132,7 @@ class MainActivity : ComponentActivity() {
             kotlinx.coroutines.flow.combine(look.style, look.primaryFont, look.secondaryFont) { a, b, c -> Triple(a, b, c) }
                 .collect { if (it != current) recreate() }
         }
+        lifecycleScope.launch { look.boldLevel.collect { if (it != boldNow) recreate() } }
         setContent {
             val mode by vm.themeMode.collectAsState()
             val dark = when (mode) {

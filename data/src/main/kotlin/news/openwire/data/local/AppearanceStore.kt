@@ -24,6 +24,9 @@ interface Appearance {
     val primaryFont: StateFlow<String>
     val secondaryFont: StateFlow<String>
     fun setFonts(primary: String, secondary: String)
+    /** Bolder text: 0 = off, 1–3 = how much heavier every font is set (both fonts alike). */
+    val boldLevel: StateFlow<Int>
+    fun setBoldLevel(level: Int)
 }
 
 class InMemoryAppearance(initial: ThemeMode = ThemeMode.SYSTEM) : Appearance {
@@ -38,6 +41,9 @@ class InMemoryAppearance(initial: ThemeMode = ThemeMode.SYSTEM) : Appearance {
     override val primaryFont: StateFlow<String> = _primary.asStateFlow()
     override val secondaryFont: StateFlow<String> = _secondary.asStateFlow()
     override fun setFonts(primary: String, secondary: String) { _primary.value = primary; _secondary.value = secondary }
+    private val _bold = MutableStateFlow(0)
+    override val boldLevel: StateFlow<Int> = _bold.asStateFlow()
+    override fun setBoldLevel(level: Int) { _bold.value = level.coerceIn(0, 3) }
 }
 
 /** Kept in plain preferences (read before the first frame, so the app never flashes the wrong look). */
@@ -74,7 +80,16 @@ class AppearanceStore(context: Context) : Appearance {
         prefs.edit().putString(KEY_PRIMARY, primary).putString(KEY_SECONDARY, secondary).apply()
     }
 
+    private val _bold = MutableStateFlow(prefs.getInt(KEY_BOLD, 0).coerceIn(0, 3))
+    override val boldLevel: StateFlow<Int> = _bold.asStateFlow()
+
+    override fun setBoldLevel(level: Int) {
+        _bold.value = level.coerceIn(0, 3)
+        prefs.edit().putInt(KEY_BOLD, _bold.value).apply()
+    }
+
     private companion object {
+        const val KEY_BOLD = "font_bold"
         const val KEY = "theme_mode"
         const val KEY_STYLE = "theme_style"
         const val KEY_PRIMARY = "font_primary"

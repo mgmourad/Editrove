@@ -39,4 +39,9 @@
     <string name="ag_pause_b">Toca de nuevo para pausar (parpadea un signo de pausa) y otra vez para seguir desde la misma frase. Junto a guardar y me gusta: Detener la termina, Abrir muestra el artículo completo.</string>
     <string name="ag_mini_t">Sigue desplazándote</string>
     <string name="ag_mini_b">Al desplazarte, un pequeño reproductor te acompaña: pausa o reproduce, mira el progreso o detén.</string>
+    <string name="font_bold">Texto más grueso</string>
+    <string name="font_bold_hint">Todas las fuentes de la app más gruesas: titulares y texto por igual. Las etiquetas no cambian.</string>
+    <string name="font_bold_1">Negrita</string>
+    <string name="font_bold_2">Más negrita</string>
+    <string name="font_bold_3">Máxima negrita</string>
 </resources>

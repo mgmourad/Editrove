@@ -1820,6 +1820,28 @@ private fun AppearancePage(vm: SettingsViewModel, themeMode: ThemeMode, onTheme:
                 Spacer(Modifier.height(12.dp))
                 OutlineButton(tr(R.string.font_reset), compact = true) { look.setFonts("", "") }
             }
+            // Bolder text: both fonts set heavier, at one of three levels.
+            val bold by look.boldLevel.collectAsState()
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Glass.hairline))
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr(R.string.font_bold), style = sans(14.sp, FontWeight.SemiBold), color = Glass.textPrimary)
+                    Text(tr(R.string.font_bold_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+                }
+                Spacer(Modifier.width(12.dp))
+                GlassSwitch(bold > 0) { on -> look.setBoldLevel(if (on) 1 else 0) }
+            }
+            if (bold > 0) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(R.string.font_bold_1, R.string.font_bold_2, R.string.font_bold_3).forEachIndexed { i, label ->
+                        val level = i + 1
+                        FontChip(tr(label), q.family(level * 100), level == bold) { if (level != bold) look.setBoldLevel(level) }
+                    }
+                }
+            }
         }
         Section {
             Label(tr(R.string.text_size))

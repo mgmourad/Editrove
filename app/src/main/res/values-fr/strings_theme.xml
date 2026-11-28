@@ -39,4 +39,9 @@
     <string name="ag_pause_b">Touchez à nouveau pour mettre en pause (un signe pause clignote), puis encore pour reprendre à la même phrase. À côté d\'enregistrer et j\'aime : Arrêter met fin, Ouvrir affiche l\'article complet.</string>
     <string name="ag_mini_t">Continuez à défiler</string>
     <string name="ag_mini_b">Faites défiler : un petit lecteur vous suit pour mettre en pause, voir la progression ou arrêter.</string>
+    <string name="font_bold">Texte plus gras</string>
+    <string name="font_bold_hint">Toutes les polices de l\'application plus grasses : titres et texte. Les étiquettes ne changent pas.</string>
+    <string name="font_bold_1">Gras</string>
+    <string name="font_bold_2">Plus gras</string>
+    <string name="font_bold_3">Très gras</string>
 </resources>

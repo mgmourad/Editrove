@@ -64,5 +64,6 @@ class AppVersionTest {
         assertTrue(AppVersion.parse("0.9.4.1")!! > AppVersion.parse("0.9.4-beta.112626")!!)
         assertTrue(AppVersion.parse("0.9.5")!! > AppVersion.parse("0.9.4.1")!!)
         assertTrue(AppVersion.parse("0.9.5.1")!! > AppVersion.parse("0.9.5")!!)
+        assertTrue(AppVersion.parse("0.9.6")!! > AppVersion.parse("0.9.5.1")!!)
     }
 }

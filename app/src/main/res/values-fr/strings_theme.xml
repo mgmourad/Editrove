@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">Journal</string>
+    <string name="theme_editrove_sub">Black Glass · Editorial Paper</string>
+    <string name="theme_newspaper_sub">Journal sombre · Journal clair</string>
+    <string name="theme_paper_dark">Journal sombre</string>
+    <string name="theme_paper_light">Journal clair</string>
+    <string name="theme_mode">Mode</string>
+    <string name="theme_hint">Journal met en page chaque écran comme les pages Analyses et opinions : cadres filetés, angles droits, couleurs de papier journal.</string>
+    <string name="fonts">Polices</string>
+    <string name="font_primary">Police principale</string>
+    <string name="font_primary_hint">Titres</string>
+    <string name="font_secondary">Police secondaire</string>
+    <string name="font_secondary_hint">Texte des articles et reste de l\'application. Les étiquettes restent en JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">Utiliser les polices d\'Editrove</string>
+    <string name="font_sample_headline">Le conseil municipal approuve un nouveau parc au bord du fleuve</string>
+    <string name="font_sample_body">Le projet ajoute cinq kilomètres de promenades le long du fleuve et ouvrira au printemps prochain, a annoncé la mairie mardi.</string>
+    <string name="paper_edition">ÉDITION DU JOUR</string>
+    <string name="page_discover">Découvrir</string>
+    <string name="page_audio">Infos audio</string>
+    <string name="page_saved">Articles enregistrés</string>
+    <string name="slogan_discover">Les grandes histoires du jour, de toutes les éditions, classées en un seul endroit.</string>
+    <string name="slogan_audio">Chaque article lu à voix haute. Touchez pour écouter, encore pour mettre en pause.</string>
+    <string name="slogan_saved">Les articles que vous avez gardés vous attendent.</string>
+    <string name="audio_stop">Arrêter la lecture</string>
+    <string name="audio_open">Ouvrir l\'article</string>
+    <string name="audio_now_reading">En lecture</string>
+    <string name="narration_via">Selon %1$s.</string>
+    <string name="ag_tap_t">Touchez un article pour l\'écouter</string>
+    <string name="ag_tap_b">Chaque article des Infos audio peut être lu à voix haute. Touchez-en un : un signe lecture clignote et il est lu avec la voix et la vitesse de votre briefing.</string>
+    <string name="ag_load_t">Récupération de l\'article</string>
+    <string name="ag_load_b">Pendant le chargement du texte, un indicateur tourne au centre de la carte. Derrière un paywall, le même sujet est lu chez un autre média, et le narrateur cite sa source.</string>
+    <string name="ag_play_t">Suivez la lecture</string>
+    <string name="ag_play_b">L\'article en cours s\'éclaire de la couleur du thème et se remplit d\'une teinte plus soutenue au fil de la lecture. L\'onde suit la voix mot à mot ; un haut-parleur s\'affiche dans le coin.</string>
+    <string name="ag_pause_t">Pause, arrêt ou ouverture</string>
+    <string name="ag_pause_b">Touchez à nouveau pour mettre en pause (un signe pause clignote), puis encore pour reprendre à la même phrase. À côté d\'enregistrer et j\'aime : Arrêter met fin, Ouvrir affiche l\'article complet.</string>
+    <string name="ag_mini_t">Continuez à défiler</string>
+    <string name="ag_mini_b">Faites défiler : un petit lecteur vous suit pour mettre en pause, voir la progression ou arrêter.</string>
+    <string name="font_bold">Texte plus gras</string>
+    <string name="font_bold_hint">Toutes les polices de l\'application plus grasses : titres et texte. Les étiquettes ne changent pas.</string>
+    <string name="font_bold_1">Gras</string>
+    <string name="font_bold_2">Plus gras</string>
+    <string name="font_bold_3">Très gras</string>
+</resources>

@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,15 +61,15 @@ fun PostCardGlass(p: SocialPost) {
     val g = Glass
     val context = LocalContext.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(g.chipFill)
-            .border(1.dp, g.hairline, RoundedCornerShape(18.dp))
+        Modifier.fillMaxWidth().clip(Corner(18.dp)).background(g.chipFill)
+            .border(1.dp, g.hairline, Corner(18.dp))
             .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.url))) } }
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(34.dp).clip(CircleShape).background(g.textPrimary), contentAlignment = Alignment.Center) {
                 Text(if (p.network == "X") "𝕏" else p.authorName.take(1).uppercase(), style = sans(15.sp, FontWeight.Bold), color = g.deviceBg)
-                p.avatar?.let { coil.compose.AsyncImage(model = it, contentDescription = null, modifier = Modifier.matchParentSize().clip(CircleShape)) }
+                p.avatar?.let { coil.compose.AsyncImage(model = it, contentDescription = null, modifier = Modifier.matchParentSize().clip(PillShape)) }
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
@@ -95,7 +96,7 @@ fun PostCardGlass(p: SocialPost) {
 /** The post's photos and videos: one at its own shape, several two to a row. */
 @Composable
 private fun PostMediaGrid(media: List<news.openwire.domain.opinion.PostMedia>) {
-    val shape = RoundedCornerShape(14.dp)
+    val shape = Corner(14.dp)
     @Composable
     fun Item(m: news.openwire.domain.opinion.PostMedia, mod: Modifier) {
         val box = mod.clip(shape).border(1.dp, Glass.hairline, shape)

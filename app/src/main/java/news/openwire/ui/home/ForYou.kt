@@ -19,7 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,7 +54,7 @@ val ForYouGlow = listOf(Rose.copy(alpha = .26f), Fuchsia400.copy(alpha = .18f), 
 /** A highlighted band of the page: a soft gradient panel with a hairline edge, full width. */
 @Composable
 fun HighlightSection(colors: List<Color>, content: @Composable () -> Unit) {
-    val shape = RoundedCornerShape(28.dp)
+    val shape = Corner(28.dp)
     Box(
         Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(shape)
             .background(Brush.linearGradient(colors))
@@ -106,7 +107,7 @@ fun ForYouSection(
                 repeat(pages.size) { i ->
                     val on = pager.currentPage == i
                     val w by animateDpAsState(if (on) 16.dp else 6.dp, tween(300), label = "dot")
-                    Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(w).clip(CircleShape).background(if (on) g.accent else g.textSecondary.copy(alpha = .4f)))
+                    Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(w).clip(PillShape).background(if (on) g.accent else g.textSecondary.copy(alpha = .4f)))
                 }
             }
         }
@@ -122,7 +123,7 @@ private fun ForYouCard(
     val g = Glass
     GlassCard(onClick = { onOpen(a) }, modifier = modifier, contentPadding = androidx.compose.foundation.layout.PaddingValues(8.dp)) {
         Column(Modifier.fillMaxSize()) {
-            ArticleImage(a, Modifier.fillMaxWidth().height(108.dp).clip(RoundedCornerShape(16.dp)), logoSize = 36.dp)
+            ArticleImage(a, Modifier.fillMaxWidth().height(108.dp).clip(Corner(16.dp)), logoSize = 36.dp)
             Spacer(Modifier.height(8.dp))
             Text(a.publication(), style = mono(9.5.sp, FontWeight.SemiBold, 0.12.em), color = g.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
             Spacer(Modifier.height(3.dp))

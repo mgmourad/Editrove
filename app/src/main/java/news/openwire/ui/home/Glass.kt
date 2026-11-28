@@ -24,7 +24,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Favorite
@@ -55,9 +56,9 @@ import androidx.compose.ui.unit.dp
 import news.openwire.ui.theme.Amber400
 import news.openwire.ui.theme.Glass
 
-/** Concentric geometry: outer cards 28dp, inner thumbnails/pills 18dp (28 − 10 padding). */
-val BentoRadius: Dp = 28.dp
-val InnerRadius: Dp = 18.dp
+/** Concentric geometry: outer cards 28dp, inner thumbnails/pills 18dp (28 − 10 padding). Square in Newspaper. */
+val BentoRadius: Dp get() = if (news.openwire.ui.theme.UiStyle.newspaper) 0.dp else 28.dp
+val InnerRadius: Dp get() = if (news.openwire.ui.theme.UiStyle.newspaper) 0.dp else 18.dp
 
 /** The prototype's signature spring curve, cubic-bezier(0.22, 1, 0.36, 1). */
 val SpringEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
@@ -69,11 +70,13 @@ val SpringEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
  */
 @Composable
 fun Modifier.glassSurface(
-    shape: Shape = RoundedCornerShape(BentoRadius),
+    shape: Shape = Corner(BentoRadius),
     fill: Color = Glass.glassSurface,
     elevation: Dp = 18.dp,
 ): Modifier {
     val g = Glass
+    // Newspaper: a flat, ruled box of newsprint, no shadow, no sheen.
+    if (g.paper) return this.clip(shape).background(if (fill == Color.Transparent) Color.Transparent else g.glassSurface).border(1.dp, g.rule, shape)
     val rim = Brush.linearGradient(
         0f to g.specularHighlight,
         0.35f to g.specularBorder,
@@ -110,7 +113,7 @@ fun GlassCard(
     selected: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(BentoRadius)
+    val shape = Corner(BentoRadius)
     val g = Glass
     val interactionSource = remember { MutableInteractionSource() }
     var m = modifier
@@ -133,11 +136,12 @@ private fun Color.compositeOver(background: Color): Color {
 /** Small frosted pill over imagery — `bg-black/45 backdrop-blur-xl border-white/20`. */
 @Composable
 fun ScrimPill(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    val shape = if (Glass.paper) androidx.compose.ui.graphics.RectangleShape else CircleShape
     Box(
         modifier = modifier
-            .clip(CircleShape)
+            .clip(shape)
             .background(Color.Black.copy(alpha = 0.45f))
-            .border(1.dp, Color.White.copy(alpha = 0.20f), CircleShape)
+            .border(1.dp, Color.White.copy(alpha = 0.20f), shape)
             .padding(horizontal = 11.dp, vertical = 4.dp),
         content = content,
     )
@@ -221,9 +225,9 @@ fun SpringToggle(
     Box(
         modifier = modifier
             .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-            .clip(CircleShape)
+            .clip(PillShape)
             .background(background)
-            .border(1.dp, border, CircleShape)
+            .border(1.dp, border, PillShape)
             .clickable {
                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                 pops++
@@ -259,9 +263,11 @@ fun ShareButton(
     padding: androidx.compose.ui.unit.Dp = 6.dp,
     iconSize: androidx.compose.ui.unit.Dp = 18.dp,
 ) {
+    // On the Audio page the card offers Stop and Open instead (after the save button).
+    if (LocalStoryAudio.current != null) return
     val context = androidx.compose.ui.platform.LocalContext.current
     Box(
-        Modifier.clip(CircleShape).background(background).border(1.dp, border, CircleShape)
+        Modifier.clip(PillShape).background(background).border(1.dp, border, PillShape)
             .clickable {
                 val send = android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(android.content.Intent.EXTRA_TEXT, shareText(article))

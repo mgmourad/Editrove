@@ -18,7 +18,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
@@ -52,7 +53,7 @@ import news.openwire.data.remote.ArticleMedia
 import news.openwire.i18n.tr
 import news.openwire.ui.theme.Glass
 
-private val MediaShape = RoundedCornerShape(20.dp)
+private val MediaShape = Corner(20.dp)
 
 /** A photo or video from inside the story, in the reader's flow. */
 @Composable
@@ -136,7 +137,7 @@ private fun ExternalVideo(m: ArticleMedia) {
         m.poster?.let { AsyncImage(model = it, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
         PlayBadge(Modifier.align(Alignment.Center))
         Row(
-            Modifier.align(Alignment.BottomStart).padding(12.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 5.dp),
+            Modifier.align(Alignment.BottomStart).padding(12.dp).clip(PillShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(tr(R.string.reader_watch_on, site), style = mono(10.sp, FontWeight.SemiBold, 0.06.em), color = Color.White)

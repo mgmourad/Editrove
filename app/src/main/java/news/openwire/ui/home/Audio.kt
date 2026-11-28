@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import news.openwire.ui.theme.PillShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
@@ -820,8 +821,8 @@ fun FloatingPlayerPill(player: BriefingPlayer, haze: HazeState?, modifier: Modif
             .widthIn(max = 420.dp)
             .fillMaxWidth()
             .then(
-                if (haze != null) Modifier.glassSurface(CircleShape, fill = Color.Transparent, elevation = 18.dp).frostedGlass(haze)
-                else Modifier.glassSurface(CircleShape, fill = g.glassElevated, elevation = 18.dp),
+                if (haze != null) Modifier.glassSurface(PillShape, fill = Color.Transparent, elevation = 18.dp).frostedGlass(haze)
+                else Modifier.glassSurface(PillShape, fill = g.glassElevated, elevation = 18.dp),
             )
             .padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -835,7 +836,7 @@ fun FloatingPlayerPill(player: BriefingPlayer, haze: HazeState?, modifier: Modif
             Icon(
                 if (player.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                 contentDescription = tr(if (player.playing) R.string.cd_pause_briefing else R.string.briefing_play),
-                tint = Color.White, modifier = Modifier.size(20.dp),
+                tint = g.onAccent, modifier = Modifier.size(20.dp),
             )
         }
         SkipButton(Icons.Filled.SkipNext, tr(R.string.next_story)) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); player.skipNext() }

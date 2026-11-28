@@ -7,6 +7,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.6
+
+**The Newspaper theme.** Settings › Appearance › Theme now offers two looks: **Editrove** (Black Glass / Editorial Paper) and **Newspaper** (Newspaper Dark / Newspaper Light). Newspaper sets every page the way Analysis & Opinion is set: a front-page nameplate between heavy rules (spanning the page when unfolded), a dateline strip, a section index for topics, and the stories made up in ruled square boxes: a lead with a drop cap, pairs, threes, photo features and pull-quotes. Corners are square throughout, the bottom bar (folded) and the side rail (unfolded) are the paper itself, and nothing glows.
+
+<img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/newspaper-unfolded.webp" width="420" alt="Newspaper Dark, unfolded"> <img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/newspaper-folded.webp" width="180" alt="Newspaper Dark, folded"> <img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/newspaper-light.webp" width="420" alt="Newspaper Light, unfolded">
+
+**Fonts.** Settings › Appearance › Fonts: a **Primary Font** for headlines (Newsreader, Instrument Serif, Fraunces, Playfair Display, EB Garamond) and a **Secondary Font** for article text and the rest of the app (Inter, Literata, Domine, Merriweather, Lato, Aleo, Geist). Each choice is shown in its own type with a live sample; the JetBrains Mono labels never change. All fonts are bundled (SIL Open Font License, see `licenses/fonts/`); nothing is downloaded.
+
+**Bolder Text** (under Fonts): one switch sets both fonts heavier, at three levels (Bold, Bolder, Boldest), for easier reading. The mono labels stay as they are.
+
+<img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/appearance.webp" width="420" alt="Appearance: theme cards and font pickers">
+
+**Audio News: hear any story.** The Audio page is now a page to listen to, not just the briefing:
+
+1. **Tap a story to hear it.** A play sign flashes on the card and the story is read in your briefing voice and speed.
+2. **While it loads** a spinner turns in the middle of the card. Behind a paywall, the same story is read from another outlet, and the narrator says whose reporting it is.
+3. **Follow along.** The card lights up in the theme's colour and fills a shade deeper as it's read; a smooth waveform moves with the voice, word by word (timed from the speech engine, no microphone); a speaker sits in its corner.
+4. **Tap again to pause** (a pause sign flashes), and again to carry on from the same sentence. Beside save and love: **Stop** ends it, **Open** shows the full article.
+5. **Scroll on** and a mini player follows you: play/pause, progress, stop.
+
+These steps show as a short guide with screenshots the first time you open the Audio page.
+
+<img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/audio-tap.webp" width="180" alt="Tap: a play sign flashes"> <img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/audio-loading.webp" width="180" alt="Loading spinner"> <img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/audio-playing.webp" width="180" alt="Playing: tint, progress and waveform"> <img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/audio-pause.webp" width="180" alt="Pause sign"> <img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/audio-mini.webp" width="180" alt="Mini player">
+
+**Page names.** Discover, Audio News and Saved Stories carry their own name in the masthead and a line about what each holds, instead of the edition's city.
+
+<img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/saved-title.webp" width="180" alt="Saved Stories masthead">
+
+**Videos.** Folded, the picture sits right under the back arrow; unfolded, it starts higher and fills the height. The empty space around it shows a soft, dimmed haze of the video itself instead of black bars.
+
+<img src="https://raw.githubusercontent.com/mgmourad/Editrove/master/docs/changelog/0.9.6/video-haze.webp" width="420" alt="Video player with haze, unfolded">
+
 ### 0.9.5.1
 
 - Analysis & Opinion › Following: posts from followed accounts are laid out in ruled newspaper boxes (two or three across, column rules, newsprint photos, squared link boxes) instead of rounded app cards, so the whole page reads as one newspaper.

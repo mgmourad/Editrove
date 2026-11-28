@@ -68,7 +68,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -387,7 +388,11 @@ private fun LazyListScope.homePage(vm: SettingsViewModel, themeMode: ThemeMode, 
     }
 }
 
-private fun themeLabel(m: ThemeMode) = when (m) { ThemeMode.SYSTEM -> tr(R.string.theme_system); ThemeMode.DARK -> tr(R.string.theme_dark); ThemeMode.LIGHT -> tr(R.string.theme_light) }
+private fun themeLabel(m: ThemeMode) = when (m) {
+    ThemeMode.SYSTEM -> tr(R.string.theme_system)
+    ThemeMode.DARK -> tr(if (news.openwire.ui.theme.UiStyle.newspaper) R.string.theme_paper_dark else R.string.theme_dark)
+    ThemeMode.LIGHT -> tr(if (news.openwire.ui.theme.UiStyle.newspaper) R.string.theme_paper_light else R.string.theme_light)
+}
 
 // ---- Edition --------------------------------------------------------------------------
 
@@ -530,7 +535,7 @@ private fun LanguagePage(vm: SettingsViewModel) {
 @Composable
 private fun SelectRow(title: String, subtitle: String, selected: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+        Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -609,7 +614,7 @@ private fun LazyListScope.topicsPage(vm: SettingsViewModel, onAdd: () -> Unit, o
                             translationY = when { lifted -> dragOffset; settlingId == t.id -> settle.value; else -> shift.value }
                             scaleX = lift; scaleY = lift
                         }
-                        .shadow(elevation, RoundedCornerShape(14.dp))
+                        .shadow(elevation, Corner(14.dp))
                         .onGloballyPositioned { rowHeights[t.id] = it.size.height }) {
                     // Swipe right: rename / edit (your topics). Swipe left: delete (yours) or hide / show.
                     SwipeActions(
@@ -623,7 +628,7 @@ private fun LazyListScope.topicsPage(vm: SettingsViewModel, onAdd: () -> Unit, o
                     ) {
                     Row(
                         Modifier.fillMaxWidth()
-                            .background(if (lifted || settlingId == t.id) Glass.deviceBg else Color.Transparent, RoundedCornerShape(14.dp))
+                            .background(if (lifted || settlingId == t.id) Glass.deviceBg else Color.Transparent, Corner(14.dp))
                             .semantics {
                                 customActions = listOf(
                                     androidx.compose.ui.semantics.CustomAccessibilityAction(tr(R.string.cd_move_up)) { vm.moveTopic(t.id, up = true); true },
@@ -803,10 +808,10 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
             val live = (popular + nameIdeas).filter { typed.length >= 2 && it.lowercase().contains(typed) && !it.equals(name.trim(), true) }.distinctBy { it.lowercase() }.take(4)
             if (!nameChosen && typed.length >= 2 && (matches.isNotEmpty() || live.isNotEmpty())) {
                 Spacer(Modifier.height(6.dp))
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(g.chipFill).border(1.dp, g.hairline, RoundedCornerShape(14.dp)).padding(4.dp)) {
+                Column(Modifier.fillMaxWidth().clip(Corner(14.dp)).background(g.chipFill).border(1.dp, g.hairline, Corner(14.dp)).padding(4.dp)) {
                     matches.take(4).forEach { p ->
                         Column(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                            Modifier.fillMaxWidth().clip(Corner(10.dp))
                                 .clickable { name = p.name; nameChosen = true; if (!keywordsTouched) keywords = p.keywords.take(5).joinToString(", ") }
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                         ) {
@@ -816,7 +821,7 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
                     }
                     live.forEach { n ->
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { name = n; nameChosen = true; if (!keywordsTouched) { keywords = ""; autoFor = null } }.padding(horizontal = 10.dp, vertical = 12.dp),
+                            Modifier.fillMaxWidth().clip(Corner(10.dp)).clickable { name = n; nameChosen = true; if (!keywordsTouched) { keywords = ""; autoFor = null } }.padding(horizontal = 10.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("↗", style = sans(13.sp, FontWeight.SemiBold), color = g.accentSoft)
@@ -839,13 +844,13 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
                 // Grows as you pick: new ideas join at the end, which scrolls into view.
                 val ideaScroll = rememberScrollState()
                 LaunchedEffect(shownIdeas.size) { if (newFrom > 0) ideaScroll.animateScrollTo(ideaScroll.maxValue) }
-                Box(Modifier.fillMaxWidth().heightIn(max = 196.dp).clip(RoundedCornerShape(14.dp)).verticalScroll(ideaScroll)) {
+                Box(Modifier.fillMaxWidth().heightIn(max = 196.dp).clip(Corner(14.dp)).verticalScroll(ideaScroll)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         shownIdeas.forEachIndexed { i, k ->
                             val on = k.lowercase() in current
                             val fresh = i >= newFrom && newFrom > 0 && !on
                             Box(
-                                if (fresh) Modifier.border(1.dp, g.accent.copy(alpha = 0.55f), CircleShape) else Modifier,
+                                if (fresh) Modifier.border(1.dp, g.accent.copy(alpha = 0.55f), PillShape) else Modifier,
                             ) { Chip(if (on) "✓ $k" else "+ $k", selected = on) { toggleKeyword(k) } }
                         }
                     }
@@ -863,7 +868,7 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
                         val lib = library.firstOrNull { !it.isPrimary && it.domain.removePrefix("www.").equals(o.domain, true) }
                         val on = if (lib != null) lib.id in chosen else o.domain in pickedOutlets
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable {
+                            Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable {
                                 if (lib != null) { if (on) chosen.remove(lib.id) else chosen.add(lib.id) }
                                 else if (on) pickedOutlets.remove(o.domain) else pickedOutlets.add(o.domain)
                             }.padding(vertical = 8.dp),
@@ -891,7 +896,7 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
                 .forEach { src ->
                     val on = src.id in chosen
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { if (on) chosen.remove(src.id) else chosen.add(src.id) }.padding(vertical = 8.dp),
+                        Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable { if (on) chosen.remove(src.id) else chosen.add(src.id) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SourceLogo(src.domain, src.name, size = 20.dp)
@@ -918,7 +923,7 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
                 found.filter { f -> library.none { it.url == f.url } }.forEach { f ->
                     val on = pickedFound.any { it.url == f.url }
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { if (on) pickedFound.removeAll { it.url == f.url } else pickedFound.add(f) }.padding(vertical = 8.dp),
+                        Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable { if (on) pickedFound.removeAll { it.url == f.url } else pickedFound.add(f) }.padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SourceLogo(f.domain, f.name, size = 20.dp)
@@ -958,7 +963,7 @@ private fun SwipeActions(start: List<SwipeAction>, end: List<SwipeAction>, conte
     val offset = remember { androidx.compose.animation.core.Animatable(0f) }
     val scope = rememberCoroutineScope()
     fun close() = scope.launch { offset.animateTo(0f, androidx.compose.animation.core.spring(stiffness = 600f)) }
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))) {
+    Box(Modifier.fillMaxWidth().clip(Corner(14.dp))) {
         // Actions behind the row.
         Row(Modifier.matchParentSize(), verticalAlignment = Alignment.CenterVertically) {
             start.forEach { a -> SwipeButton(a, Modifier.width(SwipeActionWidth).fillMaxHeight()) { a.onClick(); close() } }
@@ -1023,8 +1028,8 @@ private fun TopicSourcesDialog(vm: SettingsViewModel, topic: news.openwire.domai
     if (adding) AddToSectionDialog(vm, topic.label, onDismiss = { adding = false }, topicId = topic.id)
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(26.dp))
-                .background(g.deviceBg).border(1.dp, g.hairline, RoundedCornerShape(26.dp)).padding(18.dp),
+            Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 640.dp).clip(Corner(26.dp))
+                .background(g.deviceBg).border(1.dp, g.hairline, Corner(26.dp)).padding(18.dp),
         ) {
             Text(tr(R.string.topic_sources_title, topic.label).uppercase(), style = mono(11.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft)
             Spacer(Modifier.height(4.dp))
@@ -1236,7 +1241,7 @@ private fun SourcesByCountry(
                     is SettingsViewModel.Directory.Ready -> {
                         // Results scroll within the card.
                         Column(
-                            Modifier.fillMaxWidth().heightIn(max = 380.dp).clip(RoundedCornerShape(14.dp)).background(g.chipFill.copy(alpha = g.chipFill.alpha / 2))
+                            Modifier.fillMaxWidth().heightIn(max = 380.dp).clip(Corner(14.dp)).background(g.chipFill.copy(alpha = g.chipFill.alpha / 2))
                                 .verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
                         ) {
                             st.sections.forEach { (sec, outlets) ->
@@ -1245,7 +1250,7 @@ private fun SourcesByCountry(
                                     val have = remember(s.customFeeds, o) { vm.hasOutlet(o.domain) }
                                     val sel = picked.any { it.domain == o.domain && it.section == o.section }
                                     Row(
-                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                                        Modifier.fillMaxWidth().clip(Corner(10.dp))
                                             .clickable(enabled = !have) { if (sel) picked.removeAll { it.domain == o.domain && it.section == o.section } else picked.add(o) }
                                             .padding(vertical = 7.dp, horizontal = 4.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -1294,7 +1299,7 @@ private fun GlassDropdown(label: String, options: List<Pair<String?, String>>, s
     var fieldHeight by remember { mutableStateOf(0) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val chevron by androidx.compose.animation.core.animateFloatAsState(if (open) 180f else 0f, label = "chevron")
-    val fieldShape = RoundedCornerShape(16.dp)
+    val fieldShape = Corner(16.dp)
     Column(modifier) {
         Text(label.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.14.em), color = g.textSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
         Box {
@@ -1325,7 +1330,7 @@ private fun GlassDropdown(label: String, options: List<Pair<String?, String>>, s
                         shown,
                         enter = fadeIn(tween(140)) + androidx.compose.animation.scaleIn(tween(180), initialScale = 0.94f, transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0f)),
                     ) {
-                        val panel = RoundedCornerShape(18.dp)
+                        val panel = Corner(18.dp)
                         val scroll = rememberScrollState()
                         val rowPx = with(density) { 46.dp.toPx() }
                         LaunchedEffect(Unit) {
@@ -1347,7 +1352,7 @@ private fun GlassDropdown(label: String, options: List<Pair<String?, String>>, s
                             options.forEach { (key, name) ->
                                 val on = key == selected
                                 Row(
-                                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+                                    Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(Corner(12.dp))
                                         .background(if (on) g.accent.copy(alpha = 0.14f) else Color.Transparent)
                                         .clickable { onSelect(key); open = false }
                                         .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1435,7 +1440,7 @@ private fun LazyListScope.rulesPage(vm: SettingsViewModel) {
                     .sortedWith(compareByDescending<news.openwire.domain.model.DomainRule> { it.isCustom }.thenBy { it.label ?: it.domain })
                 list.forEachIndexed { i, r ->
                     if (i > 0) Divider()
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { editing = if (editing == r.domain) null else r.domain }.padding(vertical = 8.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable { editing = if (editing == r.domain) null else r.domain }.padding(vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SourceLogo(r.domain, r.label, size = 20.dp)
                             Spacer(Modifier.width(10.dp))
@@ -1480,8 +1485,8 @@ private fun strategyLabel(s: Strategy) = when (s) {
 private fun StrategyBadge(s: Strategy, custom: Boolean) {
     val g = Glass
     Box(
-        Modifier.clip(CircleShape).background(if (custom) g.accent.copy(alpha = 0.15f) else g.chipFill)
-            .border(1.dp, if (custom) g.accent.copy(alpha = 0.3f) else g.hairline, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
+        Modifier.clip(PillShape).background(if (custom) g.accent.copy(alpha = 0.15f) else g.chipFill)
+            .border(1.dp, if (custom) g.accent.copy(alpha = 0.3f) else g.hairline, PillShape).padding(horizontal = 10.dp, vertical = 3.dp),
     ) { Text(strategyLabel(s), style = mono(10.sp, FontWeight.SemiBold), color = if (custom) g.accentSoft else g.textSecondary) }
 }
 
@@ -1501,7 +1506,7 @@ private fun NotificationsPage(vm: SettingsViewModel, onHub: () -> Unit) {
         Hint(tr(R.string.notify_hint))
         Section {
             // The row opens the Notification Hub; the switch (past the | ) is the master switch.
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onHub).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable(onClick = onHub).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr(R.string.notifications), style = sans(14.sp, FontWeight.Medium), color = Glass.textPrimary)
@@ -1559,8 +1564,8 @@ private fun NotificationsPage(vm: SettingsViewModel, onHub: () -> Unit) {
                 SwitchRow(tr(R.string.rt_title), tr(R.string.rt_sub), s.realtimeAlerts) { vm.setRealtimeAlerts(it) }
                 // What keeping a connection open means, said plainly before (and while) it's on.
                 Column(
-                    Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp))
-                        .background(Amber400.copy(alpha = 0.10f)).border(1.dp, Amber400.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    Modifier.fillMaxWidth().padding(top = 6.dp).clip(Corner(12.dp))
+                        .background(Amber400.copy(alpha = 0.10f)).border(1.dp, Amber400.copy(alpha = 0.35f), Corner(12.dp))
                         .padding(12.dp),
                 ) {
                     Text(tr(R.string.rt_disclaimer_title), style = sans(12.sp, FontWeight.SemiBold), color = Glass.textPrimary)
@@ -1663,7 +1668,7 @@ private fun NotificationHub(vm: SettingsViewModel) {
 @Composable
 private fun HubSwitch(state: HubState, canSilence: Boolean, onChange: (HubState) -> Unit) {
     val g = Glass
-    Row(Modifier.clip(CircleShape).background(g.chipFill).border(1.dp, g.hairline, CircleShape).padding(3.dp)) {
+    Row(Modifier.clip(PillShape).background(g.chipFill).border(1.dp, g.hairline, PillShape).padding(3.dp)) {
         HubState.entries.filter { canSilence || it != HubState.SILENT }.forEach { st ->
             val on = st == state
             val c = when (st) { HubState.OFF -> g.textSecondary; HubState.SILENT -> Amber400; HubState.ON -> g.accent }
@@ -1671,7 +1676,7 @@ private fun HubSwitch(state: HubState, canSilence: Boolean, onChange: (HubState)
                 tr(when (st) { HubState.OFF -> R.string.hub_off; HubState.SILENT -> R.string.hub_silent; HubState.ON -> R.string.hub_on }),
                 style = sans(11.5.sp, if (on) FontWeight.SemiBold else FontWeight.Medium),
                 color = if (on) Color.White else g.textSecondary,
-                modifier = Modifier.clip(CircleShape).background(if (on) c.copy(alpha = if (st == HubState.OFF) .35f else .9f) else Color.Transparent)
+                modifier = Modifier.clip(PillShape).background(if (on) c.copy(alpha = if (st == HubState.OFF) .35f else .9f) else Color.Transparent)
                     .clickable { onChange(st) }.padding(horizontal = 11.dp, vertical = 7.dp),
             )
         }
@@ -1746,9 +1751,97 @@ private fun refreshLabel(minutes: Int, long: Boolean = false): String = when {
 private fun AppearancePage(vm: SettingsViewModel, themeMode: ThemeMode, onTheme: (ThemeMode) -> Unit) {
     val s by vm.settings.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val look = (androidx.compose.ui.platform.LocalContext.current.applicationContext as news.openwire.OpenWireApp).container.appearanceStore
+        val style by look.style.collectAsState()
+        val primary by look.primaryFont.collectAsState()
+        val secondary by look.secondaryFont.collectAsState()
         Section {
             Label(tr(R.string.theme))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { ThemeMode.entries.forEach { m -> Chip(themeLabel(m), selected = m == themeMode) { onTheme(m) } } }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                news.openwire.data.local.ThemeStyle.entries.forEach { st ->
+                    ThemeCard(st, selected = st == style, modifier = Modifier.weight(1f)) { if (st != style) look.setStyle(st) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Label(tr(R.string.theme_mode))
+            val paper = style == news.openwire.data.local.ThemeStyle.NEWSPAPER
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                ThemeMode.entries.forEach { m ->
+                    val label = when {
+                        m == ThemeMode.SYSTEM -> tr(R.string.theme_system)
+                        paper && m == ThemeMode.DARK -> tr(R.string.theme_paper_dark)
+                        paper -> tr(R.string.theme_paper_light)
+                        m == ThemeMode.DARK -> tr(R.string.theme_dark)
+                        else -> tr(R.string.theme_light)
+                    }
+                    Chip(label, selected = m == themeMode) { onTheme(m) }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(tr(R.string.theme_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+        }
+        Section {
+            Label(tr(R.string.fonts))
+            val p = news.openwire.ui.theme.PrimaryFont.of(primary)
+            val q = news.openwire.ui.theme.SecondaryFont.of(secondary)
+            Text(tr(R.string.font_primary), style = sans(14.sp, FontWeight.SemiBold), color = Glass.textPrimary)
+            Text(tr(R.string.font_primary_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                news.openwire.ui.theme.PrimaryFont.entries.forEach { f ->
+                    FontChip(if (f.id.isEmpty()) tr(R.string.font_default, f.label) else f.label, f.family, f == p) { if (f != p) look.setFonts(f.id, q.id) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(tr(R.string.font_secondary), style = sans(14.sp, FontWeight.SemiBold), color = Glass.textPrimary)
+            Text(tr(R.string.font_secondary_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                news.openwire.ui.theme.SecondaryFont.entries.forEach { f ->
+                    FontChip(if (f.id.isEmpty()) tr(R.string.font_default, f.label) else f.label, f.family, f == q) { if (f != q) look.setFonts(p.id, f.id) }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            // A sample: a headline in the primary font over a paragraph in the secondary.
+            Column(Modifier.fillMaxWidth().clip(Corner(14.dp)).background(Glass.chipFill).padding(14.dp)) {
+                Text(
+                    tr(R.string.font_sample_headline),
+                    style = androidx.compose.ui.text.TextStyle(fontFamily = p.family, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 26.sp),
+                    color = Glass.textPrimary,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    tr(R.string.font_sample_body),
+                    style = androidx.compose.ui.text.TextStyle(fontFamily = q.family, fontSize = 14.sp, lineHeight = 21.sp),
+                    color = Glass.textSecondary,
+                )
+            }
+            if (primary.isNotEmpty() || secondary.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                OutlineButton(tr(R.string.font_reset), compact = true) { look.setFonts("", "") }
+            }
+            // Bolder text: both fonts set heavier, at one of three levels.
+            val bold by look.boldLevel.collectAsState()
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Glass.hairline))
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr(R.string.font_bold), style = sans(14.sp, FontWeight.SemiBold), color = Glass.textPrimary)
+                    Text(tr(R.string.font_bold_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+                }
+                Spacer(Modifier.width(12.dp))
+                GlassSwitch(bold > 0) { on -> look.setBoldLevel(if (on) 1 else 0) }
+            }
+            if (bold > 0) {
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(R.string.font_bold_1, R.string.font_bold_2, R.string.font_bold_3).forEachIndexed { i, label ->
+                        val level = i + 1
+                        FontChip(tr(label), q.family(level * 100), level == bold) { if (level != bold) look.setBoldLevel(level) }
+                    }
+                }
+            }
         }
         Section {
             Label(tr(R.string.text_size))
@@ -1897,10 +1990,10 @@ private fun Label(text: String) = Text(text.uppercase(), style = mono(10.sp, Fon
 @Composable
 private fun NavRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().clip(Corner(14.dp)).clickable(onClick = onClick).padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(12.dp)).background(Glass.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(34.dp).clip(Corner(12.dp)).background(Glass.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Glass.accentSoft, modifier = Modifier.size(18.dp))
         }
         Spacer(Modifier.width(12.dp))
@@ -1917,7 +2010,7 @@ private fun NavRow(icon: ImageVector, title: String, subtitle: String, onClick: 
 private fun NavRowCheck(context: android.content.Context) {
     val ok = remember { news.openwire.delivery.DeliveryCheck.status(context).ok }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { news.openwire.delivery.DeliveryCheck.showing = true }.padding(vertical = 8.dp),
+        Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable { news.openwire.delivery.DeliveryCheck.showing = true }.padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -1956,9 +2049,69 @@ private fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val g = Glass
     val bg by animateColorAsState(if (selected) g.accent else g.chipFill, springTween(260), label = "chip")
     Box(
-        Modifier.clip(CircleShape).background(bg).border(1.dp, if (selected) Color.Transparent else g.hairline, CircleShape)
+        Modifier.clip(PillShape).background(bg).border(1.dp, if (selected) Color.Transparent else g.hairline, PillShape)
             .clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 7.dp),
-    ) { Text(label, style = sans(12.sp, if (selected) FontWeight.SemiBold else FontWeight.Medium), color = if (selected) Color.White else g.textPrimary) }
+    ) { Text(label, style = sans(12.sp, if (selected) FontWeight.SemiBold else FontWeight.Medium), color = if (selected) g.onAccent else g.textPrimary) }
+}
+
+/** A font to pick, its name set in the font itself. */
+@Composable
+private fun FontChip(label: String, family: androidx.compose.ui.text.font.FontFamily, selected: Boolean, onClick: () -> Unit) {
+    val g = Glass
+    val bg by animateColorAsState(if (selected) g.accent else g.chipFill, springTween(260), label = "fontChip")
+    Box(
+        Modifier.clip(PillShape).background(bg).border(1.dp, if (selected) Color.Transparent else g.hairline, PillShape)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+    ) {
+        Text(
+            label, style = androidx.compose.ui.text.TextStyle(fontFamily = family, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
+            color = if (selected) g.onAccent else g.textPrimary,
+        )
+    }
+}
+
+/** One of the app's looks, with a small picture of it: its dark and light halves. */
+@Composable
+private fun ThemeCard(style: news.openwire.data.local.ThemeStyle, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val g = Glass
+    val paper = style == news.openwire.data.local.ThemeStyle.NEWSPAPER
+    val shape = if (paper) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(16.dp)
+    Column(
+        modifier.clip(Corner(16.dp)).border(if (selected) 2.dp else 1.dp, if (selected) g.accent else g.hairline, Corner(16.dp))
+            .clickable(onClick = onClick).padding(10.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().height(74.dp).clip(shape)) {
+            listOf(true, false).forEach { dark ->
+                val bg = when { paper && dark -> news.openwire.ui.theme.NewsprintNight; paper -> news.openwire.ui.theme.NewsprintDay; dark -> news.openwire.ui.theme.Obsidian; else -> news.openwire.ui.theme.Paper }
+                val ink = when { paper && dark -> news.openwire.ui.theme.NewsprintNightInk; paper -> news.openwire.ui.theme.NewsprintDayInk; dark -> news.openwire.ui.theme.TextPrimaryDark; else -> news.openwire.ui.theme.TextPrimaryLight }
+                val accent = when { paper && dark -> news.openwire.ui.theme.NewsprintNightAccent; paper -> news.openwire.ui.theme.NewsprintDayAccent; dark -> news.openwire.ui.theme.Rose; else -> news.openwire.ui.theme.RoseLight }
+                Column(Modifier.weight(1f).fillMaxHeight().background(bg).padding(8.dp)) {
+                    if (paper) {
+                        Box(Modifier.fillMaxWidth().height(2.dp).background(ink))
+                        Spacer(Modifier.height(4.dp))
+                        Text("Aa", style = androidx.compose.ui.text.TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.headline, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 20.sp), color = ink)
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(Modifier.weight(1f).height(18.dp).border(1.dp, ink.copy(alpha = .35f)))
+                            Box(Modifier.weight(1f).height(18.dp).border(1.dp, ink.copy(alpha = .35f)))
+                        }
+                    } else {
+                        Text("Aa", style = androidx.compose.ui.text.TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.headline, fontWeight = FontWeight.Bold, fontSize = 18.sp, lineHeight = 20.sp), color = ink)
+                        Spacer(Modifier.height(6.dp))
+                        Box(Modifier.fillMaxWidth().height(26.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(ink.copy(alpha = .10f)))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.width(18.dp).height(3.dp).background(accent))
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            tr(if (paper) R.string.theme_style_newspaper else R.string.theme_style_editrove),
+            style = sans(14.sp, FontWeight.SemiBold), color = if (selected) g.accent else g.textPrimary,
+        )
+        Text(tr(if (paper) R.string.theme_newspaper_sub else R.string.theme_editrove_sub), style = sans(10.5.sp, lineHeight = 14.sp), color = g.textSecondary)
+    }
 }
 
 @Composable
@@ -1967,7 +2120,7 @@ private fun CheckDot(on: Boolean) {
     Box(
         Modifier.size(22.dp).clip(CircleShape).background(if (on) g.accent else Color.Transparent).border(1.5.dp, if (on) g.accent else g.textMuted, CircleShape),
         contentAlignment = Alignment.Center,
-    ) { if (on) Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(14.dp)) }
+    ) { if (on) Icon(Icons.Filled.Check, null, tint = g.onAccent, modifier = Modifier.size(14.dp)) }
 }
 
 @Composable
@@ -1975,7 +2128,7 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, plac
     val g = Glass
     Column {
         Text(label, style = sans(11.sp, FontWeight.Medium), color = g.textSecondary, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-        Box(Modifier.fillMaxWidth().glassSurface(RoundedCornerShape(16.dp), fill = g.glassPill, elevation = 0.dp).padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Box(Modifier.fillMaxWidth().glassSurface(Corner(16.dp), fill = g.glassPill, elevation = 0.dp).padding(horizontal = 14.dp, vertical = 12.dp)) {
             if (value.isEmpty() && placeholder != null) Text(placeholder, style = sans(14.sp), color = g.textMuted)
             BasicTextField(
                 value = value, onValueChange = onChange, singleLine = true,
@@ -1991,11 +2144,11 @@ private fun Field(label: String, value: String, onChange: (String) -> Unit, plac
 private fun PrimaryButton(text: String, icon: ImageVector? = null, onClick: () -> Unit) {
     val g = Glass
     Row(
-        Modifier.fillMaxWidth().clip(CircleShape).background(g.accent).clickable(onClick = onClick).padding(vertical = 13.dp),
+        Modifier.fillMaxWidth().clip(PillShape).background(g.accent).clickable(onClick = onClick).padding(vertical = 13.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
-        Text(text, style = sans(13.sp, FontWeight.SemiBold), color = Color.White, maxLines = 1)
+        icon?.let { Icon(it, null, tint = g.onAccent, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)) }
+        Text(text, style = sans(13.sp, FontWeight.SemiBold), color = g.onAccent, maxLines = 1)
     }
 }
 
@@ -2003,7 +2156,7 @@ private fun PrimaryButton(text: String, icon: ImageVector? = null, onClick: () -
 private fun SecondaryButton(text: String, onClick: () -> Unit) {
     val g = Glass
     Box(
-        Modifier.fillMaxWidth().clip(CircleShape).background(g.chipFill).border(1.dp, g.hairline, CircleShape).clickable(onClick = onClick).padding(vertical = 13.dp),
+        Modifier.fillMaxWidth().clip(PillShape).background(g.chipFill).border(1.dp, g.hairline, PillShape).clickable(onClick = onClick).padding(vertical = 13.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary, maxLines = 1) }
 }
@@ -2017,9 +2170,9 @@ private fun OutlineButton(text: String, icon: ImageVector? = Icons.Outlined.Rest
     val g = Glass
     val tint = if (accent) g.accentSoft else g.textPrimary
     Row(
-        (if (compact) Modifier else Modifier.fillMaxWidth()).clip(CircleShape)
+        (if (compact) Modifier else Modifier.fillMaxWidth()).clip(PillShape)
             .background(if (accent) g.accent.copy(alpha = 0.08f) else g.chipFill)
-            .border(1.dp, if (accent) g.accent.copy(alpha = 0.45f) else g.hairline, CircleShape)
+            .border(1.dp, if (accent) g.accent.copy(alpha = 0.45f) else g.hairline, PillShape)
             .clickable(onClick = onClick).padding(horizontal = if (compact) 16.dp else 20.dp, vertical = if (compact) 9.dp else 12.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2033,7 +2186,7 @@ private fun OutlineButton(text: String, icon: ImageVector? = Icons.Outlined.Rest
 private fun DangerButton(text: String, onClick: () -> Unit) {
     val red = Color(0xFFE5484D)
     Row(
-        Modifier.fillMaxWidth().clip(CircleShape).background(red.copy(alpha = 0.14f)).border(1.5.dp, red.copy(alpha = 0.75f), CircleShape)
+        Modifier.fillMaxWidth().clip(PillShape).background(red.copy(alpha = 0.14f)).border(1.5.dp, red.copy(alpha = 0.75f), PillShape)
             .clickable(onClick = onClick).padding(vertical = 13.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -2055,8 +2208,8 @@ private fun ConfirmResetDialog(title: String, body: String, confirm: String, onD
     val red = Color(0xFFE5484D)
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(
-            Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(g.deviceBg)
-                .border(1.dp, red.copy(alpha = 0.5f), RoundedCornerShape(26.dp)).padding(22.dp),
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().clip(Corner(26.dp)).background(g.deviceBg)
+                .border(1.dp, red.copy(alpha = 0.5f), Corner(26.dp)).padding(22.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.size(56.dp).clip(CircleShape).background(red.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
@@ -2070,7 +2223,7 @@ private fun ConfirmResetDialog(title: String, body: String, confirm: String, onD
             Text(tr(R.string.reset_everything_undo), style = sans(12.5.sp, FontWeight.SemiBold), color = Color(0xFFFF6B6F), textAlign = TextAlign.Center)
             Spacer(Modifier.height(18.dp))
             Row(
-                Modifier.fillMaxWidth().clip(CircleShape).background(red).clickable(onClick = onConfirm).padding(vertical = 13.dp),
+                Modifier.fillMaxWidth().clip(PillShape).background(red).clickable(onClick = onConfirm).padding(vertical = 13.dp),
                 horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
             ) { Text(confirm, style = sans(13.5.sp, FontWeight.Bold), color = Color.White) }
             Spacer(Modifier.height(10.dp))
@@ -2146,7 +2299,7 @@ private fun FindSources(vm: SettingsViewModel, query: String) {
                     tr(if (added) R.string.find_added else R.string.find_add),
                     style = sans(13.sp, FontWeight.SemiBold),
                     color = if (added) Glass.textPrimary else Color.White,
-                    modifier = Modifier.clip(CircleShape).background(if (added) Glass.chipFill else Glass.accent)
+                    modifier = Modifier.clip(PillShape).background(if (added) Glass.chipFill else Glass.accent)
                         .clickable { if (added) vm.removeFound(f.url) else vm.addFound(f) }
                         .padding(horizontal = 16.dp, vertical = 9.dp),
                 )
@@ -2182,8 +2335,8 @@ private fun AddToSectionDialog(vm: SettingsViewModel, category: String, onDismis
     }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 640.dp).clip(RoundedCornerShape(26.dp))
-                .background(g.deviceBg).border(1.dp, g.hairline, RoundedCornerShape(26.dp)).padding(18.dp),
+            Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 640.dp).clip(Corner(26.dp))
+                .background(g.deviceBg).border(1.dp, g.hairline, Corner(26.dp)).padding(18.dp),
         ) {
             Text(tr(R.string.src_add_here, category).uppercase(), style = mono(11.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft)
             Spacer(Modifier.height(10.dp))
@@ -2225,7 +2378,7 @@ private fun AddToSectionDialog(vm: SettingsViewModel, category: String, onDismis
                         Text(
                             tr(if (added) R.string.find_added else R.string.find_add), style = sans(12.5.sp, FontWeight.SemiBold),
                             color = if (added) g.textPrimary else Color.White,
-                            modifier = Modifier.clip(CircleShape).background(if (added) g.chipFill else g.accent)
+                            modifier = Modifier.clip(PillShape).background(if (added) g.chipFill else g.accent)
                                 .clickable { if (added) vm.removeFound(f.url) else vm.addFoundTo(f, topic) }.padding(horizontal = 14.dp, vertical = 8.dp),
                         )
                     }

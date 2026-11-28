@@ -28,7 +28,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
@@ -50,7 +51,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -100,8 +105,8 @@ fun VideoMoments(videos: List<ShortVideo>, compact: Boolean) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
             itemsIndexed(videos, key = { _, v -> v.id }) { i, v ->
                 Box(
-                    Modifier.width(w).aspectRatio(9f / 16f).clip(RoundedCornerShape(20.dp))
-                        .background(g.chipFill).border(1.dp, Color.White.copy(alpha = .10f), RoundedCornerShape(20.dp))
+                    Modifier.width(w).aspectRatio(9f / 16f).clip(Corner(20.dp))
+                        .background(g.chipFill).border(1.dp, Color.White.copy(alpha = .10f), Corner(20.dp))
                         .clickable { play(videos, i) },
                 ) {
                     AsyncImage(v.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
@@ -148,21 +153,33 @@ fun ShortsPlayer(
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             VerticalPager(state = pager, beyondViewportPageCount = 0, key = { videos[it].id }) { page ->
                 val v = videos[page]
-                // The video starts below Editrove's header, so YouTube's own title strip sits under it,
-                // clear of the status bar (nothing of YouTube's is covered).
-                Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = HEADER_H)) {
-                    AsyncImage(v.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val statusTop = androidx.compose.foundation.layout.WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+                    // Where the 9:16 picture goes. Folded: the full width, right under the back arrow.
+                    // Unfolded: as tall as the screen allows, starting just under the status bar when
+                    // the picture is narrow enough to leave the back arrow and label clear beside it.
+                    val fullH = maxHeight - statusTop - 8.dp
+                    val clearsHeader = (maxWidth - fullH * (9f / 16f)) / 2 >= 150.dp
+                    val top = if (clearsHeader) statusTop + 8.dp else statusTop + HEADER_H
+                    val vh = if (clearsHeader) fullH else minOf(maxHeight - top, maxWidth * (16f / 9f))
+                    val vw = vh * (9f / 16f)
+                    // Around the picture: a haze of the video itself (its frame, blurred and dimmed)
+                    // instead of black bars.
+                    VideoHaze(v.thumbnail)
                     // YouTube's own buttons only appear when the video is touched: Editrove takes every tap
                     // (play / pause through the player API) so they never show.
                     var paused by remember(v.id) { mutableStateOf(false) }
-                    if (pager.settledPage == page) ShortEmbed(v.id, muted, paused, Modifier.fillMaxSize())
+                    Box(Modifier.align(Alignment.TopCenter).padding(top = top).width(vw).height(vh)) {
+                        AsyncImage(v.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                        if (pager.settledPage == page) ShortEmbed(v.id, muted, paused, Modifier.fillMaxSize())
+                    }
                     Box(
                         Modifier.fillMaxSize().clickable(
                             interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null,
                         ) { paused = !paused },
                     ) {
                         if (paused) Box(
-                            Modifier.align(Alignment.Center).size(76.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)),
+                            Modifier.align(Alignment.TopCenter).padding(top = top + vh / 2 - 38.dp).size(76.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)),
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Filled.PlayArrow, tr(R.string.reader_play_video), tint = Color.White, modifier = Modifier.size(44.dp)) }
                     }
@@ -198,9 +215,9 @@ fun ShortsPlayer(
                     }
                 }
             }
-            // Back, top left; the source of the stream, top right — on a dark band that fades into the
-            // picture, so it reads over any video (and covers YouTube's own title strip).
-            Row(Modifier.fillMaxWidth().background(Color.Black).statusBarsPadding().height(HEADER_H).padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Back, top left; the source of the stream, top right — over a soft shade, so they read
+            // on the haze or the picture.
+            Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .45f), Color.Transparent))).statusBarsPadding().height(HEADER_H).padding(start = 12.dp, end = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = .35f)).clickable(onClick = onClose),
                     contentAlignment = Alignment.Center,
@@ -214,11 +231,32 @@ fun ShortsPlayer(
 
 private val HEADER_H = 60.dp
 
+/**
+ * The video's own colours, spread behind it: its frame blurred (a tiny copy scaled up, plus a
+ * real blur where the system has one) and dimmed so the picture stands out.
+ */
+@Composable
+private fun VideoHaze(thumbnail: String?) {
+    val context = LocalContext.current
+    val request = remember(thumbnail) {
+        coil.request.ImageRequest.Builder(context).data(thumbnail).size(36, 64).crossfade(300).build()
+    }
+    Box(Modifier.fillMaxSize()) {
+        AsyncImage(
+            request, contentDescription = null, contentScale = ContentScale.Crop,
+            filterQuality = androidx.compose.ui.graphics.FilterQuality.Low,
+            modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.15f; scaleY = 1.15f }
+                .then(if (android.os.Build.VERSION.SDK_INT >= 31) Modifier.blur(40.dp) else Modifier),
+        )
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .42f)))
+    }
+}
+
 @Composable
 private fun RailButton(icon: ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     Box(
         Modifier.size(48.dp).shadow(10.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black)
-            .clip(CircleShape).background(Color.Black.copy(alpha = .38f)).clickable(onClick = onClick),
+            .clip(PillShape).background(Color.Black.copy(alpha = .38f)).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, label, tint = if (on) Glass.accent else Color.White, modifier = Modifier.size(26.dp)) }
 }

@@ -118,6 +118,21 @@ class MainActivity : ComponentActivity() {
         if (!gate.showing && savedInstanceState == null && intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER) &&
             news.openwire.guide.FeatureTour.due(this)
         ) news.openwire.guide.Guide.showing = true
+        // The theme (Editrove / Newspaper) and fonts are fixed for the life of the activity: set
+        // before the first frame, and the activity is rebuilt when the reader changes them.
+        val look = container.appearanceStore
+        fun applied() = Triple(look.style.value, look.primaryFont.value, look.secondaryFont.value)
+        val boldNow = look.boldLevel.value
+        news.openwire.ui.theme.AppFonts.bold = boldNow
+        val current = applied()
+        news.openwire.ui.theme.UiStyle.newspaper = current.first == news.openwire.data.local.ThemeStyle.NEWSPAPER
+        news.openwire.ui.theme.AppFonts.primary = news.openwire.ui.theme.PrimaryFont.of(current.second)
+        news.openwire.ui.theme.AppFonts.secondary = news.openwire.ui.theme.SecondaryFont.of(current.third)
+        lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(look.style, look.primaryFont, look.secondaryFont) { a, b, c -> Triple(a, b, c) }
+                .collect { if (it != current) recreate() }
+        }
+        lifecycleScope.launch { look.boldLevel.collect { if (it != boldNow) recreate() } }
         setContent {
             val mode by vm.themeMode.collectAsState()
             val dark = when (mode) {
@@ -149,7 +164,7 @@ class MainActivity : ComponentActivity() {
                         onDispose {}
                     }
                     LaunchedEffect(Unit) { if (onboardingVm.state.value.step == news.openwire.domain.onboarding.Step.DONE) onboardingVm.restart(news.openwire.onboarding.OnboardingGate.rerun) }
-                    OpenWireTheme(darkTheme = true) {
+                    OpenWireTheme(darkTheme = true, newspaper = false) {
                         news.openwire.onboarding.OnboardingScreen(
                             vm = onboardingVm,
                             sayLine = { container.briefingPlayer.sayLine(it) },

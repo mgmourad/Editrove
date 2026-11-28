@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">Zeitung</string>
+    <string name="theme_editrove_sub">Black Glass · Editorial Paper</string>
+    <string name="theme_newspaper_sub">Zeitung Dunkel · Zeitung Hell</string>
+    <string name="theme_paper_dark">Zeitung Dunkel</string>
+    <string name="theme_paper_light">Zeitung Hell</string>
+    <string name="theme_mode">Modus</string>
+    <string name="theme_hint">Zeitung gestaltet jede Seite wie die Seiten Analyse &amp; Meinung: linierte Kästen, eckige Kanten, Zeitungsfarben.</string>
+    <string name="fonts">Schriften</string>
+    <string name="font_primary">Hauptschrift</string>
+    <string name="font_primary_hint">Schlagzeilen</string>
+    <string name="font_secondary">Zweitschrift</string>
+    <string name="font_secondary_hint">Artikeltext und der Rest der App. Beschriftungen bleiben in JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">Editrove-Schriften verwenden</string>
+    <string name="font_sample_headline">Stadtrat billigt Plan für neuen Park am Flussufer</string>
+    <string name="font_sample_body">Der Plan sieht fünf Kilometer Fußwege entlang des Flusses vor; eröffnet wird im nächsten Frühjahr, teilte die Stadt am Dienstag mit.</string>
+    <string name="paper_edition">TAGESAUSGABE</string>
+    <string name="page_discover">Entdecken</string>
+    <string name="page_audio">Audio-Nachrichten</string>
+    <string name="page_saved">Gespeicherte Artikel</string>
+    <string name="slogan_discover">Die wichtigsten Geschichten des Tages aus jeder Ausgabe, an einem Ort gereiht.</string>
+    <string name="slogan_audio">Jede Geschichte vorgelesen. Antippen zum Hören, erneut antippen zum Pausieren.</string>
+    <string name="slogan_saved">Die Geschichten, die du behalten hast – sie warten auf dich.</string>
+    <string name="audio_stop">Vorlesen beenden</string>
+    <string name="audio_open">Artikel öffnen</string>
+    <string name="audio_now_reading">Wird vorgelesen</string>
+    <string name="narration_via">Wie %1$s berichtet.</string>
+    <string name="ag_tap_t">Tippe auf eine Geschichte</string>
+    <string name="ag_tap_b">Jede Geschichte in Audio-Nachrichten kann vorgelesen werden. Tippe sie an: Ein Play-Zeichen blinkt auf, und sie wird mit Stimme und Tempo deines Briefings vorgelesen.</string>
+    <string name="ag_load_t">Die Geschichte wird geholt</string>
+    <string name="ag_load_b">Während der Text geladen wird, dreht sich ein Kreisel in der Mitte der Karte. Hinter einer Bezahlschranke wird dieselbe Geschichte von einem anderen Medium gelesen – mit Nennung der Quelle.</string>
+    <string name="ag_play_t">Mitlesen</string>
+    <string name="ag_play_b">Die laufende Geschichte leuchtet in der Farbe des Designs und füllt sich beim Vorlesen dunkler. Die Wellenform folgt der Stimme Wort für Wort; ein Lautsprecher sitzt in der Ecke.</string>
+    <string name="ag_pause_t">Pause, Stopp oder Öffnen</string>
+    <string name="ag_pause_b">Erneut tippen pausiert (ein Pause-Zeichen blinkt); noch einmal tippen setzt am selben Satz fort. Neben Merken und Gefällt mir: Stopp beendet, Öffnen zeigt den ganzen Artikel.</string>
+    <string name="ag_mini_t">Weiterscrollen</string>
+    <string name="ag_mini_b">Scrolle weiter, und ein kleiner Player begleitet dich: Pause oder Wiedergabe, Fortschritt oder Stopp.</string>
+    <string name="font_bold">Fettere Schrift</string>
+    <string name="font_bold_hint">Alle Schriften der App kräftiger: Schlagzeilen und Text gleichermaßen. Beschriftungen bleiben unverändert.</string>
+    <string name="font_bold_1">Fett</string>
+    <string name="font_bold_2">Fetter</string>
+    <string name="font_bold_3">Am fettesten</string>
+</resources>

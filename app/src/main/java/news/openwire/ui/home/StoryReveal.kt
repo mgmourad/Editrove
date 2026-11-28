@@ -30,7 +30,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -262,10 +263,10 @@ fun SettingHeadline(text: String, start: Boolean, size: androidx.compose.ui.unit
     val reduce = rememberReduceMotion()
     val words = remember(text) { text.split(' ').filter { it.isNotEmpty() } }
     val boldStyle = remember(size, lineHeight) {
-        TextStyle(fontFamily = VariableType.newsreader(640, 72), fontWeight = FontWeight(640), fontSize = size, lineHeight = lineHeight, letterSpacing = (-0.01).em)
+        TextStyle(fontFamily = VariableType.headline(640, 72), fontWeight = FontWeight(640), fontSize = size, lineHeight = lineHeight, letterSpacing = (-0.01).em)
     }
     val thinStyle = remember(size, lineHeight) {
-        TextStyle(fontFamily = VariableType.newsreader(220, 8), fontWeight = FontWeight(220), fontSize = size, lineHeight = lineHeight, letterSpacing = 0.05.em)
+        TextStyle(fontFamily = VariableType.headline(220, 8), fontWeight = FontWeight(220), fontSize = size, lineHeight = lineHeight, letterSpacing = 0.05.em)
     }
     // One clock for every word, read only in the draw phase.
     val clock = remember(text) { androidx.compose.runtime.mutableLongStateOf(if (reduce) Long.MAX_VALUE / 4 else -1L) }
@@ -342,7 +343,7 @@ fun ShimmerLines(lines: Int = 3) {
     Column(Modifier.fillMaxWidth().padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         repeat(lines) { i ->
             Box(
-                Modifier.fillMaxWidth(if (i == lines - 1) .62f else 1f).height(10.dp).clip(CircleShape).drawWithCache {
+                Modifier.fillMaxWidth(if (i == lines - 1) .62f else 1f).height(10.dp).clip(PillShape).drawWithCache {
                     val base = Glass_Track
                     val band = Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(alpha = .20f), Color.Transparent), startX = 0f, endX = size.width * .5f)
                     onDrawBehind {

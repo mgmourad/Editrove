@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import news.openwire.ui.theme.PillShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -169,7 +170,7 @@ private fun CheckRow(ok: Boolean?, title: String, action: String, hint: String? 
             Spacer(Modifier.width(8.dp))
             Text(
                 action, style = sans(12.sp, FontWeight.SemiBold), color = Color.White,
-                modifier = Modifier.clip(CircleShape).background(g.accent).clickable(onClick = onFix).padding(horizontal = 14.dp, vertical = 8.dp),
+                modifier = Modifier.clip(PillShape).background(g.accent).clickable(onClick = onFix).padding(horizontal = 14.dp, vertical = 8.dp),
             )
         }
     }

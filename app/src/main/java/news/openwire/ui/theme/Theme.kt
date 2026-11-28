@@ -41,6 +41,12 @@ data class GlassTokens(
     val meshIndigo: Color,
     val meshRose: Color,
     val meshEmerald: Color,
+    /** The Newspaper theme: flat newsprint, ruled boxes, square corners. */
+    val paper: Boolean = false,
+    /** Column and box rules (Newspaper); the hairline elsewhere. */
+    val rule: Color = hairline,
+    /** Text and icons set on the accent colour. */
+    val onAccent: Color = Color.White,
 )
 
 private val DarkTokens = GlassTokens(
@@ -91,7 +97,64 @@ private val LightTokens = GlassTokens(
     meshEmerald = Color.Transparent,
 )
 
+// "Newspaper" — the Analysis & Opinion pages' newsprint, across the whole app.
+private fun paperTokens(dark: Boolean): GlassTokens {
+    val bg = if (dark) NewsprintNight else NewsprintDay
+    val surface = if (dark) NewsprintNightSurface else NewsprintDaySurface
+    val text = if (dark) NewsprintNightInk else NewsprintDayInk
+    val dim = if (dark) NewsprintNightDim else NewsprintDayDim
+    val accent = if (dark) NewsprintNightAccent else NewsprintDayAccent
+    val rule = if (dark) NewsprintNightRule else NewsprintDayRule
+    return GlassTokens(
+        isDark = dark,
+        canvas = bg, deviceBg = bg,
+        glassSurface = surface, glassElevated = surface, glassPill = bg,
+        specularHighlight = rule, specularBorder = rule, innerBorder = rule,
+        textPrimary = text, textSecondary = dim, textMuted = dim.copy(alpha = 0.8f),
+        accent = accent, accentSoft = accent, indigo = accent,
+        hairline = rule, chipFill = rule.copy(alpha = 0.45f),
+        shadow = Color.Transparent,
+        meshIndigo = Color.Transparent, meshRose = Color.Transparent, meshEmerald = Color.Transparent,
+        paper = true, rule = rule,
+        onAccent = if (dark) NewsprintNightOnAccent else NewsprintDayOnAccent,
+    )
+}
+
+private val PaperDarkTokens = paperTokens(true)
+private val PaperLightTokens = paperTokens(false)
+
 val LocalGlass = staticCompositionLocalOf { DarkTokens }
+
+/**
+ * Which theme this run of the app is in (Editrove or Newspaper). Set before the first frame;
+ * the activity is recreated when it changes, so shapes and styles built anywhere follow it.
+ */
+object UiStyle {
+    @Volatile var newspaper: Boolean = false
+}
+
+/**
+ * The app's corner: rounded in Editrove, square in Newspaper (a newspaper has no rounded
+ * corners). Circles (avatars, round buttons) stay circles in both.
+ */
+fun Corner(radius: androidx.compose.ui.unit.Dp): androidx.compose.ui.graphics.Shape =
+    if (UiStyle.newspaper) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(radius)
+
+/** A pill (chips, buttons, bars): fully round in Editrove, square in Newspaper. */
+val PillShape: androidx.compose.ui.graphics.Shape
+    get() = if (UiStyle.newspaper) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.CircleShape
+
+fun Corner(percent: Int): androidx.compose.ui.graphics.Shape =
+    if (UiStyle.newspaper) androidx.compose.ui.graphics.RectangleShape else androidx.compose.foundation.shape.RoundedCornerShape(percent)
+
+fun Corner(
+    topStart: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
+    topEnd: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
+    bottomEnd: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
+    bottomStart: androidx.compose.ui.unit.Dp = androidx.compose.ui.unit.Dp(0f),
+): androidx.compose.ui.graphics.Shape =
+    if (UiStyle.newspaper) androidx.compose.ui.graphics.RectangleShape
+    else androidx.compose.foundation.shape.RoundedCornerShape(topStart, topEnd, bottomEnd, bottomStart)
 
 /** Shorthand: `Glass.accent`, `Glass.hairline`, … */
 val Glass: GlassTokens
@@ -137,16 +200,42 @@ private val LightColors = lightColorScheme(
     outlineVariant = InnerBorderLight,
 )
 
+private fun paperColors(t: GlassTokens) = (if (t.isDark) darkColorScheme() else lightColorScheme()).copy(
+    primary = t.accent, onPrimary = t.onAccent,
+    primaryContainer = t.accent.copy(alpha = 0.16f), onPrimaryContainer = t.accent,
+    secondary = t.accent, onSecondary = t.onAccent,
+    secondaryContainer = t.rule, onSecondaryContainer = t.textPrimary,
+    background = t.deviceBg, onBackground = t.textPrimary,
+    surface = t.deviceBg, onSurface = t.textPrimary,
+    surfaceVariant = t.glassSurface, onSurfaceVariant = t.textSecondary,
+    surfaceContainer = t.glassSurface, surfaceContainerHigh = t.glassSurface, surfaceContainerHighest = t.glassSurface,
+    surfaceContainerLow = t.deviceBg, surfaceContainerLowest = t.deviceBg,
+    outline = t.rule, outlineVariant = t.rule,
+)
+
+private val PaperDarkColors = paperColors(PaperDarkTokens)
+private val PaperLightColors = paperColors(PaperLightTokens)
+
 @Composable
 fun OpenWireTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    newspaper: Boolean = UiStyle.newspaper,
     content: @Composable () -> Unit,
 ) {
-    CompositionLocalProvider(LocalGlass provides if (darkTheme) DarkTokens else LightTokens) {
-        MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
-            typography = OpenWireTypography,
-            content = content,
-        )
+    val tokens = when {
+        newspaper && darkTheme -> PaperDarkTokens
+        newspaper -> PaperLightTokens
+        darkTheme -> DarkTokens
+        else -> LightTokens
+    }
+    val colors = when {
+        newspaper && darkTheme -> PaperDarkColors
+        newspaper -> PaperLightColors
+        darkTheme -> DarkColors
+        else -> LightColors
+    }
+    val typography = androidx.compose.runtime.remember(AppFonts.primary, AppFonts.secondary, AppFonts.bold) { openWireTypography() }
+    CompositionLocalProvider(LocalGlass provides tokens) {
+        MaterialTheme(colorScheme = colors, typography = typography, content = content)
     }
 }

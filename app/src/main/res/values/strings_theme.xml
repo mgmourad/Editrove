@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">Newspaper</string>
+    <string name="theme_editrove_sub">Black Glass · Editorial Paper</string>
+    <string name="theme_newspaper_sub">Newspaper Dark · Newspaper Light</string>
+    <string name="theme_paper_dark">Newspaper Dark</string>
+    <string name="theme_paper_light">Newspaper Light</string>
+    <string name="theme_mode">Mode</string>
+    <string name="theme_hint">Newspaper sets every page like the Analysis &amp; Opinion pages: ruled boxes, square corners, newsprint colours.</string>
+    <string name="fonts">Fonts</string>
+    <string name="font_primary">Primary Font</string>
+    <string name="font_primary_hint">Headlines</string>
+    <string name="font_secondary">Secondary Font</string>
+    <string name="font_secondary_hint">Article text and the rest of the app. Labels stay in JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">Use Editrove\'s Fonts</string>
+    <string name="font_sample_headline">City Council Approves Plan for New Riverside Park</string>
+    <string name="font_sample_body">The plan adds three miles of walking paths along the river and opens next spring, officials said on Tuesday.</string>
+    <string name="paper_edition">DAILY EDITION</string>
+    <string name="page_discover">Discover</string>
+    <string name="page_audio">Audio News</string>
+    <string name="page_saved">Saved Stories</string>
+    <string name="slogan_discover">The day\'s biggest stories from every edition, ranked in one place.</string>
+    <string name="slogan_audio">Every story, read aloud. Tap one to listen, tap again to pause.</string>
+    <string name="slogan_saved">The stories you kept, waiting for you.</string>
+    <string name="audio_stop">Stop reading</string>
+    <string name="audio_open">Open article</string>
+    <string name="audio_now_reading">Now reading</string>
+    <string name="narration_via">As reported by %1$s.</string>
+    <string name="ag_tap_t">Tap a Story to Hear It</string>
+    <string name="ag_tap_b">Every story on Audio News can be read aloud. Tap a story: a play sign flashes on it and it\'s read in your briefing voice and speed.</string>
+    <string name="ag_load_t">Getting the Story</string>
+    <string name="ag_load_b">While the story\'s text is fetched, a spinner turns in the middle of the card. Behind a paywall, the same story is read from another outlet, and the narrator says whose reporting it is.</string>
+    <string name="ag_play_t">Follow Along</string>
+    <string name="ag_play_b">The playing story lights up in the theme\'s colour and fills a shade deeper as it\'s read. The waveform moves with the voice, word by word, and a speaker sits in its corner.</string>
+    <string name="ag_pause_t">Pause, Stop or Open</string>
+    <string name="ag_pause_b">Tap the story again to pause (a pause sign flashes); tap once more to carry on from the same sentence. Beside save and love: Stop ends it, Open shows the full article.</string>
+    <string name="ag_mini_t">Keep Scrolling</string>
+    <string name="ag_mini_b">Scroll on and a small player follows you: pause or play, see how far along you are, or stop.</string>
+    <string name="font_bold">Bolder Text</string>
+    <string name="font_bold_hint">Every font in the app set heavier: headlines and text alike. Labels stay as they are.</string>
+    <string name="font_bold_1">Bold</string>
+    <string name="font_bold_2">Bolder</string>
+    <string name="font_bold_3">Boldest</string>
+</resources>

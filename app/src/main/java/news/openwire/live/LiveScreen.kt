@@ -36,7 +36,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -231,7 +232,7 @@ private fun Header(c: LivePalette, band: Band, onBand: (Band) -> Unit) {
         Text(tr(R.string.live_sub), style = sans(14.sp, lineHeight = 20.sp), color = c.dim)
         Spacer(Modifier.height(16.dp))
         Row(
-            Modifier.clip(CircleShape).background(c.surface).border(1.dp, c.line, CircleShape).padding(4.dp),
+            Modifier.clip(PillShape).background(c.surface).border(1.dp, c.line, PillShape).padding(4.dp),
         ) {
             BandButton(c, Icons.Outlined.Tv, tr(R.string.live_tv), band == Band.TV) { onBand(Band.TV) }
             BandButton(c, Icons.Outlined.Radio, tr(R.string.live_radio), band == Band.RADIO) { onBand(Band.RADIO) }
@@ -242,7 +243,7 @@ private fun Header(c: LivePalette, band: Band, onBand: (Band) -> Unit) {
 @Composable
 private fun BandButton(c: LivePalette, icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.clip(CircleShape).background(if (on) c.red else Color.Transparent).clickable(onClick = onClick)
+        Modifier.clip(PillShape).background(if (on) c.red else Color.Transparent).clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -258,7 +259,7 @@ private fun Pill(c: LivePalette, label: String, on: Boolean, onClick: () -> Unit
         label,
         style = sans(13.sp, if (on) FontWeight.SemiBold else FontWeight.Medium),
         color = if (on) c.bg else c.text,
-        modifier = Modifier.clip(CircleShape).background(if (on) c.text else c.surface).border(1.dp, c.line, CircleShape)
+        modifier = Modifier.clip(PillShape).background(if (on) c.text else c.surface).border(1.dp, c.line, PillShape)
             .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp),
     )
 }
@@ -279,7 +280,7 @@ private fun Note(c: LivePalette, text: String) =
 @Composable
 private fun LiveBadge(c: LivePalette) {
     Row(
-        Modifier.clip(RoundedCornerShape(4.dp)).background(c.red).padding(horizontal = 6.dp, vertical = 2.dp),
+        Modifier.clip(Corner(4.dp)).background(c.red).padding(horizontal = 6.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(5.dp).clip(CircleShape).background(c.onRed))
@@ -291,8 +292,8 @@ private fun LiveBadge(c: LivePalette) {
 @Composable
 private fun ChannelTile(c: LivePalette, ch: Channel, selected: Boolean, onClick: () -> Unit) {
     Column(
-        Modifier.clip(RoundedCornerShape(18.dp)).background(c.surface)
-            .border(BorderStroke(if (selected) 2.dp else 1.dp, if (selected) c.red else c.line), RoundedCornerShape(18.dp))
+        Modifier.clip(Corner(18.dp)).background(c.surface)
+            .border(BorderStroke(if (selected) 2.dp else 1.dp, if (selected) c.red else c.line), Corner(18.dp))
             .clickable(onClick = onClick),
     ) {
         ChannelThumbnail(c, ch, selected)
@@ -355,7 +356,7 @@ private fun ChannelThumbnail(c: LivePalette, ch: Channel, selected: Boolean) {
         )
         // External channels say where they open.
         if (!ch.playsInApp) Row(
-            Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(4.dp)).background(c.bg.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 3.dp),
+            Modifier.align(Alignment.TopStart).padding(10.dp).clip(Corner(4.dp)).background(c.bg.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("YouTube", style = mono(9.sp, FontWeight.SemiBold), color = c.text)
@@ -364,7 +365,7 @@ private fun ChannelThumbnail(c: LivePalette, ch: Channel, selected: Boolean) {
         }
         // The play mark in a dark rounded box, lifted by a soft shadow.
         val play = w * (if (selected) .15f else .13f)
-        val box = RoundedCornerShape(play * .42f)
+        val box = Corner(play * .42f)
         Box(
             Modifier.width(play * 2.1f).height(play * 1.55f)
                 .shadow(14.dp, box, ambientColor = Color.Black, spotColor = Color.Black)
@@ -381,7 +382,7 @@ private fun ChannelThumbnail(c: LivePalette, ch: Channel, selected: Boolean) {
 @OptIn(UnstableApi::class)
 @Composable
 private fun VideoPanel(c: LivePalette, now: NowLive, player: Player?, onClose: () -> Unit, onFullscreen: () -> Unit) {
-    Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.Black).border(1.dp, c.line, RoundedCornerShape(20.dp))) {
+    Column(Modifier.clip(Corner(20.dp)).background(Color.Black).border(1.dp, c.line, Corner(20.dp))) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f)) {
             AndroidView(
                 factory = { ctx -> PlayerView(ctx).apply { setShowNextButton(false); setShowPreviousButton(false); setShowRewindButton(false); setShowFastForwardButton(false) } },
@@ -431,9 +432,9 @@ private fun FullscreenVideo(player: Player, onExit: () -> Unit) {
 @Composable
 private fun RadioNow(c: LivePalette, now: NowLive, onToggle: () -> Unit, onStop: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+        Modifier.fillMaxWidth().clip(Corner(20.dp))
             .background(Brush.horizontalGradient(listOf(c.surfaceHi, c.surface)))
-            .border(1.dp, c.line, RoundedCornerShape(20.dp)).padding(16.dp),
+            .border(1.dp, c.line, Corner(20.dp)).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Equalizer(c, now.playing && !now.buffering)
@@ -461,7 +462,7 @@ private fun Equalizer(c: LivePalette, active: Boolean) {
     Row(Modifier.height(30.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         listOf(520, 380, 640, 450).forEachIndexed { i, ms ->
             val h by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(ms), RepeatMode.Reverse), label = "bar$i")
-            Box(Modifier.width(4.dp).fillMaxHeight(if (active) h else 0.25f).clip(RoundedCornerShape(2.dp)).background(c.signal))
+            Box(Modifier.width(4.dp).fillMaxHeight(if (active) h else 0.25f).clip(Corner(2.dp)).background(c.signal))
         }
     }
 }
@@ -469,8 +470,8 @@ private fun Equalizer(c: LivePalette, active: Boolean) {
 @Composable
 private fun StationRow(c: LivePalette, st: Station, playing: Boolean, onPlay: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface)
-            .border(1.dp, if (playing) c.red else c.line, RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().clip(Corner(14.dp)).background(c.surface)
+            .border(1.dp, if (playing) c.red else c.line, Corner(14.dp))
             .clickable(onClick = onPlay).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -491,7 +492,7 @@ private fun StationRow(c: LivePalette, st: Station, playing: Boolean, onPlay: ()
 @Composable
 private fun SearchBox(c: LivePalette, value: String, onChange: (String) -> Unit, onSearch: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 10.dp).clip(CircleShape).background(c.surface).border(1.dp, c.line, CircleShape)
+        Modifier.fillMaxWidth().padding(top = 10.dp).clip(PillShape).background(c.surface).border(1.dp, c.line, PillShape)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

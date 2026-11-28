@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">صحيفة</string>
+    <string name="theme_editrove_sub">الزجاج الأسود · الورق التحريري</string>
+    <string name="theme_newspaper_sub">صحيفة داكنة · صحيفة فاتحة</string>
+    <string name="theme_paper_dark">صحيفة داكنة</string>
+    <string name="theme_paper_light">صحيفة فاتحة</string>
+    <string name="theme_mode">الوضع</string>
+    <string name="theme_hint">يعرض نمط الصحيفة كل الصفحات مثل صفحات التحليل والرأي: مربعات مسطّرة وزوايا حادة وألوان ورق الجرائد.</string>
+    <string name="fonts">الخطوط</string>
+    <string name="font_primary">الخط الأساسي</string>
+    <string name="font_primary_hint">العناوين</string>
+    <string name="font_secondary">الخط الثانوي</string>
+    <string name="font_secondary_hint">نص المقالات وبقية التطبيق. تبقى التسميات بخط JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">استخدام خطوط Editrove</string>
+    <string name="font_sample_headline">مجلس المدينة يقرّ خطة لحديقة جديدة على ضفة النهر</string>
+    <string name="font_sample_body">تضيف الخطة ثلاثة أميال من ممرات المشي على طول النهر وتُفتتح في الربيع المقبل، وفق ما قاله المسؤولون يوم الثلاثاء.</string>
+    <string name="paper_edition">الطبعة اليومية</string>
+    <string name="page_discover">اكتشف</string>
+    <string name="page_audio">أخبار مسموعة</string>
+    <string name="page_saved">القصص المحفوظة</string>
+    <string name="slogan_discover">أهم قصص اليوم من كل الطبعات، مرتّبة في مكان واحد.</string>
+    <string name="slogan_audio">كل قصة تُقرأ بصوت عالٍ. انقر للاستماع، وانقر مجددًا للإيقاف المؤقت.</string>
+    <string name="slogan_saved">القصص التي احتفظت بها، بانتظارك.</string>
+    <string name="audio_stop">إيقاف القراءة</string>
+    <string name="audio_open">فتح المقال</string>
+    <string name="audio_now_reading">تُقرأ الآن</string>
+    <string name="narration_via">كما نقلت %1$s.</string>
+    <string name="ag_tap_t">انقر على قصة لتسمعها</string>
+    <string name="ag_tap_b">يمكن قراءة كل قصة في الأخبار المسموعة بصوت عالٍ. انقر على قصة: تومض علامة التشغيل عليها وتُقرأ بصوت الموجز وسرعته.</string>
+    <string name="ag_load_t">جلب القصة</string>
+    <string name="ag_load_b">أثناء جلب نص القصة، يدور مؤشر تحميل في منتصف البطاقة. وإذا كانت خلف جدار دفع، تُقرأ القصة نفسها من وسيلة إعلامية أخرى ويذكر الراوي مصدرها.</string>
+    <string name="ag_play_t">تابع القراءة</string>
+    <string name="ag_play_b">تُضاء القصة الجاري تشغيلها بلون السمة وتزداد عمقًا كلما تقدمت القراءة. تتحرك الموجة الصوتية مع الصوت كلمة بكلمة، ويظهر مكبر الصوت في زاويتها.</string>
+    <string name="ag_pause_t">إيقاف مؤقت أو إيقاف أو فتح</string>
+    <string name="ag_pause_b">انقر على القصة مجددًا للإيقاف المؤقت (تومض علامة الإيقاف)، ومرة أخرى للمتابعة من الجملة نفسها. بجانب الحفظ والإعجاب: «إيقاف» ينهيها و«فتح» يعرض المقال كاملًا.</string>
+    <string name="ag_mini_t">تابع التمرير</string>
+    <string name="ag_mini_b">مرّر وسيلحق بك مشغل صغير: شغّل أو أوقف مؤقتًا، واعرف مدى تقدمك، أو أوقف القراءة.</string>
+    <string name="font_bold">نص أعرض</string>
+    <string name="font_bold_hint">كل خطوط التطبيق أعرض: العناوين والنصوص معًا. تبقى التسميات كما هي.</string>
+    <string name="font_bold_1">عريض</string>
+    <string name="font_bold_2">أعرض</string>
+    <string name="font_bold_3">الأعرض</string>
+</resources>

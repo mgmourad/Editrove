@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="theme_style_editrove">Editrove</string>
+    <string name="theme_style_newspaper">Periódico</string>
+    <string name="theme_editrove_sub">Black Glass · Editorial Paper</string>
+    <string name="theme_newspaper_sub">Periódico oscuro · Periódico claro</string>
+    <string name="theme_paper_dark">Periódico oscuro</string>
+    <string name="theme_paper_light">Periódico claro</string>
+    <string name="theme_mode">Modo</string>
+    <string name="theme_hint">Periódico compone cada página como las de Análisis y opinión: recuadros con filetes, esquinas rectas, colores de papel prensa.</string>
+    <string name="fonts">Fuentes</string>
+    <string name="font_primary">Fuente principal</string>
+    <string name="font_primary_hint">Titulares</string>
+    <string name="font_secondary">Fuente secundaria</string>
+    <string name="font_secondary_hint">Texto de los artículos y el resto de la app. Las etiquetas siguen en JetBrains Mono.</string>
+    <string name="font_default">%1$s (Editrove)</string>
+    <string name="font_reset">Usar las fuentes de Editrove</string>
+    <string name="font_sample_headline">El ayuntamiento aprueba un nuevo parque junto al río</string>
+    <string name="font_sample_body">El plan añade cinco kilómetros de paseos a lo largo del río y abrirá la próxima primavera, informó el ayuntamiento el martes.</string>
+    <string name="paper_edition">EDICIÓN DIARIA</string>
+    <string name="page_discover">Descubrir</string>
+    <string name="page_audio">Noticias en audio</string>
+    <string name="page_saved">Historias guardadas</string>
+    <string name="slogan_discover">Las grandes historias del día de todas las ediciones, ordenadas en un solo lugar.</string>
+    <string name="slogan_audio">Cada historia, leída en voz alta. Toca para escuchar y otra vez para pausar.</string>
+    <string name="slogan_saved">Las historias que guardaste te esperan.</string>
+    <string name="audio_stop">Dejar de leer</string>
+    <string name="audio_open">Abrir artículo</string>
+    <string name="audio_now_reading">Leyendo ahora</string>
+    <string name="narration_via">Según informa %1$s.</string>
+    <string name="ag_tap_t">Toca una historia para escucharla</string>
+    <string name="ag_tap_b">Cada historia de Noticias en audio se puede leer en voz alta. Tócala: un signo de reproducción parpadea y se lee con la voz y la velocidad de tu resumen.</string>
+    <string name="ag_load_t">Obteniendo la historia</string>
+    <string name="ag_load_b">Mientras se descarga el texto, un indicador gira en el centro de la tarjeta. Si hay muro de pago, se lee la misma historia de otro medio y el narrador dice de quién es.</string>
+    <string name="ag_play_t">Sigue la lectura</string>
+    <string name="ag_play_b">La historia en curso se ilumina con el color del tema y se rellena con un tono más intenso a medida que se lee. La onda sigue la voz palabra por palabra; un altavoz aparece en su esquina.</string>
+    <string name="ag_pause_t">Pausar, detener o abrir</string>
+    <string name="ag_pause_b">Toca de nuevo para pausar (parpadea un signo de pausa) y otra vez para seguir desde la misma frase. Junto a guardar y me gusta: Detener la termina, Abrir muestra el artículo completo.</string>
+    <string name="ag_mini_t">Sigue desplazándote</string>
+    <string name="ag_mini_b">Al desplazarte, un pequeño reproductor te acompaña: pausa o reproduce, mira el progreso o detén.</string>
+    <string name="font_bold">Texto más grueso</string>
+    <string name="font_bold_hint">Todas las fuentes de la app más gruesas: titulares y texto por igual. Las etiquetas no cambian.</string>
+    <string name="font_bold_1">Negrita</string>
+    <string name="font_bold_2">Más negrita</string>
+    <string name="font_bold_3">Máxima negrita</string>
+</resources>

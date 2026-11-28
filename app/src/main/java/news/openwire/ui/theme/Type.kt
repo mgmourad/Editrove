@@ -7,59 +7,59 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Editorial typography: Newsreader (serif headlines), Inter (body sans),
- * JetBrains Mono (metadata).
+ * Editorial typography: the primary font for headlines (Newsreader by default), the secondary
+ * for body text (Inter by default), JetBrains Mono for metadata (always).
  */
-val OpenWireTypography = Typography(
+fun openWireTypography(): Typography = Typography(
     headlineLarge = TextStyle(
-        fontFamily = NewsreaderFamily,
+        fontFamily = AppFonts.headline,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 38.sp,
         letterSpacing = (-0.5).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = NewsreaderFamily,
+        fontFamily = AppFonts.headline,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
     ),
     headlineSmall = TextStyle(
-        fontFamily = NewsreaderFamily,
+        fontFamily = AppFonts.headline,
         fontWeight = FontWeight.Bold,
         fontSize = 24.sp,
         lineHeight = 30.sp,
     ),
     titleLarge = TextStyle(
-        fontFamily = NewsreaderFamily,
+        fontFamily = AppFonts.headline,
         fontWeight = FontWeight.SemiBold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = NewsreaderFamily,
+        fontFamily = AppFonts.headline,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
     ),
     titleSmall = TextStyle(
-        fontFamily = NewsreaderFamily,
+        fontFamily = AppFonts.headline,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
         lineHeight = 20.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = InterFamily,
+        fontFamily = AppFonts.body,
         fontSize = 16.sp,
         lineHeight = 26.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = InterFamily,
+        fontFamily = AppFonts.body,
         fontSize = 14.sp,
         lineHeight = 22.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = InterFamily,
+        fontFamily = AppFonts.body,
         fontSize = 12.sp,
         lineHeight = 18.sp,
     ),

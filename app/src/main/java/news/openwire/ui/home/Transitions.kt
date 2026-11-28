@@ -10,7 +10,7 @@ import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.lazy.grid.LazyGridItemScope
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -75,7 +75,7 @@ fun Modifier.sharedArticleImage(articleId: String, hasImage: Boolean, cornerRadi
     if (!hasImage) return this
     with(t.shared) {
         val state = rememberSharedContentState("article-image-$articleId")
-        val clip = OverlayClip(RoundedCornerShape(cornerRadius))
+        val clip = OverlayClip(Corner(cornerRadius))
         val sheet = t.sheetScope
         return if (sheet != null) {
             this@sharedArticleImage.sharedElement(state, sheet, boundsTransform = ImageBounds, clipInOverlayDuringTransition = clip)
@@ -100,6 +100,7 @@ val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 fun Modifier.frostedGlass(state: HazeState?, blur: Dp = 28.dp): Modifier {
     if (state == null) return this
     val g = Glass
+    if (g.paper) return this.background(g.deviceBg)
     return this.hazeEffect(
         state,
         HazeStyle(
@@ -121,6 +122,15 @@ fun StatusBarGlass(state: HazeState?, modifier: Modifier = Modifier, extra: Dp =
     val g = Glass
     val top = androidx.compose.foundation.layout.WindowInsets.statusBars
         .asPaddingValues().calculateTopPadding()
+    // Newspaper: plain paper under the status bar, the page running out under it with no blur.
+    if (g.paper) {
+        androidx.compose.foundation.layout.Box(
+            modifier.fillMaxWidth().height(top + extra / 2).background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(0f to g.deviceBg, top.value / (top.value + extra.value / 2) to g.deviceBg, 1f to g.deviceBg.copy(alpha = 0f)),
+            ),
+        )
+        return
+    }
     androidx.compose.foundation.layout.Box(
         modifier.fillMaxWidth().height(top + extra)
             .then(
@@ -146,6 +156,8 @@ fun StatusBarGlass(state: HazeState?, modifier: Modifier = Modifier, extra: Dp =
 @Composable
 fun BottomFadeGlass(state: HazeState?, height: Dp, modifier: Modifier = Modifier) {
     val g = Glass
+    // Newspaper: the docked bar is solid paper; nothing to dissolve under it.
+    if (g.paper) return
     val bottom = androidx.compose.foundation.layout.WindowInsets.navigationBars
         .asPaddingValues().calculateBottomPadding()
     androidx.compose.foundation.layout.Box(

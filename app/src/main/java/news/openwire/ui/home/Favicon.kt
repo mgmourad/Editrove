@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import news.openwire.ui.theme.PillShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +51,7 @@ fun SourceLogo(domain: String?, source: String?, size: Dp = 18.dp, modifier: Mod
         Box(
             modifier = modifier
                 .size(size)
-                .clip(CircleShape)
+                .clip(PillShape)
                 .background(MaterialTheme.colorScheme.primary),
             contentAlignment = Alignment.Center,
         ) {

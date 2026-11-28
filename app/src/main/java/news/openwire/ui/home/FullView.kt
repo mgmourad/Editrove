@@ -34,7 +34,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import news.openwire.ui.theme.PillShape
+import news.openwire.ui.theme.Corner
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -113,7 +114,7 @@ fun SharedTransitionScope.FullReaderHost(
                         val s = 1f - 0.06f * p
                         scaleX = s; scaleY = s
                         translationX = 48.dp.toPx() * p
-                        shape = RoundedCornerShape((32 * p).dp)
+                        shape = Corner((32 * p).dp)
                         clip = p > 0f
                     },
                 ) {
@@ -168,7 +169,7 @@ private fun FullReaderPage(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
-                Modifier.clip(CircleShape).background(g.chipFill).border(1.dp, g.hairline, CircleShape)
+                Modifier.clip(PillShape).background(g.chipFill).border(1.dp, g.hairline, PillShape)
                     .clickable(onClick = onClose).padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {

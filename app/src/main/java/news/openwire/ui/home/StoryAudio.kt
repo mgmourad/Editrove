@@ -122,6 +122,13 @@ class StoryNarrator(
 
     val active: Boolean get() = current != null
 
+    /** The last tap's play / pause flash on the card: when (elapsed ms) and which. */
+    var flashAt by mutableLongStateOf(0L)
+        private set
+    var flashPlay by mutableStateOf(true)
+        private set
+    private fun flash(play: Boolean) { flashPlay = play; flashAt = SystemClock.elapsedRealtime() }
+
     private var ready = false
     private var session = 0
     private var chunks: List<String> = emptyList()
@@ -173,6 +180,7 @@ class StoryNarrator(
     /** Tap on a story: start it, or pause / resume it when it's the one loaded. */
     fun toggle(a: Article) {
         if (current?.id == a.id) { if (playing) pause() else resume() } else play(a)
+        flash(playing)
     }
 
     fun play(a: Article) {
@@ -306,6 +314,8 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
         }
     }
     val speaker = rememberVectorPainter(Icons.AutoMirrored.Filled.VolumeUp)
+    val playIcon = rememberVectorPainter(Icons.Filled.PlayArrow)
+    val pauseIcon = rememberVectorPainter(Icons.Filled.Pause)
     val square = g.paper
     this
         .onGloballyPositioned { c -> n.cardOnScreen = c.boundsInWindow().height > 48f }
@@ -368,6 +378,35 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
                     drawPath(ribbon(1.45f), g.accent.copy(alpha = 0.14f))
                     drawPath(ribbon(1f), g.accent.copy(alpha = 0.30f))
                     drawPath(ribbon(1f), g.accent.copy(alpha = 0.55f), style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
+                    // In the middle: a spinner while the story loads; a play or pause sign flashed once on a tap.
+                    val c = Offset(box.width / 2, box.height / 2)
+                    val r = 34.dp.toPx()
+                    val since = SystemClock.elapsedRealtime() - n.flashAt
+                    // The tap's sign first; then, if the story is still on its way, the spinner.
+                    if (n.loading && since !in 0..FLASH_MS) {
+                        drawCircle(Color.Black.copy(alpha = 0.45f), r, c)
+                        val t = clock.longValue
+                        // A springy spinner: the arc turns and its length breathes in and out.
+                        val turn = (t % 900L) / 900f * 360f
+                        val breathe = 0.5f + 0.5f * kotlin.math.sin(t / 260.0).toFloat()
+                        val sweep = 50f + 200f * breathe
+                        val ring = r * 0.55f
+                        drawArc(
+                            Color.White.copy(alpha = 0.75f), startAngle = turn + (1 - breathe) * 120f, sweepAngle = sweep, useCenter = false,
+                            topLeft = Offset(c.x - ring, c.y - ring), size = Size(2 * ring, 2 * ring),
+                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.5.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round),
+                        )
+                    }
+                    if (since in 0..FLASH_MS) {
+                        val f = since / FLASH_MS.toFloat()
+                        val fade = if (f < 0.25f) f / 0.25f else 1f - (f - 0.25f) / 0.75f
+                        val grow = 0.85f + 0.3f * f
+                        drawCircle(Color.Black.copy(alpha = 0.45f * fade), r * grow, c)
+                        val icon = 38.dp.toPx() * grow
+                        translate(c.x - icon / 2, c.y - icon / 2) {
+                            with(if (n.flashPlay) playIcon else pauseIcon) { draw(Size(icon, icon), alpha = 0.8f * fade, colorFilter = ColorFilter.tint(Color.White)) }
+                        }
+                    }
                     // The speaker label, top corner.
                     val pad = 6.dp.toPx()
                     val lw = 28.dp.toPx(); val lh = 22.dp.toPx()
@@ -397,6 +436,7 @@ private fun envelope(n: StoryNarrator): Float {
 }
 
 private const val SAMPLES = 160
+private const val FLASH_MS = 700L
 
 /** Stop and Open, after the save button on an Audio-page card (nothing elsewhere). */
 @Composable

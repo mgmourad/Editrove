@@ -44,4 +44,5 @@
     <string name="font_bold_1">Gras</string>
     <string name="font_bold_2">Plus gras</string>
     <string name="font_bold_3">Très gras</string>
+    <string name="reader_to_top">Haut de page</string>
 </resources>

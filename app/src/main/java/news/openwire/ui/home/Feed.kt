@@ -882,6 +882,7 @@ fun HeroCard(
                     ScrimPill { Text(badge, style = mono(9.sp), color = Color.White.copy(alpha = 0.9f), maxLines = 1, softWrap = false) }
                 }
                 Spacer(Modifier.weight(1f).widthIn(min = 4.dp))
+                AudioButtonsRow(article) {
                 // Love, share, save: the same 15 dp icons in the same 31 dp circles.
                 onToggleLiked?.let { like ->
                     SpringToggle(
@@ -903,6 +904,7 @@ fun HeroCard(
                     padding = 8.dp,
                 )
                 AudioCardButtons(article, tint = Color.White, background = Color.Black.copy(alpha = 0.45f), border = Color.White.copy(alpha = 0.20f), padding = 8.dp, iconSize = 15.dp, gap = 6.dp)
+                }
             }
             Column(modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -1025,6 +1027,7 @@ fun LeadStoryCard(
                         style = mono(11.sp, tracking = 0.sp), color = g.textSecondary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                     )
+                    AudioButtonsRow(article) {
                     onToggleLiked?.let { like ->
                         SpringToggle(liked, ToggleKind.LIKE, { like(article) }, iconSize = 15.dp, background = g.chipFill, padding = 8.dp)
                         Spacer(Modifier.width(6.dp))
@@ -1033,6 +1036,7 @@ fun LeadStoryCard(
                     Spacer(Modifier.width(6.dp))
                     SpringToggle(saved, ToggleKind.BOOKMARK, { onToggleSaved(article) }, iconSize = 15.dp, background = g.chipFill, padding = 8.dp)
                     AudioCardButtons(article, background = g.chipFill, padding = 8.dp, iconSize = 15.dp, gap = 6.dp)
+                    }
                 }
             }
         }
@@ -1115,10 +1119,12 @@ fun BentoCard(
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
             )
+            AudioButtonsRow(article) {
             SpringToggle(liked, ToggleKind.LIKE, { onToggleLiked(article) })
             ShareButton(article, tint = Glass.textPrimary.copy(alpha = 0.7f))
             SpringToggle(saved, ToggleKind.BOOKMARK, { onToggleSaved(article) })
             AudioCardButtons(article)
+            }
         }
     }
 }

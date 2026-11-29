@@ -122,11 +122,16 @@ fun StatusBarGlass(state: HazeState?, modifier: Modifier = Modifier, extra: Dp =
     val g = Glass
     val top = androidx.compose.foundation.layout.WindowInsets.statusBars
         .asPaddingValues().calculateTopPadding()
-    // Newspaper: plain paper under the status bar, the page running out under it with no blur.
+    // Newspaper: plain paper under the status bar and everything that sits in [extra] (the page's
+    // own controls), fading out only over its last stretch, so text never shows behind them.
     if (g.paper) {
+        val total = top + extra
+        val fade = minOf(extra * 0.35f, 22.dp)
         androidx.compose.foundation.layout.Box(
-            modifier.fillMaxWidth().height(top + extra / 2).background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(0f to g.deviceBg, top.value / (top.value + extra.value / 2) to g.deviceBg, 1f to g.deviceBg.copy(alpha = 0f)),
+            modifier.fillMaxWidth().height(total).background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    0f to g.deviceBg, (total - fade).value / total.value to g.deviceBg, 1f to g.deviceBg.copy(alpha = 0f),
+                ),
             ),
         )
         return

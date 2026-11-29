@@ -44,4 +44,5 @@
     <string name="font_bold_1">Bold</string>
     <string name="font_bold_2">Bolder</string>
     <string name="font_bold_3">Boldest</string>
+    <string name="reader_to_top">Back to top</string>
 </resources>

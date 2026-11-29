@@ -195,6 +195,11 @@ fun SpringToggle(
     border: Color = Color.Transparent,
     padding: Dp = 6.dp,
 ) {
+    // On a playing Audio card's dark pill: white icons, no plate of their own.
+    val pill = LocalPillTint.current
+    @Suppress("NAME_SHADOWING") val inactiveTint = pill ?: inactiveTint
+    @Suppress("NAME_SHADOWING") val background = if (pill != null) Color.Transparent else background
+    @Suppress("NAME_SHADOWING") val border = if (pill != null) Color.Transparent else border
     val haptics = LocalHapticFeedback.current
     var pops by remember { mutableIntStateOf(0) }
     val scale = remember { Animatable(1f) }

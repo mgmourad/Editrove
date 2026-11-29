@@ -44,4 +44,5 @@
     <string name="font_bold_1">Negrita</string>
     <string name="font_bold_2">Más negrita</string>
     <string name="font_bold_3">Máxima negrita</string>
+    <string name="reader_to_top">Volver arriba</string>
 </resources>

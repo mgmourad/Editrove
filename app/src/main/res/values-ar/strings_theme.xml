@@ -44,4 +44,5 @@
     <string name="font_bold_1">عريض</string>
     <string name="font_bold_2">أعرض</string>
     <string name="font_bold_3">الأعرض</string>
+    <string name="reader_to_top">العودة إلى الأعلى</string>
 </resources>

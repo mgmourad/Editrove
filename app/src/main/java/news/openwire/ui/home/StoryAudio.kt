@@ -60,10 +60,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -279,7 +281,33 @@ class StoryNarrator(
 }
 
 /** On the Audio page: the narrator, and opening a story (a tap plays it instead). */
-class StoryAudio(val narrator: StoryNarrator, val open: (Article) -> Unit)
+class StoryAudio(val narrator: StoryNarrator, val open: (Article) -> Unit) {
+    /** Where the playing card's buttons are (window px), so its overlay leaves them clear. */
+    var buttonsRect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+}
+
+/** Inside the playing card's button pill: icons in white. */
+val LocalPillTint = androidx.compose.runtime.compositionLocalOf<Color?> { null }
+
+/**
+ * A card's love / save / stop / open buttons. While its story plays they sit on a dark,
+ * semi-transparent pill in front of the card's overlay (like the speaker label), so it's
+ * clear they still work.
+ */
+@Composable
+fun AudioButtonsRow(article: Article, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    val audio = LocalStoryAudio.current
+    val on = audio != null && audio.narrator.current?.id == article.id
+    if (!on) { Row(verticalAlignment = Alignment.CenterVertically, content = content); return }
+    DisposableEffect(article.id) { onDispose { audio?.buttonsRect = null } }
+    androidx.compose.runtime.CompositionLocalProvider(LocalPillTint provides Color.White) {
+        Row(
+            Modifier.onGloballyPositioned { audio!!.buttonsRect = it.boundsInWindow() }
+                .clip(PillShape).background(Color.Black.copy(alpha = 0.50f)).padding(horizontal = 6.dp, vertical = 3.dp),
+            verticalAlignment = Alignment.CenterVertically, content = content,
+        )
+    }
+}
 
 val LocalStoryAudio = staticCompositionLocalOf<StoryAudio?> { null }
 
@@ -317,8 +345,9 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
     val playIcon = rememberVectorPainter(Icons.Filled.PlayArrow)
     val pauseIcon = rememberVectorPainter(Icons.Filled.Pause)
     val square = g.paper
+    val cardAt = remember { mutableStateOf(Offset.Zero) }
     this
-        .onGloballyPositioned { c -> n.cardOnScreen = c.boundsInWindow().height > 48f }
+        .onGloballyPositioned { c -> n.cardOnScreen = c.boundsInWindow().height > 48f; cardAt.value = c.positionInWindow() }
         .drawWithContent {
             drawContent()
             clock.longValue // redraw every frame
@@ -333,7 +362,13 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
                         is Outline.Generic -> addPath(outline.path)
                     }
                 }
+                // The card's buttons sit on their own dark pill, clear of the tint and the waveform.
+                val hole = audio.buttonsRect?.translate(-cardAt.value.x + o, -cardAt.value.y + o)
                 clipPath(path) {
+                  clipRect(
+                    hole?.left ?: 0f, hole?.top ?: 0f, hole?.right ?: 0f, hole?.bottom ?: 0f,
+                    clipOp = androidx.compose.ui.graphics.ClipOp.Difference,
+                  ) {
                     // The tint, then the read part a good shade deeper (from the leading edge).
                     drawRect(g.accent.copy(alpha = 0.24f), size = box)
                     val p = n.progress
@@ -383,8 +418,11 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
                     val r = 34.dp.toPx()
                     val since = SystemClock.elapsedRealtime() - n.flashAt
                     // The tap's sign first; then, if the story is still on its way, the spinner.
+                    // Square containers (softly rounded in Editrove, sharp in Newspaper).
+                    val corner = if (square) CornerRadius.Zero else CornerRadius(10.dp.toPx(), 10.dp.toPx())
+                    fun plate(half: Float, alpha: Float) = drawRoundRect(Color.Black.copy(alpha = alpha), topLeft = Offset(c.x - half, c.y - half), size = Size(2 * half, 2 * half), cornerRadius = corner)
                     if (n.loading && since !in 0..FLASH_MS) {
-                        drawCircle(Color.Black.copy(alpha = 0.45f), r, c)
+                        plate(r, 0.45f)
                         val t = clock.longValue
                         // A springy spinner: the arc turns and its length breathes in and out.
                         val turn = (t % 900L) / 900f * 360f
@@ -401,7 +439,7 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
                         val f = since / FLASH_MS.toFloat()
                         val fade = if (f < 0.25f) f / 0.25f else 1f - (f - 0.25f) / 0.75f
                         val grow = 0.85f + 0.3f * f
-                        drawCircle(Color.Black.copy(alpha = 0.45f * fade), r * grow, c)
+                        plate(r * grow, 0.45f * fade)
                         val icon = 38.dp.toPx() * grow
                         translate(c.x - icon / 2, c.y - icon / 2) {
                             with(if (n.flashPlay) playIcon else pauseIcon) { draw(Size(icon, icon), alpha = 0.8f * fade, colorFilter = ColorFilter.tint(Color.White)) }
@@ -418,6 +456,7 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
                     translate(pad + (lw - icon) / 2, pad + (lh - icon) / 2) {
                         with(speaker) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(Color.White)) }
                     }
+                  }
                 }
             }
         }
@@ -450,7 +489,11 @@ fun AudioCardButtons(article: Article, tint: Color = Glass.textPrimary.copy(alph
 }
 
 @Composable
-private fun CardIcon(icon: ImageVector, label: String, tint: Color, background: Color, border: Color, padding: Dp, size: Dp, enabled: Boolean = true, onClick: () -> Unit) {
+private fun CardIcon(icon: ImageVector, label: String, tint0: Color, background0: Color, border0: Color, padding: Dp, size: Dp, enabled: Boolean = true, onClick: () -> Unit) {
+    val pill = LocalPillTint.current
+    val tint = pill ?: tint0
+    val background = if (pill != null) Color.Transparent else background0
+    val border = if (pill != null) Color.Transparent else border0
     Box(
         Modifier.clip(PillShape).background(background).border(1.dp, border, PillShape).clickable(enabled = enabled, onClick = onClick).padding(padding),
         contentAlignment = Alignment.Center,

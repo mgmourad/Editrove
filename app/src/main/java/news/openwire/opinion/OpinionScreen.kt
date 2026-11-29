@@ -166,17 +166,18 @@ fun NewsPageRule(title: String) = Rule(paperPalette(Glass.isDark), title)
 
 /** Save and love on a news story's byline (Newspaper theme). */
 @Composable
-private fun NewsButtons(c: OpEdPalette, a: Article, n: NewsCardActions) {
+private fun NewsButtons(c: OpEdPalette, a: Article, n: NewsCardActions) = news.openwire.ui.home.AudioButtonsRow(a) {
+    val pill = news.openwire.ui.home.LocalPillTint.current
     val loved = a.id in n.liked
     val kept = a.id in n.saved
     Icon(
         if (loved) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder, tr(R.string.video_love),
-        tint = if (loved) c.accent else c.dim,
+        tint = if (loved) c.accent else pill ?: c.dim,
         modifier = Modifier.clip(CircleShape).clickable { n.onLike(a) }.padding(5.dp).size(17.dp),
     )
     Icon(
         if (kept) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder, tr(R.string.video_save),
-        tint = if (kept) c.accent else c.dim,
+        tint = if (kept) c.accent else pill ?: c.dim,
         modifier = Modifier.clip(CircleShape).clickable { n.onSave(a) }.padding(5.dp).size(17.dp),
     )
     news.openwire.ui.home.AudioCardButtons(a, tint = c.dim, padding = 5.dp, iconSize = 17.dp)

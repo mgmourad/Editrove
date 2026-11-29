@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -138,10 +141,18 @@ private fun FullReaderPage(
     val g = Glass
     val haze = rememberHazeState()
     val barHeight = 64.dp
+    val scroll = rememberScrollState()
+    var summaryBottom by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
+    // The meta bar (section, source, text size, love, share, save) rides up with the page and,
+    // reaching the top bar, stays pinned there beside the back button.
+    var metaTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val barBottom = with(density) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + barHeight).toPx() }
+    val pinned = metaTop < barBottom - with(density) { 46.dp.toPx() }
     Box(Modifier.fillMaxSize().background(g.deviceBg)) {
         Column(
             Modifier.fillMaxSize().hazeSource(haze).background(g.deviceBg)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .statusBarsPadding()
                 .padding(top = barHeight + 8.dp, bottom = 72.dp)
                 .navigationBarsPadding(),
@@ -159,6 +170,7 @@ private fun FullReaderPage(
                 ArticleBody(
                     article, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, showFeatureImage = false,
                     onLoading = { loading = it }, onContent = { content = it },
+                    onSummaryBottom = { summaryBottom = it }, onMetaBarTop = { metaTop = it }, metaControlsHidden = pinned,
                 )
             }
         }
@@ -177,7 +189,21 @@ private fun FullReaderPage(
                 Spacer(Modifier.width(6.dp))
                 Text(backLabel, style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary)
             }
-            // Like/save live in the article's meta bar just below.
+            // Like/save live in the article's meta bar; scrolled up to here, they pin beside Back.
+            Spacer(Modifier.weight(1f))
+            androidx.compose.animation.AnimatedVisibility(
+                pinned,
+                enter = fadeIn(tween(200)) + androidx.compose.animation.slideInVertically(tween(260)) { it / 2 },
+                exit = fadeOut(tween(150)) + androidx.compose.animation.slideOutVertically(tween(200)) { it / 2 },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextSizeControl(actions.onTextScale, border = g.hairline)
+                    SpringToggle(liked, ToggleKind.LIKE, { actions.onToggleLiked(article) }, background = g.chipFill, border = g.hairline, padding = 8.dp)
+                    ShareButton(article, background = g.chipFill, border = g.hairline, padding = 8.dp)
+                    SpringToggle(saved, ToggleKind.BOOKMARK, { actions.onToggleSaved(article) }, background = g.chipFill, border = g.hairline, padding = 8.dp)
+                }
+            }
         }
+        BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 32.dp, bottom = 28.dp))
     }
 }

@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.6.1
+
+- Reader (folded): the paper behind the top controls now runs all the way down behind them, so the article text no longer shows through.
+- Reader: once you scroll past the summary, a back-to-top button appears at the bottom right; a tap glides the article back to the top (folded, split view and Full view).
+- Full view (unfolded): the meta bar's text size, love, share and save buttons scroll up with the page and then stay pinned in the top bar, on the same line as Back, over solid paper.
+- Audio News: the play / pause flash and the loading spinner sit on square plates. While a story plays, its love, save, stop and open buttons sit on a dark, semi-transparent pill in front of the overlay, like the speaker label, so they're clearly still usable.
+
 ### 0.9.6
 
 **The Newspaper theme.** Settings › Appearance › Theme now offers two looks: **Editrove** (Black Glass / Editorial Paper) and **Newspaper** (Newspaper Dark / Newspaper Light). Newspaper sets every page the way Analysis & Opinion is set: a front-page nameplate between heavy rules (spanning the page when unfolded), a dateline strip, a section index for topics, and the stories made up in ruled square boxes: a lead with a drop cap, pairs, threes, photo features and pull-quotes. Corners are square throughout, the bottom bar (folded) and the side rail (unfolded) are the paper itself, and nothing glows.

@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package news.openwire.ui.home
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.scaleOut
+import androidx.compose.ui.draw.shadow
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import news.openwire.i18n.tr
 import news.openwire.R
 import android.content.Context
@@ -176,11 +187,15 @@ fun ReaderPane(
             }
         } else {
             val scroll = rememberScrollState()
-            Column(
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 28.dp, vertical = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions)
+            var summaryBottom by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
+            Box(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 28.dp, vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it })
+                }
+                BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
             }
         }
     }
@@ -204,6 +219,7 @@ fun ReaderSheet(
     val headerHeight = 61.dp
     val scroll = rememberScrollState()
     var loading by remember(article.id) { mutableStateOf(true) }
+    var summaryBottom by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
     Box(Modifier.fillMaxSize().background(g.deviceBg)) {
         // Scrolling body is the blur source; the top bar floats over it as frosted glass.
         Column(
@@ -211,7 +227,7 @@ fun ReaderSheet(
                 .statusBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = headerHeight + 20.dp, bottom = 64.dp),
         ) {
-            ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it })
+            ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it })
         }
         // Faded glass behind the header (no rule), matching the feed's top and bottom fades.
         StatusBarGlass(haze, extra = headerHeight + 18.dp)
@@ -244,6 +260,39 @@ fun ReaderSheet(
             // Loading: a comet along the top edge; then how far you've read.
             CometLine(loading, progress = { if (scroll.maxValue > 0) scroll.value / scroll.maxValue.toFloat() else 0f })
         }
+        BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
+    }
+}
+
+/**
+ * Back to the top of the article: shown once the reader has scrolled past the summary (or a
+ * long way, when there is none); a tap glides the page all the way up.
+ */
+@Composable
+internal fun BackToTop(scroll: androidx.compose.foundation.ScrollState, summaryBottom: Float, modifier: Modifier = Modifier) {
+    val g = Glass
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val haptics = LocalHapticFeedback.current
+    // Past the summary: its foot has gone up under the page's top controls.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val edge = with(density) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 90.dp).toPx() }
+    val show = scroll.value > 0 && (summaryBottom < edge || scroll.value > 4000)
+    AnimatedVisibility(
+        show,
+        enter = fadeIn(springTween(260)) + scaleIn(springTween(320), initialScale = 0.6f),
+        exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.6f),
+        modifier = modifier,
+    ) {
+        Box(
+            Modifier.shadow(if (g.paper) 0.dp else 12.dp, Corner(26.dp), ambientColor = g.shadow, spotColor = g.shadow)
+                .size(52.dp).clip(Corner(26.dp)).background(g.accent)
+                .then(if (g.paper) Modifier.border(1.dp, g.textPrimary.copy(alpha = 0.3f), Corner(26.dp)) else Modifier)
+                .clickable {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    scope.launch { scroll.animateScrollTo(0, tween(durationMillis = (380 + scroll.value / 12).coerceAtMost(900), easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+                },
+            contentAlignment = Alignment.Center,
+        ) { Icon(Icons.Filled.KeyboardArrowUp, tr(R.string.reader_to_top), tint = g.onAccent, modifier = Modifier.size(28.dp)) }
     }
 }
 
@@ -262,6 +311,12 @@ internal fun ArticleBody(
     onLoading: ((Boolean) -> Unit)? = null,
     /** Told the page's content once it loads (Full view draws the photo header itself). */
     onContent: ((news.openwire.data.remote.ArticleContent?) -> Unit)? = null,
+    /** Told the bottom of the summary (window y, px) as the page scrolls: the back-to-top button. */
+    onSummaryBottom: ((Float) -> Unit)? = null,
+    /** Told the top of the meta bar (window y, px) as the page scrolls: Full view pins its controls. */
+    onMetaBarTop: ((Float) -> Unit)? = null,
+    /** Hides the meta bar's own controls (Full view shows them pinned in its top bar instead). */
+    metaControlsHidden: Boolean = false,
 ) {
     val g = Glass
     val url = article.originalUrl ?: article.targetUrl ?: ""
@@ -318,7 +373,12 @@ internal fun ArticleBody(
         // The story's main photo leads the page (the card's photo grows into it).
         if (showFeatureImage) HeroPhoto(article, content, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 24.dp, captionGap = 20.dp)
         if (showMetaBar) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 12.dp).cascadeIn(0, settled), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 12.dp).cascadeIn(0, settled)
+                    .then(if (onMetaBarTop != null) Modifier.onGloballyPositioned { onMetaBarTop(it.positionInWindow().y) } else Modifier)
+                    .graphicsLayer { alpha = if (metaControlsHidden) 0f else 1f },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Box(
                     Modifier.clip(PillShape).background(g.accent.copy(alpha = 0.15f))
                         .border(1.dp, g.accent.copy(alpha = 0.30f), PillShape)
@@ -440,7 +500,10 @@ internal fun ArticleBody(
         Spacer(Modifier.height(16.dp))
 
         // On-device summary: the article's own key sentences, written in front of you.
-        if (!useOthers) Box(Modifier.cascadeIn(7, settled)) { KeyPointsCard(state, content, onDone = { summaryDone = true }) }
+        if (!useOthers) Box(
+            Modifier.cascadeIn(7, settled)
+                .then(if (onSummaryBottom != null) Modifier.onGloballyPositioned { onSummaryBottom(it.positionInWindow().y + it.size.height) } else Modifier),
+        ) { KeyPointsCard(state, content, onDone = { summaryDone = true }) }
         else LaunchedEffect(Unit) { summaryDone = true }
         Spacer(Modifier.height(16.dp))
 

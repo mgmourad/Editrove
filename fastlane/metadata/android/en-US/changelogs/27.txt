@@ -1,0 +1,5 @@
+Editrove 0.9.6.1 — Reading and listening, tidied
+• Reader: the top controls sit on solid paper, so the article never shows through behind them.
+• Reader: past the summary, a button at the bottom right glides you back to the top of the article.
+• Unfolded reader: the text size, love, share and save buttons ride up with the page and stay pinned at the top, beside Back.
+• Audio News: the play, pause and loading signs sit on square plates; while a story plays, its love, save, stop and open buttons sit on a dark pill in front of the card, ready to use.

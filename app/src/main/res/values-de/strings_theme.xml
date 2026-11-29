@@ -44,4 +44,5 @@
     <string name="font_bold_1">Fett</string>
     <string name="font_bold_2">Fetter</string>
     <string name="font_bold_3">Am fettesten</string>
+    <string name="reader_to_top">Nach oben</string>
 </resources>

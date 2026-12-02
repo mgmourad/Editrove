@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -531,7 +532,7 @@ fun rememberStoryNarrator(): StoryNarrator {
 
 /** While a story plays and its card is off screen: the story, play/pause, its progress, stop. */
 @Composable
-fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp = 16.dp) {
+fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp = 16.dp, haze: dev.chrisbanes.haze.HazeState? = null) {
     val a = n.current
     AnimatedVisibility(
         a != null && !n.cardOnScreen,
@@ -543,7 +544,11 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
         val story = a ?: n.current ?: return@AnimatedVisibility
         Column(
             Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = bottom).widthIn(max = 420.dp).fillMaxWidth()
-                .glassSurface(PillShape, fill = g.glassElevated, elevation = 18.dp),
+                // Frosted like the briefing's player: the page behind blurs instead of showing through.
+                .then(
+                    if (haze != null) Modifier.glassSurface(PillShape, fill = Color.Transparent, elevation = 18.dp).frostedGlass(haze)
+                    else Modifier.glassSurface(PillShape, fill = g.deviceBg.copy(alpha = 0.96f), elevation = 18.dp),
+                ),
         ) {
             Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -566,7 +571,8 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
                     Box(Modifier.height(16.dp)) { Waveform(n.playing) }
                 }
                 Spacer(Modifier.width(8.dp))
-                CardIcon(Icons.Filled.Stop, tr(R.string.audio_stop), g.textSecondary, Color.Transparent, Color.Transparent, 7.dp, 18.dp) { n.stop() }
+                // Close: stops the story and puts the player away.
+                CardIcon(Icons.Filled.Close, tr(R.string.cd_close_player), g.textSecondary, Color.Transparent, Color.Transparent, 7.dp, 18.dp) { n.stop() }
             }
             // How far through the story.
             Box(Modifier.padding(horizontal = 22.dp).padding(bottom = 6.dp).fillMaxWidth().height(2.dp).background(g.hairline)) {

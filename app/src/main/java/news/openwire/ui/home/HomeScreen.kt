@@ -523,7 +523,7 @@ private fun CompactLayout(
         ) {
             FloatingPlayerPill(player, haze, Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp))
         }
-        StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter), bottom = if (Glass.paper) 78.dp else 100.dp)
+        StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter), bottom = if (Glass.paper) 78.dp else 100.dp, haze = haze)
         if (Glass.paper) PaperNavBar(shownTab, onSelectTab, Modifier.align(Alignment.BottomCenter))
         else BottomNavPill(
             selectedTab = shownTab,

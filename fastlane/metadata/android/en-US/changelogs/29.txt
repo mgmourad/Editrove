@@ -1,0 +1,7 @@
+Editrove 0.9.8 — Topics that read what you choose
+• New topic page: name, keywords as chips (comma or Arabic ،), the topic's own sources (search, suggestions, browse by country), a live preview, one Save. Choose Keywords, My Sources or Both.
+• Topics in Arabic search Arabic news and suggest Arabic keywords.
+• Browse by country lists each outlet once, with its type (newspaper, news site, TV, agency), and now includes the main media of Egypt, Saudi Arabia, Lebanon, the UAE and the Arab world.
+• Sources page grouped by topic; tap a source to choose its topics.
+• Video Moments follow each tab: its sources' channels, its language, its subject. Fifteen Arabic news channels added.
+• App icons: bigger, clearer lettering; Rose is now Swing, magenta to indigo.

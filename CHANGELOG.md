@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.8
+
+**Topics own their sources.** A source now records the topics it feeds, and every screen reads that one link: a topic's page lists its sources, the Sources page groups sources by topic, and a source's card shows its topics. Topics' old source lists move over automatically.
+
+- **New topic page:** name; how it finds news (Keywords, My Sources, or Both); keywords as chips (Enter, comma or the Arabic comma ،); the topic's own sources, added by search, from suggestions, or with Browse by Country; a live preview of headlines; one Save. Editing a topic shows every source that feeds it.
+- **Arabic topics** search an Arabic Google News edition, so suggestions and stories come in Arabic; topic ids work in any script.
+- **Browse by Country:** one row per outlet (no repeats), labelled Newspaper, News site, TV channel or News agency, with the sections it covers; bundled lists of the main media of Egypt, Saudi Arabia, Lebanon, the UAE and the Arab world, merged with a week of Google News. An Arabic topic opens it on the Arab world.
+- **Sources page:** By Topic (each topic a section, with Also in…) or All Sources; tap a source to set its topics. Add a Source picks topics first, and outlets picked by country go in with them.
+- **Video Moments follow each tab:** its own sources' YouTube channels, in its language; a custom topic's other videos are kept to its name and keywords. Fifteen Arabic news channels added (Al Jazeera, Al Arabiya, Al Hadath, Sky News Arabia, BBC Arabic, CNN Arabic and more).
+- **App icons:** the lettering fills the icon and stands out more; Rose is renamed Swing, its background running from magenta through purple to indigo (both sides of the aisle, and the purple middle).
+
 ### 0.9.7
 
 - Audio News: a story you tap keeps reading with the screen off or while you use another app. A media notification puts the headline, play/pause and stop on the lock screen and in the notification shade, and unplugging headphones pauses it.

@@ -118,6 +118,11 @@
             android:name="news.openwire.ui.home.BriefingService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+        <!-- A story read aloud from Audio News, kept going in the background with lock-screen controls. -->
+        <service
+            android:name="news.openwire.ui.home.StoryAudioService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
         <!-- Editrove's own voices: a speech engine for phones without Google's (Huawei and others). -->
         <service
             android:name="news.openwire.voice.EditroveTtsService"

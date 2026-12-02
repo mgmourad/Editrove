@@ -875,9 +875,10 @@ fun HeroCard(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ScrimPill { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = Color.White, maxLines = 1) }
+                ScrimPill(Modifier.clearOfSpeaker(article)) { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = Color.White, maxLines = 1) }
                 // Cover screen: the badge right beside the category (never squeezed by the buttons).
-                if (compact) article.badgeLabel()?.let { badge ->
+                // On Audio News the row also carries Stop and Open, so the badge gives way there.
+                if (compact && LocalStoryAudio.current == null) article.badgeLabel()?.let { badge ->
                     Spacer(Modifier.width(6.dp))
                     ScrimPill { Text(badge, style = mono(9.sp), color = Color.White.copy(alpha = 0.9f), maxLines = 1, softWrap = false) }
                 }
@@ -978,7 +979,7 @@ fun LeadStoryCard(
                     logoSize = 84.dp,
                     grayscale = locked,
                 )
-                ScrimPill(Modifier.padding(14.dp)) { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = Color.White) }
+                ScrimPill(Modifier.clearOfSpeaker(article).padding(14.dp)) { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = Color.White) }
             }
             Column(Modifier.weight(0.4f).fillMaxHeight().padding(start = 22.dp, end = 10.dp, top = 10.dp)) {
                 // Full width, so the badge sits flush right, on the same edge as the bookmark below.

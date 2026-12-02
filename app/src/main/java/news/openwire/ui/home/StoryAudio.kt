@@ -124,6 +124,11 @@ class StoryNarrator(
 
     val active: Boolean get() = current != null
 
+    /** Called on the main thread when the story, play/pause state or progress changes (the media session). */
+    var onChange: (() -> Unit)? = null
+    private var lastReported = -1
+    private fun changed() { onChange?.invoke() }
+
     /** The last tap's play / pause flash on the card: when (elapsed ms) and which. */
     var flashAt by mutableLongStateOf(0L)
         private set
@@ -145,7 +150,7 @@ class StoryNarrator(
         setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 val u = parse(utteranceId) ?: return
-                scope.launch { if (u.session == session) loading = false }
+                scope.launch { if (u.session == session) { loading = false; changed() } }
             }
             override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
                 val u = parse(utteranceId) ?: return
@@ -154,6 +159,7 @@ class StoryNarrator(
                     val at = u.base + start
                     chunkIndex = u.chunk; charInChunk = at
                     progress = ((offsets.getOrElse(u.chunk) { 0 } + at).toFloat() / total).coerceIn(0f, 1f)
+                    (progress * 100).toInt().let { pct -> if (pct != lastReported) { lastReported = pct; changed() } }
                     val word = chunks.getOrNull(u.chunk)?.let { c -> c.substring(at.coerceAtMost(c.length), (u.base + end).coerceAtMost(c.length)) }.orEmpty()
                     val letters = word.count { it.isLetterOrDigit() }
                     // Longer and stressed words carry more energy; short function words less.
@@ -192,6 +198,9 @@ class StoryNarrator(
         playing = true
         loading = true
         progress = 0f
+        // Keeps reading with the screen off, with lock-screen and headset controls.
+        StoryAudioService.start(app)
+        changed()
         val s = session
         job = scope.launch {
             // The publisher's text; behind a paywall (or too short to read), the same story from another outlet.
@@ -245,6 +254,7 @@ class StoryNarrator(
         playing = false
         session++
         runCatching { tts.stop() }
+        changed()
     }
 
     fun resume() {
@@ -253,6 +263,8 @@ class StoryNarrator(
         playing = true
         session++
         speakFrom(chunkIndex, charInChunk)
+        StoryAudioService.start(app)
+        changed()
     }
 
     fun stop() {
@@ -265,6 +277,7 @@ class StoryNarrator(
         progress = 0f
         chunks = emptyList()
         chunkIndex = 0; charInChunk = 0
+        changed()
     }
 
     private fun finish() {
@@ -284,6 +297,15 @@ class StoryNarrator(
 class StoryAudio(val narrator: StoryNarrator, val open: (Article) -> Unit) {
     /** Where the playing card's buttons are (window px), so its overlay leaves them clear. */
     var buttonsRect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+}
+
+/**
+ * Moves a card's top-left label (section kicker, category pill) clear of the speaker label
+ * while that card's story is playing.
+ */
+fun Modifier.clearOfSpeaker(article: Article): Modifier = composed {
+    val audio = LocalStoryAudio.current
+    if (audio != null && audio.narrator.current?.id == article.id) this.padding(start = 26.dp) else this
 }
 
 /** Inside the playing card's button pill: icons in white. */

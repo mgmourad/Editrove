@@ -92,6 +92,7 @@ import news.openwire.ui.home.mono
 import news.openwire.ui.home.sans
 import news.openwire.ui.home.serif
 import news.openwire.ui.home.storyAudio
+import news.openwire.ui.home.clearOfSpeaker
 import news.openwire.ui.theme.Glass
 
 /**
@@ -550,8 +551,8 @@ private fun Cell(c: OpEdPalette, index: Int, modifier: Modifier, content: @Compo
 private fun HRule(c: OpEdPalette) = Box(Modifier.fillMaxWidth().height(1.dp).background(c.rule))
 
 @Composable
-private fun Kicker(c: OpEdPalette, text: String) =
-    Text(text.uppercase(), style = mono(9.5.sp, FontWeight.Bold, 0.16.em), color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+private fun Kicker(c: OpEdPalette, text: String, modifier: Modifier = Modifier) =
+    Text(text.uppercase(), style = mono(9.5.sp, FontWeight.Bold, 0.16.em), color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = modifier)
 
 /** "By NAME" over "time · Follow · bell": the name is never squeezed by the buttons. */
 @Composable
@@ -705,7 +706,7 @@ private fun Photo(c: OpEdPalette, a: Article, modifier: Modifier, large: Boolean
 @Composable
 private fun StoryLead(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
     Column(Modifier.fillMaxWidth().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
-        Kicker(c, LocalNewsCard.current?.leadKicker ?: tr(R.string.op_lead))
+        Kicker(c, LocalNewsCard.current?.leadKicker ?: tr(R.string.op_lead), Modifier.clearOfSpeaker(a))
         Spacer(Modifier.height(6.dp))
         Text(a.title, style = serif(28.sp, FontWeight.Bold, lineHeight = 33.sp, tracking = (-0.01).em), color = c.text, maxLines = 5, overflow = TextOverflow.Ellipsis)
         Spacer(Modifier.height(8.dp))
@@ -725,7 +726,7 @@ private fun StoryLead(c: OpEdPalette, a: Article, followed: Boolean, actions: Op
 @Composable
 private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions, photo: Boolean, big: Boolean = false, roomy: Boolean = true) {
     Column(Modifier.fillMaxSize().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
-        Kicker(c, (a.source ?: a.domain).orEmpty())
+        Kicker(c, (a.source ?: a.domain).orEmpty(), Modifier.clearOfSpeaker(a))
         Spacer(Modifier.height(4.dp))
         Row {
             Text(
@@ -796,7 +797,7 @@ private fun StoryFeature(c: OpEdPalette, a: Article, followed: Boolean, actions:
 @Composable
 private fun StoryQuote(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
     Column(Modifier.fillMaxSize().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
-        Text("“", style = serif(54.sp, FontWeight.Bold, lineHeight = 54.sp), color = c.accent, modifier = Modifier.height(34.dp))
+        Text("“", style = serif(54.sp, FontWeight.Bold, lineHeight = 54.sp), color = c.accent, modifier = Modifier.clearOfSpeaker(a).height(34.dp))
         Text(a.title, style = serif(19.sp, FontWeight.SemiBold, lineHeight = 25.sp).copy(fontStyle = FontStyle.Italic), color = c.text, maxLines = 6, overflow = TextOverflow.Ellipsis)
         FillText(c, a, Modifier.weight(1f), actions)
         Spacer(Modifier.height(10.dp))

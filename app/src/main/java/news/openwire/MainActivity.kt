@@ -130,9 +130,9 @@ class MainActivity : ComponentActivity() {
         news.openwire.ui.theme.AppFonts.secondary = news.openwire.ui.theme.SecondaryFont.of(current.third)
         lifecycleScope.launch {
             kotlinx.coroutines.flow.combine(look.style, look.primaryFont, look.secondaryFont) { a, b, c -> Triple(a, b, c) }
-                .collect { if (it != current) recreate() }
+                .collect { if (it != current) { refreshBriefWidget(); recreate() } }
         }
-        lifecycleScope.launch { look.boldLevel.collect { if (it != boldNow) recreate() } }
+        lifecycleScope.launch { look.boldLevel.collect { if (it != boldNow) { refreshBriefWidget(); recreate() } } }
         setContent {
             val mode by vm.themeMode.collectAsState()
             val dark = when (mode) {
@@ -184,6 +184,9 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    /** The Daily Brief widget draws its text in the reader's fonts: redraw it when they change. */
+    private fun refreshBriefWidget() { runCatching { news.openwire.widget.BriefWidgets.updateAll(applicationContext) } }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.7
+
+- Audio News: a story you tap keeps reading with the screen off or while you use another app. A media notification puts the headline, play/pause and stop on the lock screen and in the notification shade, and unplugging headphones pauses it.
+- Bolder Text: Instrument Serif, which comes in a single weight, now has three real levels. Its outlines are thickened at three strengths by `tools/fonts/embolden.py` (FreeType-style emboldening) and bundled as renamed fonts, as the SIL Open Font License asks of modified versions.
+- The Daily Brief home-screen widget draws its headline and text in the fonts chosen in Settings › Appearance, with Bolder Text, and redraws when they change. (Top Stories and Topic of Choice are drawn by the launcher, which can only use the phone's own serif and sans.)
+- Newspaper theme: Video Moments and For You are ruled boxes like the rest of the page (heavy rule on top, hairlines round, no tint).
+- Audio News: while a story plays, its section label (or category pill) moves aside so the speaker sign never covers it.
+
 ### 0.9.6.1
 
 - Reader (folded): the paper behind the top controls now runs all the way down behind them, so the article text no longer shows through.

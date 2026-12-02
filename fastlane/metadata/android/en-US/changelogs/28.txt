@@ -1,0 +1,6 @@
+Editrove 0.9.7 — Keep listening
+• Audio News: a story keeps reading with the screen off or in another app, with play/pause and stop on the lock screen and in notifications; unplugging headphones pauses it.
+• Bolder Text: Instrument Serif now has three real levels (Bold, Bolder, Boldest).
+• The Daily Brief widget uses your chosen fonts and Bolder Text.
+• Newspaper: Video Moments and For You are ruled boxes like the rest of the page.
+• Audio News: the speaker sign no longer covers the story's section label.

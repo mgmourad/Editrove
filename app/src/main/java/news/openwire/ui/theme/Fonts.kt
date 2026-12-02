@@ -29,15 +29,22 @@ private fun cuts(cuts: List<Pair<Int, Int>>, boost: Int) = FontFamily(
     },
 )
 
-/**
- * A single-weight display face: the one cut answers every weight, so nothing is faked bold —
- * except with bolder text on ([bold]), when the system thickens it.
- */
-private fun singleWeight(@FontRes res: Int, @FontRes italic: Int? = null, bold: Boolean = false) = FontFamily(
+/** A single-weight display face: the one cut answers every weight, so nothing is faked bold. */
+private fun singleWeight(@FontRes res: Int, @FontRes italic: Int? = null) = FontFamily(
     (100..900 step 100).flatMap { w ->
-        val cut = if (bold) FontWeight.Normal else FontWeight(w)
-        listOfNotNull(Font(res, cut), italic?.let { Font(it, cut, FontStyle.Italic) })
+        listOfNotNull(Font(res, FontWeight(w)), italic?.let { Font(it, FontWeight(w), FontStyle.Italic) })
     },
+)
+
+/**
+ * Instrument Serif comes in one weight. For Bolder Text it ships thickened at three strengths
+ * (made with `tools/fonts/embolden.py`, renamed "Instrument Serif Editrove Bold 1–3" as the
+ * OFL asks of modified fonts).
+ */
+private val InstrumentBold = listOf(
+    R.font.instrument_serif_b1 to R.font.instrument_serif_italic_b1,
+    R.font.instrument_serif_b2 to R.font.instrument_serif_italic_b2,
+    R.font.instrument_serif_b3 to R.font.instrument_serif_italic_b3,
 )
 
 /** Newsreader — Editrove's editorial serif for headlines (variable font, weight axis). */
@@ -72,7 +79,8 @@ enum class PrimaryFont(val id: String, val label: String, @FontRes val res: Int,
         val k = (boost / 100).coerceIn(0, 3)
         families[k] ?: when (this) {
             NEWSREADER -> if (k == 0) NewsreaderFamily else variable(res, minWeight, maxWeight, boost)
-            INSTRUMENT_SERIF -> singleWeight(R.font.instrument_serif, R.font.instrument_serif_italic, bold = k > 0)
+            INSTRUMENT_SERIF -> if (k == 0) singleWeight(R.font.instrument_serif, R.font.instrument_serif_italic)
+            else InstrumentBold[k - 1].let { (up, it) -> singleWeight(up, it) }
             else -> variable(res, maxOf(100, minWeight / 100 * 100), maxWeight, boost)
         }.also { families[k] = it }
     }

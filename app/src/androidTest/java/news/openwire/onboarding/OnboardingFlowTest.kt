@@ -12,7 +12,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import news.openwire.MainActivity
+import news.openwire.EditroveActivity
 import news.openwire.OpenWireApp
 import news.openwire.domain.engine.TopicRegistry
 import news.openwire.domain.model.Presenter
@@ -36,7 +36,7 @@ class OnboardingFlowTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<OpenWireApp>()
     private val settings get() = app.container.settingsRepository.settings.value
-    private var scenario: ActivityScenario<MainActivity>? = null
+    private var scenario: ActivityScenario<EditroveActivity>? = null
 
     @Before fun start() {
         // Animations off (the system setting setup honours): no ambient motion, instant camera cuts.
@@ -46,7 +46,7 @@ class OnboardingFlowTest {
         app.container.settingsRepository.replace(UserSettings())
         OnboardingGate.rerun = false
         OnboardingGate.showing = true
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(EditroveActivity::class.java)
     }
 
     @After fun stop() { scenario?.close() }

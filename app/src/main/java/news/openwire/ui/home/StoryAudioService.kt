@@ -23,7 +23,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import news.openwire.MainActivity
+import news.openwire.EditroveActivity
 import news.openwire.OpenWireApp
 import news.openwire.R
 import news.openwire.i18n.tr
@@ -162,7 +162,7 @@ class StoryAudioService : Service() {
 
     private fun openApp(): PendingIntent =
         PendingIntent.getActivity(
-            this, 8, Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, NavTab.AUDIO.name).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            this, 8, Intent(this, EditroveActivity::class.java).putExtra(EditroveActivity.EXTRA_TAB, NavTab.AUDIO.name).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 

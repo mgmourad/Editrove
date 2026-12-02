@@ -40,16 +40,12 @@
         android:theme="@style/Theme.OpenWire">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".EditroveActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTop"
             android:theme="@style/Theme.OpenWire">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
             <!-- Share an article from any app into Editrove's paywall engine (SPEC §6.5). -->
             <intent-filter android:label="@string/share_label">
                 <action android:name="android.intent.action.SEND" />
@@ -63,6 +59,47 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
+        <!--
+          The launcher icons (Settings › Appearance › App icon). Each is an alias of the same
+          screen; exactly one is enabled. The default keeps the name the launcher has always
+          known (".MainActivity"), so updating never moves the icon off anyone's home screen.
+        -->
+        <activity-alias
+            android:name=".MainActivity"
+            android:targetActivity=".EditroveActivity"
+            android:exported="true"
+            android:enabled="true"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconBlack"
+            android:targetActivity=".EditroveActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:icon="@mipmap/ic_launcher_black"
+            android:roundIcon="@mipmap/ic_launcher_black_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
+            android:name=".IconCream"
+            android:targetActivity=".EditroveActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:icon="@mipmap/ic_launcher_cream"
+            android:roundIcon="@mipmap/ic_launcher_cream_round">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <receiver android:name="news.openwire.update.InstallResultReceiver" android:exported="false" />
 
         <!-- Morning / Afternoon / Evening briefing reminders. -->

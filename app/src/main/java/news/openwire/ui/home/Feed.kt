@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -191,7 +193,10 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
         val style = if (ink == 0) serif(40.sp, FontWeight.Bold, lineHeight = 40.sp, tracking = (-0.02).em)
             else serif(40.sp, FontWeight(700 + ink * 20), lineHeight = 40.sp, tracking = (40 * -0.02f - 0.1f * ink).sp)
                 .copy(fontFamily = news.openwire.ui.theme.VariableType.headline(700 + ink * 20))
-        Text(
+        if (title == WORDMARK) {
+            // The Editrove logo: a fixed size, whatever the reader's font or text size.
+            BrandLogo(Modifier.padding(top = 8.dp).height(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 66.dp else 58.dp))
+        } else Text(
             title,
             style = if (title == WORDMARK) wordmark(style, 700 + ink * 20) else style,
             color = g.textPrimary,
@@ -252,7 +257,12 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
                     Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
                     Spacer(Modifier.height(10.dp))
                 }
-                Text(
+                // Today's nameplate is the Editrove logo: unfolded it spans two-thirds of the page,
+                // folded it sits centred at a fixed size.
+                if (title == WORDMARK) BrandLogo(
+                    Modifier.align(Alignment.CenterHorizontally).padding(vertical = 2.dp)
+                        .then(if (wide) Modifier.fillMaxWidth(0.62f).heightIn(max = 150.dp) else Modifier.height(64.dp)),
+                ) else Text(
                     title,
                     style = style.let {
                         if (ink == 0) it
@@ -282,6 +292,23 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
         }
     }
 }
+
+/**
+ * The Editrove logo (the owner's lettering: page leaves for the E's arm and the T's bar).
+ * Cream on the dark schemes, the same drawing in ink on the light ones.
+ */
+@Composable
+fun BrandLogo(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(if (Glass.isDark) R.drawable.logo_cream else R.drawable.logo_ink),
+        contentDescription = "Editrove",
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        modifier = modifier.then(Modifier.aspectRatio(LOGO_ASPECT)),
+    )
+}
+
+/** Width ÷ height of the logo artwork. */
+const val LOGO_ASPECT = 1200f / 365f
 
 /** The app's name as it appears in the masthead. */
 const val WORDMARK = "Editrove"

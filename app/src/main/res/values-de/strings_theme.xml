@@ -45,4 +45,10 @@
     <string name="font_bold_2">Fetter</string>
     <string name="font_bold_3">Am fettesten</string>
     <string name="reader_to_top">Nach oben</string>
+    <string name="app_icon">App-Symbol</string>
+    <string name="icon_rose">Rosé</string>
+    <string name="icon_black">Schwarz</string>
+    <string name="icon_cream">Creme</string>
+    <string name="icon_auto">Auto</string>
+    <string name="app_icon_hint">„Auto“ zeigt im dunklen Modus Schwarz und im hellen Creme. Das neue Symbol erscheint, wenn du Editrove verlässt. Danach nehmen manche Launcher es vom Startbildschirm; in der App-Übersicht bleibt es.</string>
 </resources>

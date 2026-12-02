@@ -28,7 +28,7 @@ import news.openwire.ui.home.HomeViewModel
 import news.openwire.ui.settings.SettingsViewModel
 import news.openwire.ui.theme.OpenWireTheme
 
-class MainActivity : ComponentActivity() {
+class EditroveActivity : ComponentActivity() {
 
     private val container get() = (application as OpenWireApp).container
 
@@ -99,11 +99,11 @@ class MainActivity : ComponentActivity() {
         container.settingsRepository.settings.value.let { st ->
             val lang = news.openwire.domain.engine.Languages.effective(st.language)
             // …and select it for the briefing (the standard voice for the language).
-            lifecycleScope.launch { news.openwire.i18n.VoiceSetup.adopt(this@MainActivity, container.settingsRepository) }
+            lifecycleScope.launch { news.openwire.i18n.VoiceSetup.adopt(this@EditroveActivity, container.settingsRepository) }
         }
         // Real-time alerts follow their switch (started from here, while the app is in front).
         lifecycleScope.launch {
-            container.settingsRepository.settings.collect { st -> news.openwire.realtime.RealtimeAlertService.sync(this@MainActivity, st) }
+            container.settingsRepository.settings.collect { st -> news.openwire.realtime.RealtimeAlertService.sync(this@EditroveActivity, st) }
         }
         settingsVm.onImported = { news.openwire.onboarding.OnboardingGate.markDone(this) }
         if (savedInstanceState == null) handleIntent(intent)
@@ -133,6 +133,7 @@ class MainActivity : ComponentActivity() {
                 .collect { if (it != current) { refreshBriefWidget(); recreate() } }
         }
         lifecycleScope.launch { look.boldLevel.collect { if (it != boldNow) { refreshBriefWidget(); recreate() } } }
+
         setContent {
             val mode by vm.themeMode.collectAsState()
             val dark = when (mode) {
@@ -148,7 +149,7 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             LaunchedEffect(Unit) {
-                vm.messages.collect { Toast.makeText(this@MainActivity, it, Toast.LENGTH_SHORT).show() }
+                vm.messages.collect { Toast.makeText(this@EditroveActivity, it, Toast.LENGTH_SHORT).show() }
             }
             val setup = news.openwire.onboarding.OnboardingGate.showing
             var notice by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
@@ -169,7 +170,7 @@ class MainActivity : ComponentActivity() {
                             vm = onboardingVm,
                             sayLine = { container.briefingPlayer.sayLine(it) },
                             stopLine = { container.briefingPlayer.stopLine() },
-                            onLanguage = { tag -> settingsVm.setLanguage(tag); news.openwire.i18n.AppLocale.apply(this@MainActivity, tag) },
+                            onLanguage = { tag -> settingsVm.setLanguage(tag); news.openwire.i18n.AppLocale.apply(this@EditroveActivity, tag) },
                             onFinished = { st -> finishSetup(st)?.let { notice = it } },
                         )
                     }
@@ -187,6 +188,19 @@ class MainActivity : ComponentActivity() {
 
     /** The Daily Brief widget draws its text in the reader's fonts: redraw it when they change. */
     private fun refreshBriefWidget() { runCatching { news.openwire.widget.BriefWidgets.updateAll(applicationContext) } }
+
+    /**
+     * The launcher icon (the chosen one, or for Auto the one for the phone's mode) is switched
+     * when Editrove goes into the background: launchers close an app whose icon changes, so
+     * doing it on the way out never interrupts the reader.
+     */
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations) return
+        val choice = news.openwire.ui.theme.AppIcon.of(container.appearanceStore.appIcon.value)
+        val app = applicationContext
+        Thread { news.openwire.ui.theme.AppIcon.apply(app, choice) }.start()
+    }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)

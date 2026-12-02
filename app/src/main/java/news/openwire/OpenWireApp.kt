@@ -168,17 +168,17 @@ class OpenWireApp : Application(), BackgroundRefresher.Provider {
             }
 
             override fun storyIntent(context: Context, headline: NewHeadline, topicId: String?): Intent =
-                Intent(context, MainActivity::class.java).apply {
+                Intent(context, EditroveActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    topicId?.let { putExtra(MainActivity.EXTRA_TOPIC, it) }
-                    putExtra(MainActivity.EXTRA_URL, headline.url)
-                    putExtra(MainActivity.EXTRA_TITLE, headline.title)
+                    topicId?.let { putExtra(EditroveActivity.EXTRA_TOPIC, it) }
+                    putExtra(EditroveActivity.EXTRA_URL, headline.url)
+                    putExtra(EditroveActivity.EXTRA_TITLE, headline.title)
                 }
 
             override fun launchIntent(context: Context, update: TopicUpdate): Intent =
-                Intent(context, MainActivity::class.java).apply {
+                Intent(context, EditroveActivity::class.java).apply {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                    putExtra(MainActivity.EXTRA_TOPIC, update.topicId)
+                    putExtra(EditroveActivity.EXTRA_TOPIC, update.topicId)
                 }
         }
     }

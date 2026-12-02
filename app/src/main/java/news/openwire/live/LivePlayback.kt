@@ -21,7 +21,7 @@ import androidx.media3.session.SessionToken
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import news.openwire.MainActivity
+import news.openwire.EditroveActivity
 import news.openwire.domain.live.Channel
 import news.openwire.domain.live.Station
 
@@ -43,7 +43,7 @@ class LivePlaybackService : MediaSessionService() {
             .build()
         val open = PendingIntent.getActivity(
             this, 4700,
-            Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TAB, "LIVE").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            Intent(this, EditroveActivity::class.java).putExtra(EditroveActivity.EXTRA_TAB, "LIVE").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         session = MediaSession.Builder(this, player).setSessionActivity(open).setId("editrove-live").build()

@@ -22,7 +22,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import news.openwire.MainActivity
+import news.openwire.EditroveActivity
 import news.openwire.OpenWireApp
 import news.openwire.R
 import news.openwire.domain.engine.FeedOrdering
@@ -145,7 +145,7 @@ class RealtimeAlertService : Service() {
             },
         )
         val off = PendingIntent.getService(this, 4801, Intent(this, RealtimeAlertService::class.java).setAction(ACTION_OFF), PendingIntent.FLAG_IMMUTABLE)
-        val open = PendingIntent.getActivity(this, 4802, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+        val open = PendingIntent.getActivity(this, 4802, Intent(this, EditroveActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(news.openwire.notifications.R.drawable.ic_stat_openwire)
             .setContentTitle(tr(R.string.rt_running_title))

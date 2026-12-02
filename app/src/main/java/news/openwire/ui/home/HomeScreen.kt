@@ -523,7 +523,7 @@ private fun CompactLayout(
         ) {
             FloatingPlayerPill(player, haze, Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 100.dp))
         }
-        StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter), bottom = if (Glass.paper) 78.dp else 100.dp)
+        StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter), bottom = if (Glass.paper) 78.dp else 100.dp, haze = haze)
         if (Glass.paper) PaperNavBar(shownTab, onSelectTab, Modifier.align(Alignment.BottomCenter))
         else BottomNavPill(
             selectedTab = shownTab,
@@ -1032,7 +1032,11 @@ private fun SideRail(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Image(
-                painter = painterResource(R.drawable.ic_brand),
+                // The launcher icon the reader chose (Match Phone: the one for the phone's mode).
+                painter = painterResource(
+                    (LocalContext.current.applicationContext as OpenWireApp).container.appearanceStore.appIcon.collectAsState().value
+                        .let { news.openwire.ui.theme.AppIcon.of(it).resolve(isSystemInDarkTheme()).picture },
+                ),
                 contentDescription = "Editrove",
                 modifier = Modifier.size(36.dp).clip(Corner(16.dp)),
             )

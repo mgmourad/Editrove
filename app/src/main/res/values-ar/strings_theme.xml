@@ -45,4 +45,10 @@
     <string name="font_bold_2">أعرض</string>
     <string name="font_bold_3">الأعرض</string>
     <string name="reader_to_top">العودة إلى الأعلى</string>
+    <string name="app_icon">أيقونة التطبيق</string>
+    <string name="icon_rose">وردي</string>
+    <string name="icon_black">أسود</string>
+    <string name="icon_cream">كريمي</string>
+    <string name="icon_auto">تلقائي</string>
+    <string name="app_icon_hint">تعرض «تلقائي» الأيقونة السوداء في الوضع الداكن والكريمية في الوضع الفاتح. تظهر الأيقونة الجديدة عند مغادرة Editrove، وقد تزيلها بعض الواجهات من الشاشة الرئيسية، وتبقى في درج التطبيقات.</string>
 </resources>

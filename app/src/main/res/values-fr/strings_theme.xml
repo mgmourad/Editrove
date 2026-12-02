@@ -45,4 +45,10 @@
     <string name="font_bold_2">Plus gras</string>
     <string name="font_bold_3">Très gras</string>
     <string name="reader_to_top">Haut de page</string>
+    <string name="app_icon">Icône de l\'app</string>
+    <string name="icon_rose">Rose</string>
+    <string name="icon_black">Noire</string>
+    <string name="icon_cream">Crème</string>
+    <string name="icon_auto">Auto</string>
+    <string name="app_icon_hint">« Auto » affiche Noire en mode sombre et Crème en mode clair. La nouvelle icône apparaît quand vous quittez Editrove. Certains lanceurs la retirent de l\'écran d\'accueil ; elle reste dans le tiroir d\'applications.</string>
 </resources>

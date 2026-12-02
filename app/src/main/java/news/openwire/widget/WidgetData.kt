@@ -19,7 +19,7 @@ import coil.request.SuccessResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import news.openwire.MainActivity
+import news.openwire.EditroveActivity
 import news.openwire.OpenWireApp
 import news.openwire.data.repository.toArticle
 import news.openwire.domain.engine.NewsProcessor
@@ -129,17 +129,17 @@ object WidgetData {
 
     /** Opens a story in Editrove's reader (routed around its paywall, like a notification tap). */
     fun openIntent(context: Context, a: Article): Intent =
-        Intent(context, MainActivity::class.java).apply {
+        Intent(context, EditroveActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(MainActivity.EXTRA_URL, a.originalUrl)
-            putExtra(MainActivity.EXTRA_TITLE, a.title)
+            putExtra(EditroveActivity.EXTRA_URL, a.originalUrl)
+            putExtra(EditroveActivity.EXTRA_TITLE, a.title)
         }
 
     fun openApp(context: Context, tab: String? = null, topic: String? = null): Intent =
-        Intent(context, MainActivity::class.java).apply {
+        Intent(context, EditroveActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            tab?.let { putExtra(MainActivity.EXTRA_TAB, it) }
-            topic?.let { putExtra(MainActivity.EXTRA_TOPIC, it) }
+            tab?.let { putExtra(EditroveActivity.EXTRA_TAB, it) }
+            topic?.let { putExtra(EditroveActivity.EXTRA_TOPIC, it) }
         }
 
     private val SECTIONS = listOf(

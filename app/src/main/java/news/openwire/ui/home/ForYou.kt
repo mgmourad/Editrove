@@ -54,6 +54,15 @@ val ForYouGlow = listOf(Rose.copy(alpha = .26f), Fuchsia400.copy(alpha = .18f), 
 /** A highlighted band of the page: a soft gradient panel with a hairline edge, full width. */
 @Composable
 fun HighlightSection(colors: List<Color>, content: @Composable () -> Unit) {
+    val g = Glass
+    // Newspaper: a ruled box like the page's others (heavy rule on top, hairlines round), no tint.
+    if (g.paper) {
+        Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp).border(1.dp, g.rule)) {
+            Box(Modifier.fillMaxWidth().height(3.dp).background(g.textPrimary))
+            Box(Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) { content() }
+        }
+        return
+    }
     val shape = Corner(28.dp)
     Box(
         Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(shape)

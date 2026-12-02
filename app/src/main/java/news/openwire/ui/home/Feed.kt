@@ -37,6 +37,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -188,11 +190,15 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
         // tighter (−0.5 sp) as the rule grows. Stepped, so it reuses five typefaces.
         val inkState = LocalPullInk.current
         val ink: Int by remember(inkState) { androidx.compose.runtime.derivedStateOf { (inkState.value * 5f).roundToInt() } }
-        Text(
-            title,
-            style = if (ink == 0) serif(40.sp, FontWeight.Bold, lineHeight = 40.sp, tracking = (-0.02).em)
+        val style = if (ink == 0) serif(40.sp, FontWeight.Bold, lineHeight = 40.sp, tracking = (-0.02).em)
             else serif(40.sp, FontWeight(700 + ink * 20), lineHeight = 40.sp, tracking = (40 * -0.02f - 0.1f * ink).sp)
-                .copy(fontFamily = news.openwire.ui.theme.VariableType.headline(700 + ink * 20)),
+                .copy(fontFamily = news.openwire.ui.theme.VariableType.headline(700 + ink * 20))
+        if (title == WORDMARK) {
+            // The Editrove logo: a fixed size, whatever the reader's font or text size.
+            BrandLogo(Modifier.padding(top = 8.dp).height(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 66.dp else 58.dp))
+        } else Text(
+            title,
+            style = if (title == WORDMARK) wordmark(style, 700 + ink * 20) else style,
             color = g.textPrimary,
             maxLines = 1,
             softWrap = false,
@@ -233,25 +239,35 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
             // Unfolded: the nameplate spans the page like a front page's title, with no rule above it.
             // Folded: a ruled nameplate at a fixed size.
             val wide = maxWidth >= 600.dp
-            val base = serif(46.sp, FontWeight.Black, lineHeight = 48.sp, tracking = (-0.02).em)
+            val base = serif(46.sp, FontWeight.Black, lineHeight = 48.sp, tracking = (-0.02).em).let { if (title == WORDMARK) wordmark(it, 800) else it }
+            // The size every page name takes is set by the wordmark in its own font.
+            val markBase = wordmark(serif(46.sp, FontWeight.Black, lineHeight = 48.sp, tracking = (-0.02).em), 800)
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val density = androidx.compose.ui.platform.LocalDensity.current
             val style = if (!wide) (if (title.length > 9) base.copy(fontSize = 38.sp, lineHeight = 42.sp) else base) else {
                 // Every page's name at the size "Editrove" takes, smaller only when a longer name wouldn't fit.
-                val w = remember(maxWidth, AppFonts.primary) { measurer.measure("Editrove", base.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
+                val w = remember(maxWidth) { measurer.measure(WORDMARK, markBase.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
                 val tw = remember(maxWidth, AppFonts.primary, title) { measurer.measure(title, base.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
                 val px = with(density) { maxWidth.toPx() }
                 val k = minOf(px * 0.62f / w, px * 0.95f / tw)
-                base.copy(fontSize = 46.sp * k, lineHeight = 46.sp * k * 1.02f)
+                base.copy(fontSize = base.fontSize * k, lineHeight = base.fontSize * k * 1.02f)
             }
             Column(Modifier.fillMaxWidth()) {
                 if (!wide) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
                     Spacer(Modifier.height(10.dp))
                 }
-                Text(
+                // Today's nameplate is the Editrove logo: unfolded it spans two-thirds of the page,
+                // folded it sits centred at a fixed size.
+                if (title == WORDMARK) BrandLogo(
+                    Modifier.align(Alignment.CenterHorizontally).padding(vertical = 2.dp)
+                        .then(if (wide) Modifier.fillMaxWidth(0.62f).heightIn(max = 150.dp) else Modifier.height(64.dp)),
+                ) else Text(
                     title,
-                    style = style.let { if (ink == 0) it else it.copy(fontFamily = news.openwire.ui.theme.VariableType.headline(800 + ink * 20)) },
+                    style = style.let {
+                        if (ink == 0) it
+                        else it.copy(fontFamily = if (title == WORDMARK) news.openwire.ui.theme.VariableType.newsreader(800 + ink * 20) else news.openwire.ui.theme.VariableType.headline(800 + ink * 20))
+                    },
                     color = g.textPrimary, maxLines = 1, softWrap = false,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
                 )
@@ -275,6 +291,44 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
             )
         }
     }
+}
+
+/**
+ * The Editrove logo (the owner's lettering: page leaves for the E's arm and the T's bar).
+ * Cream on the dark schemes, the same drawing in ink on the light ones.
+ */
+@Composable
+fun BrandLogo(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Image(
+        androidx.compose.ui.res.painterResource(if (Glass.isDark) R.drawable.logo_cream else R.drawable.logo_ink),
+        contentDescription = "Editrove",
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        modifier = modifier.then(Modifier.aspectRatio(LOGO_ASPECT)),
+    )
+}
+
+/** Width ÷ height of the logo artwork. */
+const val LOGO_ASPECT = 1200f / 365f
+
+/** The app's name as it appears in the masthead. */
+const val WORDMARK = "Editrove"
+
+/**
+ * The wordmark is the brand: always Newsreader at its own size and weight, whatever the
+ * reader's font, Bolder Text or text size (the size is fixed in dp, so the phone's font
+ * scale doesn't move it either).
+ */
+@Composable
+fun wordmark(style: androidx.compose.ui.text.TextStyle, weight: Int): androidx.compose.ui.text.TextStyle {
+    val d = androidx.compose.ui.platform.LocalDensity.current
+    fun TextUnit.fixed() = if (this != TextUnit.Unspecified && isSp) with(d) { value.dp.toSp() } else this
+    return style.copy(
+        fontFamily = news.openwire.ui.theme.VariableType.newsreader(weight),
+        fontWeight = FontWeight(weight),
+        fontSize = style.fontSize.fixed(),
+        lineHeight = style.lineHeight.fixed(),
+        letterSpacing = if (style.letterSpacing.isSp) style.letterSpacing.fixed() else style.letterSpacing,
+    )
 }
 
 /** Sort mode selector + freshness / refresh action under the category pills (SPEC §6.1). */
@@ -875,9 +929,10 @@ fun HeroCard(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ScrimPill { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = Color.White, maxLines = 1) }
+                ScrimPill(Modifier.clearOfSpeaker(article)) { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = Color.White, maxLines = 1) }
                 // Cover screen: the badge right beside the category (never squeezed by the buttons).
-                if (compact) article.badgeLabel()?.let { badge ->
+                // On Audio News the row also carries Stop and Open, so the badge gives way there.
+                if (compact && LocalStoryAudio.current == null) article.badgeLabel()?.let { badge ->
                     Spacer(Modifier.width(6.dp))
                     ScrimPill { Text(badge, style = mono(9.sp), color = Color.White.copy(alpha = 0.9f), maxLines = 1, softWrap = false) }
                 }
@@ -978,7 +1033,7 @@ fun LeadStoryCard(
                     logoSize = 84.dp,
                     grayscale = locked,
                 )
-                ScrimPill(Modifier.padding(14.dp)) { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = Color.White) }
+                ScrimPill(Modifier.clearOfSpeaker(article).padding(14.dp)) { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = Color.White) }
             }
             Column(Modifier.weight(0.4f).fillMaxHeight().padding(start = 22.dp, end = 10.dp, top = 10.dp)) {
                 // Full width, so the badge sits flush right, on the same edge as the bookmark below.

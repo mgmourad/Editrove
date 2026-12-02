@@ -19,7 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import news.openwire.MainActivity
+import news.openwire.EditroveActivity
 import news.openwire.OpenWireApp
 import news.openwire.data.repository.RefreshEvent
 import news.openwire.onboarding.OnboardingGate
@@ -36,7 +36,7 @@ class LoadingMotionTest {
     @get:Rule val compose = createEmptyComposeRule()
 
     private val app get() = ApplicationProvider.getApplicationContext<OpenWireApp>()
-    private var scenario: ActivityScenario<MainActivity>? = null
+    private var scenario: ActivityScenario<EditroveActivity>? = null
     private val events = CopyOnWriteArrayList<RefreshEvent>()
     private val scope = CoroutineScope(Dispatchers.Default + Job())
 
@@ -47,7 +47,7 @@ class LoadingMotionTest {
             .forEach { ui.executeShellCommand("settings put global $it 0").close() }
         OnboardingGate.markDone(app); OnboardingGate.showing = false
         scope.launch { app.container.feedRepository.refreshEvents.collect { events += it } }
-        scenario = ActivityScenario.launch(MainActivity::class.java)
+        scenario = ActivityScenario.launch(EditroveActivity::class.java)
         // The home screen never stops moving (the live bar): drive Compose's clock by hand.
         compose.mainClock.autoAdvance = false
         // The first load (and its own refresh) settles before we pull.

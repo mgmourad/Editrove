@@ -17,8 +17,8 @@ import news.openwire.R
 
 /**
  * Draws widget text in the app's own fonts. Launchers can't load an app's fonts in a
- * widget, so text is rendered here (Newsreader, Inter, JetBrains Mono at the app's
- * weights) into glyph masks (ALPHA_8 — a quarter of the memory of colour bitmaps) that
+ * widget, so text is rendered here (the reader's headline and text fonts from Settings ›
+ * Appearance, with Bolder Text, and JetBrains Mono) into glyph masks (ALPHA_8 — a quarter of the memory of colour bitmaps) that
  * the layout tints, so light/dark theming still follows the system.
  */
 object WidgetText {
@@ -34,13 +34,44 @@ object WidgetText {
 
     private val faces = HashMap<Int, Typeface?>()
 
-    private fun typeface(context: Context, face: Face): Typeface? =
-        faces.getOrPut(face.font) { runCatching { ResourcesCompat.getFont(context, face.font) }.getOrNull() }
+    private fun typeface(context: Context, font: Int): Typeface? =
+        faces.getOrPut(font) { runCatching { ResourcesCompat.getFont(context, font) }.getOrNull() }
+
+    /**
+     * The font file and weight for [face] under the reader's choices: headlines in the primary
+     * font, the rest in the secondary, both heavier with Bolder Text; mono never changes.
+     */
+    private fun resolve(context: Context, face: Face): Pair<Int, Int> {
+        if (face == Face.MONO_MEDIUM || face == Face.MONO_SEMIBOLD) return face.font to face.weight
+        val prefs = context.getSharedPreferences("openwire_appearance", Context.MODE_PRIVATE)
+        val boost = prefs.getInt("font_bold", 0).coerceIn(0, 3) * 100
+        if (face == Face.SERIF_BOLD) {
+            val p = news.openwire.ui.theme.PrimaryFont.of(prefs.getString("font_primary", null))
+            if (p == news.openwire.ui.theme.PrimaryFont.INSTRUMENT_SERIF) {
+                val k = boost / 100
+                return listOf(R.font.instrument_serif, R.font.instrument_serif_b1, R.font.instrument_serif_b2, R.font.instrument_serif_b3)[k] to 400
+            }
+            return p.res to (face.weight + boost).coerceIn(p.minWeight, p.maxWeight)
+        }
+        val w = face.weight + boost
+        return when (news.openwire.ui.theme.SecondaryFont.of(prefs.getString("font_secondary", null))) {
+            news.openwire.ui.theme.SecondaryFont.INTER -> R.font.inter to w.coerceAtMost(900)
+            news.openwire.ui.theme.SecondaryFont.LITERATA -> R.font.literata to w.coerceIn(200, 900)
+            news.openwire.ui.theme.SecondaryFont.DOMINE -> R.font.domine to w.coerceIn(400, 700)
+            news.openwire.ui.theme.SecondaryFont.MERRIWEATHER -> R.font.merriweather to w.coerceIn(300, 900)
+            news.openwire.ui.theme.SecondaryFont.LATO -> when {
+                w >= 700 -> R.font.lato_bold; w >= 600 -> R.font.lato_semibold; w >= 500 -> R.font.lato_medium; else -> R.font.lato_regular
+            } to 400
+            news.openwire.ui.theme.SecondaryFont.ALEO -> R.font.aleo to w.coerceAtMost(900)
+            news.openwire.ui.theme.SecondaryFont.GEIST -> R.font.geist to w.coerceAtMost(900)
+        }
+    }
 
     private fun paint(context: Context, face: Face, sizeSp: Float, letterSpacingEm: Float): TextPaint =
         TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            typeface = typeface(context, face)
-            fontVariationSettings = "'wght' ${face.weight}"
+            val (font, weight) = resolve(context, face)
+            typeface = typeface(context, font)
+            fontVariationSettings = "'wght' $weight"
             textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, context.resources.displayMetrics)
             letterSpacing = letterSpacingEm
             color = android.graphics.Color.BLACK

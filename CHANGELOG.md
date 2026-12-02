@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.7
+
+- Audio News: a story you tap keeps reading with the screen off or while you use another app. A media notification puts the headline, play/pause and stop on the lock screen and in the notification shade, and unplugging headphones pauses it.
+- Bolder Text: Instrument Serif, which comes in a single weight, now has three real levels. Its outlines are thickened at three strengths by `tools/fonts/embolden.py` (FreeType-style emboldening) and bundled as renamed fonts, as the SIL Open Font License asks of modified versions.
+- The Daily Brief home-screen widget draws its headline and text in the fonts chosen in Settings › Appearance, with Bolder Text, and redraws when they change. (Top Stories and Topic of Choice are drawn by the launcher, which can only use the phone's own serif and sans.)
+- Newspaper theme: Video Moments and For You are ruled boxes like the rest of the page (heavy rule on top, hairlines round, no tint).
+- Audio News: while a story plays, its section label (or category pill) moves aside so the speaker sign never covers it. The story mini player is frosted like the briefing's, and its stop square is now an ✕ that closes it.
+- New Editrove logo (the owner's lettering, page leaves for the E's arm and the T's bar) replaces the typeset wordmark on the front page in both themes: cream on the dark schemes, the same drawing in ink on the light ones; a fixed size, never affected by font or text-size choices. Unfolded Newspaper sets it as the nameplate.
+- New app icons: Rose (the default), Black and Cream, rebuilt as adaptive icons (the tile as the background, the lettering centred in the safe zone, themed monochrome for Android 13+). Settings › Appearance › App Icon picks one, or Auto: Black while the phone is in dark mode, Cream in light. The icon switches when Editrove goes to the background.
+
 ### 0.9.6.1
 
 - Reader (folded): the paper behind the top controls now runs all the way down behind them, so the article text no longer shows through.

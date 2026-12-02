@@ -52,6 +52,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -1779,6 +1780,43 @@ private fun AppearancePage(vm: SettingsViewModel, themeMode: ThemeMode, onTheme:
             }
             Spacer(Modifier.height(8.dp))
             Text(tr(R.string.theme_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+        }
+        Section {
+            Label(tr(R.string.app_icon))
+            val icon by look.appIcon.collectAsState()
+            val chosen = news.openwire.ui.theme.AppIcon.of(icon)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                news.openwire.ui.theme.AppIcon.entries.forEach { ic ->
+                    val on = ic == chosen
+                    Column(
+                        Modifier.weight(1f).clip(Corner(14.dp)).border(if (on) 2.dp else 1.dp, if (on) Glass.accent else Glass.hairline, Corner(14.dp))
+                            .clickable { if (!on) look.setAppIcon(ic.id) }.padding(8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (ic == news.openwire.ui.theme.AppIcon.AUTO) Row(Modifier.fillMaxWidth().aspectRatio(1f).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp))) {
+                            // Half Black, half Cream: it follows the phone.
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.app_icon_black), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.CenterStart, modifier = Modifier.weight(1f).fillMaxHeight())
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(R.drawable.app_icon_cream), null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, alignment = Alignment.CenterEnd, modifier = Modifier.weight(1f).fillMaxHeight())
+                        } else androidx.compose.foundation.Image(
+                            androidx.compose.ui.res.painterResource(ic.picture), null,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            tr(when (ic) {
+                                news.openwire.ui.theme.AppIcon.ROSE -> R.string.icon_rose
+                                news.openwire.ui.theme.AppIcon.BLACK -> R.string.icon_black
+                                news.openwire.ui.theme.AppIcon.CREAM -> R.string.icon_cream
+                                news.openwire.ui.theme.AppIcon.AUTO -> R.string.icon_auto
+                            }),
+                            style = sans(11.5.sp, if (on) FontWeight.SemiBold else FontWeight.Medium), color = if (on) Glass.accent else Glass.textPrimary,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(tr(R.string.app_icon_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
         }
         Section {
             Label(tr(R.string.fonts))

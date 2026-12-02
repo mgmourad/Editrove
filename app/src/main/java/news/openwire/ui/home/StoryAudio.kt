@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
@@ -124,6 +125,11 @@ class StoryNarrator(
 
     val active: Boolean get() = current != null
 
+    /** Called on the main thread when the story, play/pause state or progress changes (the media session). */
+    var onChange: (() -> Unit)? = null
+    private var lastReported = -1
+    private fun changed() { onChange?.invoke() }
+
     /** The last tap's play / pause flash on the card: when (elapsed ms) and which. */
     var flashAt by mutableLongStateOf(0L)
         private set
@@ -145,7 +151,7 @@ class StoryNarrator(
         setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {
                 val u = parse(utteranceId) ?: return
-                scope.launch { if (u.session == session) loading = false }
+                scope.launch { if (u.session == session) { loading = false; changed() } }
             }
             override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
                 val u = parse(utteranceId) ?: return
@@ -154,6 +160,7 @@ class StoryNarrator(
                     val at = u.base + start
                     chunkIndex = u.chunk; charInChunk = at
                     progress = ((offsets.getOrElse(u.chunk) { 0 } + at).toFloat() / total).coerceIn(0f, 1f)
+                    (progress * 100).toInt().let { pct -> if (pct != lastReported) { lastReported = pct; changed() } }
                     val word = chunks.getOrNull(u.chunk)?.let { c -> c.substring(at.coerceAtMost(c.length), (u.base + end).coerceAtMost(c.length)) }.orEmpty()
                     val letters = word.count { it.isLetterOrDigit() }
                     // Longer and stressed words carry more energy; short function words less.
@@ -192,6 +199,9 @@ class StoryNarrator(
         playing = true
         loading = true
         progress = 0f
+        // Keeps reading with the screen off, with lock-screen and headset controls.
+        StoryAudioService.start(app)
+        changed()
         val s = session
         job = scope.launch {
             // The publisher's text; behind a paywall (or too short to read), the same story from another outlet.
@@ -245,6 +255,7 @@ class StoryNarrator(
         playing = false
         session++
         runCatching { tts.stop() }
+        changed()
     }
 
     fun resume() {
@@ -253,6 +264,8 @@ class StoryNarrator(
         playing = true
         session++
         speakFrom(chunkIndex, charInChunk)
+        StoryAudioService.start(app)
+        changed()
     }
 
     fun stop() {
@@ -265,6 +278,7 @@ class StoryNarrator(
         progress = 0f
         chunks = emptyList()
         chunkIndex = 0; charInChunk = 0
+        changed()
     }
 
     private fun finish() {
@@ -284,6 +298,15 @@ class StoryNarrator(
 class StoryAudio(val narrator: StoryNarrator, val open: (Article) -> Unit) {
     /** Where the playing card's buttons are (window px), so its overlay leaves them clear. */
     var buttonsRect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+}
+
+/**
+ * Moves a card's top-left label (section kicker, category pill) clear of the speaker label
+ * while that card's story is playing.
+ */
+fun Modifier.clearOfSpeaker(article: Article): Modifier = composed {
+    val audio = LocalStoryAudio.current
+    if (audio != null && audio.narrator.current?.id == article.id) this.padding(start = 26.dp) else this
 }
 
 /** Inside the playing card's button pill: icons in white. */
@@ -509,7 +532,7 @@ fun rememberStoryNarrator(): StoryNarrator {
 
 /** While a story plays and its card is off screen: the story, play/pause, its progress, stop. */
 @Composable
-fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp = 16.dp) {
+fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp = 16.dp, haze: dev.chrisbanes.haze.HazeState? = null) {
     val a = n.current
     AnimatedVisibility(
         a != null && !n.cardOnScreen,
@@ -521,7 +544,11 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
         val story = a ?: n.current ?: return@AnimatedVisibility
         Column(
             Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = bottom).widthIn(max = 420.dp).fillMaxWidth()
-                .glassSurface(PillShape, fill = g.glassElevated, elevation = 18.dp),
+                // Frosted like the briefing's player: the page behind blurs instead of showing through.
+                .then(
+                    if (haze != null) Modifier.glassSurface(PillShape, fill = Color.Transparent, elevation = 18.dp).frostedGlass(haze)
+                    else Modifier.glassSurface(PillShape, fill = g.deviceBg.copy(alpha = 0.96f), elevation = 18.dp),
+                ),
         ) {
             Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -544,7 +571,8 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
                     Box(Modifier.height(16.dp)) { Waveform(n.playing) }
                 }
                 Spacer(Modifier.width(8.dp))
-                CardIcon(Icons.Filled.Stop, tr(R.string.audio_stop), g.textSecondary, Color.Transparent, Color.Transparent, 7.dp, 18.dp) { n.stop() }
+                // Close: stops the story and puts the player away.
+                CardIcon(Icons.Filled.Close, tr(R.string.cd_close_player), g.textSecondary, Color.Transparent, Color.Transparent, 7.dp, 18.dp) { n.stop() }
             }
             // How far through the story.
             Box(Modifier.padding(horizontal = 22.dp).padding(bottom = 6.dp).fillMaxWidth().height(2.dp).background(g.hairline)) {

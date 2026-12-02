@@ -15,7 +15,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import java.util.Calendar
-import news.openwire.MainActivity
+import news.openwire.EditroveActivity
 import news.openwire.OpenWireApp
 import news.openwire.R
 import news.openwire.domain.model.BriefingSlot
@@ -89,10 +89,10 @@ object BriefingReminders {
     private fun post(context: Context, kind: BriefingSlot.Kind) {
         val open = PendingIntent.getActivity(
             context, 4410 + kind.ordinal,
-            Intent(context, MainActivity::class.java)
+            Intent(context, EditroveActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                .putExtra(MainActivity.EXTRA_TAB, "AUDIO")
-                .putExtra(MainActivity.EXTRA_AUTOPLAY, true),
+                .putExtra(EditroveActivity.EXTRA_TAB, "AUDIO")
+                .putExtra(EditroveActivity.EXTRA_AUTOPLAY, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val play = PendingIntent.getForegroundService(

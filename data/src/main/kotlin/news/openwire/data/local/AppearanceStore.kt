@@ -27,6 +27,9 @@ interface Appearance {
     /** Bolder text: 0 = off, 1–3 = how much heavier every font is set (both fonts alike). */
     val boldLevel: StateFlow<Int>
     fun setBoldLevel(level: Int)
+    /** Launcher icon choice ("" = the default rose; "black", "cream", "auto" = follow the phone). */
+    val appIcon: StateFlow<String>
+    fun setAppIcon(id: String)
 }
 
 class InMemoryAppearance(initial: ThemeMode = ThemeMode.SYSTEM) : Appearance {
@@ -44,6 +47,9 @@ class InMemoryAppearance(initial: ThemeMode = ThemeMode.SYSTEM) : Appearance {
     private val _bold = MutableStateFlow(0)
     override val boldLevel: StateFlow<Int> = _bold.asStateFlow()
     override fun setBoldLevel(level: Int) { _bold.value = level.coerceIn(0, 3) }
+    private val _icon = MutableStateFlow("")
+    override val appIcon: StateFlow<String> = _icon.asStateFlow()
+    override fun setAppIcon(id: String) { _icon.value = id }
 }
 
 /** Kept in plain preferences (read before the first frame, so the app never flashes the wrong look). */
@@ -88,7 +94,16 @@ class AppearanceStore(context: Context) : Appearance {
         prefs.edit().putInt(KEY_BOLD, _bold.value).apply()
     }
 
+    private val _icon = MutableStateFlow(prefs.getString(KEY_ICON, null).orEmpty())
+    override val appIcon: StateFlow<String> = _icon.asStateFlow()
+
+    override fun setAppIcon(id: String) {
+        _icon.value = id
+        prefs.edit().putString(KEY_ICON, id).apply()
+    }
+
     private companion object {
+        const val KEY_ICON = "app_icon"
         const val KEY_BOLD = "font_bold"
         const val KEY = "theme_mode"
         const val KEY_STYLE = "theme_style"

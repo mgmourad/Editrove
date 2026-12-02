@@ -45,4 +45,10 @@
     <string name="font_bold_2">Más negrita</string>
     <string name="font_bold_3">Máxima negrita</string>
     <string name="reader_to_top">Volver arriba</string>
+    <string name="app_icon">Icono de la app</string>
+    <string name="icon_rose">Rosa</string>
+    <string name="icon_black">Negro</string>
+    <string name="icon_cream">Crema</string>
+    <string name="icon_auto">Auto</string>
+    <string name="app_icon_hint">«Auto» muestra Negro en modo oscuro y Crema en modo claro. El nuevo icono aparece al salir de Editrove. Después, algunos lanzadores lo quitan de la pantalla de inicio; sigue en el cajón de apps.</string>
 </resources>

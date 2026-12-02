@@ -1804,7 +1804,7 @@ private fun AppearancePage(vm: SettingsViewModel, themeMode: ThemeMode, onTheme:
                         Spacer(Modifier.height(6.dp))
                         Text(
                             tr(when (ic) {
-                                news.openwire.ui.theme.AppIcon.ROSE -> R.string.icon_rose
+                                news.openwire.ui.theme.AppIcon.SWING -> R.string.icon_swing
                                 news.openwire.ui.theme.AppIcon.BLACK -> R.string.icon_black
                                 news.openwire.ui.theme.AppIcon.CREAM -> R.string.icon_cream
                                 news.openwire.ui.theme.AppIcon.AUTO -> R.string.icon_auto

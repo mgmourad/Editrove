@@ -14,7 +14,11 @@ import news.openwire.R
  * in light mode, checked whenever Editrove opens or the phone's mode changes.
  */
 enum class AppIcon(val id: String, private val alias: String?, @DrawableRes val picture: Int) {
-    ROSE("", "news.openwire.MainActivity", R.drawable.app_icon_gradient),
+    /**
+     * Swing (the default): magenta at one end, indigo at the other, purple between, for both
+     * sides of the aisle and the purple middle where they meet, as in swing states.
+     */
+    SWING("", "news.openwire.MainActivity", R.drawable.app_icon_gradient),
     BLACK("black", "news.openwire.IconBlack", R.drawable.app_icon_black),
     CREAM("cream", "news.openwire.IconCream", R.drawable.app_icon_cream),
     AUTO("auto", null, R.drawable.app_icon_black),
@@ -24,9 +28,9 @@ enum class AppIcon(val id: String, private val alias: String?, @DrawableRes val 
     fun resolve(phoneDark: Boolean): AppIcon = if (this == AUTO) (if (phoneDark) BLACK else CREAM) else this
 
     companion object {
-        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: ROSE
+        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: SWING
 
-        private val shown = listOf(ROSE, BLACK, CREAM)
+        private val shown = listOf(SWING, BLACK, CREAM)
 
         fun phoneDark(context: Context): Boolean =
             (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
@@ -39,7 +43,7 @@ enum class AppIcon(val id: String, private val alias: String?, @DrawableRes val 
             fun enabled(i: AppIcon) = when (state(i)) {
                 PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
                 PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
-                else -> i == ROSE // the manifest's default
+                else -> i == SWING // the manifest's default
             }
             if (enabled(target) && shown.filter { it != target }.none(::enabled)) return
             // Turn the new one on first, so there's never a moment with no icon at all.

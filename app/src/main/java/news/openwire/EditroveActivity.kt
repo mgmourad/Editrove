@@ -49,7 +49,17 @@ class EditroveActivity : ComponentActivity() {
                         val catalog = container.feedCatalog.catalog
                         val off = catalog.filter { news.openwire.domain.engine.SourceLibrary.sourceKey(it) in s.disabledSources }.map { it.domain }.toSet()
                         val on = catalog.filter { news.openwire.domain.engine.SourceLibrary.sourceKey(it) !in s.disabledSources }.map { it.domain }.toSet()
-                        container.shorts.forTopic(topic, switchedOff = { d -> d in off && d !in on })
+                        // Each tab's own: its sources' channels, in its language, about its subject.
+                        val all = news.openwire.domain.engine.TopicRegistry.defaultTopics(s.edition) + s.customTopics
+                        val t = all.firstOrNull { it.id == topic }
+                        if (t == null) container.shorts.forTopic(topic, switchedOff = { d -> d in off && d !in on })
+                        else {
+                            val feeds = news.openwire.domain.engine.SourceLibrary.feedsForTopic(t, catalog, s.customFeeds, s.disabledSources, s.sourceTopics)
+                            val lang = if (t.isCustom) news.openwire.domain.engine.TopicRegistry.searchCountryFor(t.keywords + t.label, s.edition).hl.substringBefore('-')
+                                else news.openwire.domain.engine.Languages.feedLanguage(t.liveUrl) ?: "en"
+                            val q = news.openwire.domain.video.VideoCatalog.Query(t.id, t.isCustom, feeds.map { it.domain }.filter { it.isNotBlank() }.toSet(), lang, t.label, t.keywords)
+                            container.shorts.forQuery(q, switchedOff = { d -> d in off && d !in on })
+                        }
                     },
                 )
             }

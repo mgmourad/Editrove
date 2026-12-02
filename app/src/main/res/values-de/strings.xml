@@ -189,7 +189,7 @@
     <string name="popular_topics">Beliebte Themen</string>
     <string name="topic_name">Themenname</string>
     <string name="topic_name_eg">z. B. Nahost</string>
-    <string name="keywords_field">Stichwörter (durch Kommas getrennt)</string>
+    <string name="keywords_field">Stichwörter</string>
     <string name="keywords_eg">z. B. Iran, Israel, Libanon, Jemen</string>
     <string name="ideas_loading">Neueste Schlagzeilen zu „%1$s“ werden gelesen…</string>
     <string name="ideas_found">Aus den heutigen Schlagzeilen zu „%1$s“. Zum Hinzufügen tippen:</string>

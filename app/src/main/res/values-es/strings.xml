@@ -189,7 +189,7 @@
     <string name="popular_topics">Temas populares</string>
     <string name="topic_name">Nombre del tema</string>
     <string name="topic_name_eg">p. ej. Oriente Medio</string>
-    <string name="keywords_field">Palabras clave (separadas por comas)</string>
+    <string name="keywords_field">Palabras clave</string>
     <string name="keywords_eg">p. ej. Irán, Israel, Líbano, Yemen</string>
     <string name="ideas_loading">Leyendo los últimos titulares sobre “%1$s”…</string>
     <string name="ideas_found">De los titulares de hoy sobre “%1$s”. Toca para añadir:</string>

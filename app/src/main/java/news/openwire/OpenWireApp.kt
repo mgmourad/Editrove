@@ -33,6 +33,14 @@ class OpenWireApp : Application(), BackgroundRefresher.Provider {
         super.onCreate()
         news.openwire.i18n.L10n.init(this)
         container = AppContainer(this)
+        // Topics' old source lists become links on the sources themselves (once; idempotent).
+        runCatching {
+            val st = container.settingsRepository.settings.value
+            if (st.customTopics.any { it.sources.isNotEmpty() }) {
+                val m = news.openwire.domain.engine.SourceLibrary.migrateTopicSources(st.customTopics, st.customFeeds, container.feedCatalog.catalog, st.sourceTopics)
+                container.settingsRepository.update { it.copy(customTopics = m.topics, customFeeds = m.custom, sourceTopics = m.overrides) }
+            }
+        }
         // Scheduling and widget sync belong to the main process only (WorkManager lives there).
         if (!isMainProcess()) return
         // Alert channels with Editrove's sounds: the bell, and the sting for breaking news.

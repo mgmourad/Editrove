@@ -37,30 +37,82 @@ object SourceLibrary {
 
     fun isEnabled(source: FeedSource, disabled: Set<String>): Boolean = source.enabled && sourceKey(source) !in disabled
 
-    /** Custom feeds first (user overrides win), then the catalog, deduped by URL. */
-    fun allSources(catalog: List<FeedSource>, custom: List<FeedSource>): List<FeedSource> {
+    /**
+     * Custom feeds first (user overrides win), then the catalog, deduped by URL. [topicOverrides]
+     * (by [sourceKey]) replace a built-in source's topics: the reader moved it into or out of topics.
+     */
+    fun allSources(catalog: List<FeedSource>, custom: List<FeedSource>, topicOverrides: Map<String, List<String>> = emptyMap()): List<FeedSource> {
         val seen = HashSet<String>()
-        return (custom.map { it.copy(isCustom = true) } + catalog.map { it.copy(isCustom = false) }).filter { it.url.isNotEmpty() && seen.add(it.url) }
+        return (custom.map { it.copy(isCustom = true) } + catalog.map { c -> c.copy(isCustom = false, topics = topicOverrides[sourceKey(c)] ?: c.topics) })
+            .filter { it.url.isNotEmpty() && seen.add(it.url) }
     }
 
-    /** Enabled direct feeds woven into a topic: its assigned sources, else feeds tagged with the topic id. */
-    fun feedsForTopic(topic: Topic, catalog: List<FeedSource>, custom: List<FeedSource>, disabled: Set<String>): List<FeedSource> {
-        val all = allSources(catalog, custom)
-        val picked = if (topic.sources.isNotEmpty()) {
-            val byId = all.associateBy { it.id }
-            topic.sources.mapNotNull { byId[it] }
-        } else {
-            all.filter { s -> s.topics.any { it.equals(topic.id, ignoreCase = true) } }
-        }
-        return picked.filter { !it.isPrimary && isEnabled(it, disabled) }
+    /**
+     * The one link between sources and topics: every enabled direct feed whose topics include
+     * [topic] (plus, until migrated, the topic's own legacy source list).
+     */
+    fun feedsForTopic(
+        topic: Topic, catalog: List<FeedSource>, custom: List<FeedSource>, disabled: Set<String>,
+        topicOverrides: Map<String, List<String>> = emptyMap(),
+    ): List<FeedSource> {
+        val all = allSources(catalog, custom, topicOverrides)
+        val legacy = topic.sources.toSet()
+        return all.filter { s -> s.id in legacy || s.topics.any { it.equals(topic.id, ignoreCase = true) } }
+            .filter { !it.isPrimary && isEnabled(it, disabled) }
     }
 
     /** True when the user changed what feeds into a built-in topic (so its published snapshot no longer applies). */
-    fun isCustomized(topic: Topic, catalog: List<FeedSource>, custom: List<FeedSource>, disabled: Set<String>): Boolean {
+    fun isCustomized(
+        topic: Topic, catalog: List<FeedSource>, custom: List<FeedSource>, disabled: Set<String>,
+        topicOverrides: Map<String, List<String>> = emptyMap(),
+    ): Boolean {
         if (topic.isCustom || topic.sources.isNotEmpty()) return true
         if (custom.any { f -> f.topics.any { it.equals(topic.id, ignoreCase = true) } }) return true
         if ("google_news" in disabled) return true
+        // A built-in source moved into or out of this topic.
+        if (catalog.any { f -> topicOverrides[sourceKey(f)]?.let { o -> (topic.id in o) != (topic.id in f.topics) } == true }) return true
         return catalog.any { f -> f.topics.any { it.equals(topic.id, ignoreCase = true) } && sourceKey(f) in disabled }
+    }
+
+    /** The result of [migrateTopicSources]. */
+    data class Migrated(val topics: List<Topic>, val custom: List<FeedSource>, val overrides: Map<String, List<String>>)
+
+    /**
+     * Moves topics' legacy source lists onto the sources themselves (the one link): a custom
+     * feed gains the topic in its topics; a built-in one gets a topics override. The topics'
+     * own lists are emptied. Idempotent.
+     */
+    fun migrateTopicSources(topics: List<Topic>, custom: List<FeedSource>, catalog: List<FeedSource>, overrides: Map<String, List<String>>): Migrated {
+        if (topics.none { it.sources.isNotEmpty() }) return Migrated(topics, custom, overrides)
+        var feeds = custom
+        val out = overrides.toMutableMap()
+        val catalogById = catalog.associateBy { it.id }
+        topics.forEach { t ->
+            t.sources.forEach { sid ->
+                val own = feeds.indexOfFirst { it.id == sid }
+                if (own >= 0) {
+                    feeds = feeds.toMutableList().also { l -> l[own] = l[own].let { f -> if (t.id in f.topics) f else f.copy(topics = f.topics + t.id) } }
+                } else catalogById[sid]?.let { c ->
+                    val k = sourceKey(c)
+                    val cur = out[k] ?: c.topics
+                    if (t.id !in cur) out[k] = cur + t.id
+                }
+            }
+        }
+        return Migrated(topics.map { it.copy(sources = emptyList()) }, feeds, out)
+    }
+
+    /**
+     * Sources by the topics they feed, in [topics]' order (a source feeding several appears under
+     * each), then the ones that feed none.
+     */
+    fun byTopic(sources: List<FeedSource>, topics: List<Topic>, filter: String = ""): List<Pair<Topic?, List<FeedSource>>> {
+        val f = filter.trim()
+        val shown = sources.filter { !it.isPrimary && (f.isEmpty() || it.name.contains(f, true) || it.domain.contains(f, true)) }
+        val ids = topics.map { it.id }.toSet()
+        val groups = topics.map { t -> t to shown.filter { s -> s.topics.any { it.equals(t.id, true) } } }.filter { it.second.isNotEmpty() || f.isEmpty() }
+        val none = shown.filter { s -> s.topics.none { it in ids } }
+        return groups + if (none.isNotEmpty()) listOf<Pair<Topic?, List<FeedSource>>>(null to none) else emptyList()
     }
 
     fun validateFeedUrl(url: String) {

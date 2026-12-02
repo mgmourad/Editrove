@@ -62,6 +62,8 @@ object SettingsCodec {
             putJsonObject("rssFeeds") {
                 putJsonArray("customFeeds") { settings.customFeeds.forEach { add(feedJson(it)) } }
                 put("disabledSources", JsonArray(settings.disabledSources.map(::JsonPrimitive)))
+                // Built-in sources moved into or out of topics.
+                putJsonObject("sourceTopics") { settings.sourceTopics.forEach { (k, v) -> put(k, JsonArray(v.map(::JsonPrimitive))) } }
             }
             putJsonObject("paywallRules") {
                 customRules.forEach { (domain, r) ->
@@ -155,6 +157,7 @@ object SettingsCodec {
             )
         }.distinctBy { it.id }
         val disabled = rss?.get("disabledSources").strings().map { SourceLibrary.sourceKey(it) }.filter { it.isNotEmpty() }.toSet()
+        val sourceTopics = rss?.get("sourceTopics").obj().orEmpty().mapValues { (_, v) -> v.strings().map(::mapTopicId) }
 
         val rules = root["paywallRules"].obj().orEmpty().mapNotNull { (domain, v) ->
             val o = v.obj() ?: return@mapNotNull null
@@ -170,6 +173,7 @@ object SettingsCodec {
             hiddenTopics = hidden,
             topicOrder = order,
             customFeeds = feeds,
+            sourceTopics = sourceTopics,
             disabledSources = disabled,
             sortMode = prefs?.get("sortMode").str()?.let { s -> SortMode.entries.firstOrNull { it.name == s } } ?: defaults.sortMode,
             notificationsEnabled = prefs?.get("notificationsEnabled").bool() ?: defaults.notificationsEnabled,

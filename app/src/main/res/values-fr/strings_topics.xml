@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="topic_mode">Comment il trouve l\'actu</string>
+    <string name="mode_keywords">Mots-clés</string>
+    <string name="mode_sources">Mes sources</string>
+    <string name="mode_both">Les deux</string>
+    <string name="mode_keywords_hint">Cherche les mots-clés (ou le nom) dans Google Actualités, dans la langue du sujet.</string>
+    <string name="mode_sources_hint">Lit seulement les sources que vous ajoutez ci-dessous : tout ce qu\'elles publient.</string>
+    <string name="mode_both_hint">Vos sources, limitées aux mots-clés, plus les articles de mots-clés venus d\'ailleurs.</string>
+    <string name="keyword_add_hint">Tapez un mot-clé, puis Entrée ou une virgule</string>
+    <string name="cd_add_keyword">Ajouter le mot-clé</string>
+    <string name="cd_remove_keyword">Retirer %1$s</string>
+    <string name="topic_own_sources">Sources de ce sujet (%1$d)</string>
+    <string name="topic_sources_empty">Aucune source pour l\'instant. Cherchez, parcourez par pays ou choisissez une suggestion ci-dessous.</string>
+    <string name="add_sources">Ajouter des sources</string>
+    <string name="search_outlets">Chercher par nom ou site</string>
+    <string name="browse_by_country">Parcourir par pays</string>
+    <string name="arab_world">Monde arabe</string>
+    <string name="add_n">Ajouter %1$d</string>
+    <string name="preview_title">Aperçu</string>
+    <string name="preview_loading">Chargement de quelques titres…</string>
+    <string name="preview_empty">Rien à afficher pour l\'instant : ajoutez des mots-clés ou des sources.</string>
+    <string name="type_newspaper">Journal</string>
+    <string name="type_news_site">Site d\'info</string>
+    <string name="type_tv">Chaîne TV</string>
+    <string name="type_agency">Agence de presse</string>
+    <string name="find_via_web">Trouvé en ligne</string>
+    <string name="src_new">Nouveau</string>
+    <string name="cd_add_source">Ajouter la source</string>
+    <string name="view_by_topic">Par sujet</string>
+    <string name="view_all_sources">Toutes les sources</string>
+    <string name="not_in_topic">Dans aucun sujet</string>
+    <string name="also_in">Aussi dans %1$s</string>
+    <string name="source_topics_hint">Touchez un sujet pour y ajouter cette source ou l\'en retirer.</string>
+    <string name="add_source_to">Ajouter une source à %1$s</string>
+    <string name="add_to_topics">Ajouter aux sujets</string>
+    <string name="in_n_topics">Dans %1$d sujets</string>
+</resources>

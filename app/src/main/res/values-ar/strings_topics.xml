@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="topic_mode">كيف يجد الأخبار</string>
+    <string name="mode_keywords">كلمات مفتاحية</string>
+    <string name="mode_sources">مصادري</string>
+    <string name="mode_both">الاثنان</string>
+    <string name="mode_keywords_hint">يبحث في أخبار Google عن الكلمات المفتاحية (أو الاسم) بلغة الموضوع.</string>
+    <string name="mode_sources_hint">يقرأ فقط المصادر التي تضيفها أدناه: كل ما تنشره.</string>
+    <string name="mode_both_hint">مصادرك مقصورة على الكلمات المفتاحية، إضافة إلى أخبار الكلمات من أي مكان.</string>
+    <string name="keyword_add_hint">اكتب كلمة ثم Enter أو فاصلة</string>
+    <string name="cd_add_keyword">إضافة كلمة</string>
+    <string name="cd_remove_keyword">إزالة %1$s</string>
+    <string name="topic_own_sources">مصادر هذا الموضوع (%1$d)</string>
+    <string name="topic_sources_empty">لا مصادر بعد. ابحث أو تصفّح حسب البلد أو اختر من الاقتراحات أدناه.</string>
+    <string name="add_sources">إضافة مصادر</string>
+    <string name="search_outlets">ابحث بالاسم أو الموقع</string>
+    <string name="browse_by_country">تصفّح حسب البلد</string>
+    <string name="arab_world">العالم العربي</string>
+    <string name="add_n">إضافة %1$d</string>
+    <string name="preview_title">معاينة</string>
+    <string name="preview_loading">جارٍ تحميل بعض العناوين…</string>
+    <string name="preview_empty">لا شيء للمعاينة بعد: أضف كلمات أو مصادر.</string>
+    <string name="type_newspaper">صحيفة</string>
+    <string name="type_news_site">موقع إخباري</string>
+    <string name="type_tv">قناة تلفزيونية</string>
+    <string name="type_agency">وكالة أنباء</string>
+    <string name="find_via_web">وُجد على الإنترنت</string>
+    <string name="src_new">جديد</string>
+    <string name="cd_add_source">إضافة مصدر</string>
+    <string name="view_by_topic">حسب الموضوع</string>
+    <string name="view_all_sources">كل المصادر</string>
+    <string name="not_in_topic">ليست في أي موضوع</string>
+    <string name="also_in">أيضًا في %1$s</string>
+    <string name="source_topics_hint">انقر موضوعًا لإضافة هذا المصدر إليه أو إزالته منه.</string>
+    <string name="add_source_to">إضافة مصدر إلى %1$s</string>
+    <string name="add_to_topics">إضافة إلى المواضيع</string>
+    <string name="in_n_topics">في %1$d مواضيع</string>
+</resources>

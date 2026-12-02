@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="topic_mode">Cómo encuentra noticias</string>
+    <string name="mode_keywords">Palabras clave</string>
+    <string name="mode_sources">Mis fuentes</string>
+    <string name="mode_both">Ambas</string>
+    <string name="mode_keywords_hint">Busca las palabras clave (o el nombre) en Google Noticias, en el idioma del tema.</string>
+    <string name="mode_sources_hint">Lee solo las fuentes que añadas abajo: todo lo que publican.</string>
+    <string name="mode_both_hint">Tus fuentes, limitadas a las palabras clave, más noticias de esas palabras de cualquier medio.</string>
+    <string name="keyword_add_hint">Escribe una palabra y pulsa Intro o una coma</string>
+    <string name="cd_add_keyword">Añadir palabra clave</string>
+    <string name="cd_remove_keyword">Quitar %1$s</string>
+    <string name="topic_own_sources">Fuentes de este tema (%1$d)</string>
+    <string name="topic_sources_empty">Aún no hay fuentes. Busca, explora por país o elige una sugerencia abajo.</string>
+    <string name="add_sources">Añadir fuentes</string>
+    <string name="search_outlets">Buscar por nombre o sitio</string>
+    <string name="browse_by_country">Explorar por país</string>
+    <string name="arab_world">Mundo árabe</string>
+    <string name="add_n">Añadir %1$d</string>
+    <string name="preview_title">Vista previa</string>
+    <string name="preview_loading">Cargando algunos titulares…</string>
+    <string name="preview_empty">Nada que mostrar aún: añade palabras clave o fuentes.</string>
+    <string name="type_newspaper">Periódico</string>
+    <string name="type_news_site">Sitio de noticias</string>
+    <string name="type_tv">Canal de TV</string>
+    <string name="type_agency">Agencia de noticias</string>
+    <string name="find_via_web">Encontrado en línea</string>
+    <string name="src_new">Nuevo</string>
+    <string name="cd_add_source">Añadir fuente</string>
+    <string name="view_by_topic">Por tema</string>
+    <string name="view_all_sources">Todas las fuentes</string>
+    <string name="not_in_topic">En ningún tema</string>
+    <string name="also_in">También en %1$s</string>
+    <string name="source_topics_hint">Toca un tema para añadir esta fuente o quitarla.</string>
+    <string name="add_source_to">Añadir una fuente a %1$s</string>
+    <string name="add_to_topics">Añadir a temas</string>
+    <string name="in_n_topics">En %1$d temas</string>
+</resources>

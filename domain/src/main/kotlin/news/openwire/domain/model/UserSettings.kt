@@ -27,6 +27,11 @@ data class UserSettings(
     /** Topic ids in display order; null = default order. */
     val topicOrder: List<String>? = null,
     val customFeeds: List<FeedSource> = emptyList(),
+    /**
+     * Built-in sources the reader moved into or out of topics: source key (feed URL) → the
+     * topics it now feeds (replacing its catalog topics). Custom feeds carry their own topics.
+     */
+    val sourceTopics: Map<String, List<String>> = emptyMap(),
     /** Source keys (feed URL, or "google_news") the user switched off. */
     val disabledSources: Set<String> = emptySet(),
     /** Built-in sources taken off the list (also switched off). Reset Sources brings them back. */

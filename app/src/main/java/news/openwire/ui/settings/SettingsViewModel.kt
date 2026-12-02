@@ -58,7 +58,7 @@ class SettingsViewModel(
     val library: StateFlow<List<FeedSource>> = settings.map(::libraryFor)
         .stateIn(viewModelScope, SharingStarted.Eagerly, libraryFor(settings.value))
 
-    private fun libraryFor(s: UserSettings) = (listOf(SourceLibrary.GOOGLE_NEWS) + SourceLibrary.allSources(catalog(), s.customFeeds))
+    private fun libraryFor(s: UserSettings) = (listOf(SourceLibrary.GOOGLE_NEWS) + SourceLibrary.allSources(catalog(), s.customFeeds, s.sourceTopics))
         .filter { SourceLibrary.sourceKey(it) !in s.removedSources }
         .map { it.copy(enabled = SourceLibrary.isEnabled(it, s.disabledSources)) }
 
@@ -297,7 +297,7 @@ class SettingsViewModel(
         if (q.length < 2) { _nameIdeas.value = emptyList(); return }
         nameJob = viewModelScope.launch {
             kotlinx.coroutines.delay(350)
-            val c = TopicRegistry.country(settings.value.edition.country)
+            val c = TopicRegistry.searchCountryFor(listOf(q), settings.value.edition)
             val titles = runCatching {
                 news.openwire.data.remote.GoogleNewsRssSource().fetchFeed(TopicRegistry.googleNewsSearchUrl("$q when:7d", c)).items.map { it.title.substringBeforeLast(" - ") }
             }.getOrDefault(emptyList())
@@ -453,6 +453,165 @@ class SettingsViewModel(
         _message.value = tr(R.string.msg_added_sources, outlets.size)
     }
 
+    // ---- Topics own their sources (one link: a source's topics) ----
+
+    /** A source not yet in the library, to be added with a topic when it's saved. */
+    data class NewSource(val name: String, val domain: String, val lang: String, val country: String?, val url: String? = null)
+
+    /** The library's sources that feed [topicId]. */
+    fun sourcesOf(topicId: String): List<FeedSource> = library.value.filter { s -> !s.isPrimary && s.topics.any { it.equals(topicId, true) } }
+
+    /** Sets the topics a source feeds: a custom feed's own list, or a built-in source's override. */
+    fun setSourceTopics(src: FeedSource, topics: List<String>) = settingsRepo.update { s -> withTopics(s, src, topics.distinct()) }
+
+    private fun withTopics(s: UserSettings, src: FeedSource, topics: List<String>): UserSettings {
+        val own = s.customFeeds.indexOfFirst { it.url == src.url }
+        return if (own >= 0) s.copy(customFeeds = s.customFeeds.toMutableList().also { it[own] = it[own].copy(topics = topics) })
+        else {
+            val key = SourceLibrary.sourceKey(src)
+            val original = catalog().firstOrNull { SourceLibrary.sourceKey(it) == key }?.topics.orEmpty()
+            s.copy(sourceTopics = if (topics == original) s.sourceTopics - key else s.sourceTopics + (key to topics))
+        }
+    }
+
+    /**
+     * Creates or saves a topic and its sources in one go. [linked] are library source ids that
+     * should feed it (every other library source stops feeding it); [added] are new outlets
+     * and feeds, added to the library for it. In BOTH mode an outlet's feed keeps to the
+     * keywords; in SOURCES mode it carries everything the outlet publishes.
+     */
+    fun saveTopic(
+        editingId: String?, label: String, keywords: List<String>, mode: TopicRegistry.TopicMode,
+        linked: Set<String>, added: List<NewSource>,
+    ): Boolean = try {
+        val words = if (mode == TopicRegistry.TopicMode.SOURCES) emptyList() else keywords
+        val base = TopicRegistry.newCustomTopic(label, words, emptyList(), settings.value.edition, clock(), mode)
+        val topic = if (editingId != null) base.copy(id = editingId) else base
+        val id = topic.id
+        val useSources = mode != TopicRegistry.TopicMode.KEYWORDS
+        val outletWords = if (mode == TopicRegistry.TopicMode.BOTH) words else emptyList()
+        settingsRepo.update { s0 ->
+            var s = s0
+            // Topics list.
+            s = if (editingId != null) s.copy(customTopics = s.customTopics.map { if (it.id == id) topic else it })
+            else s.copy(customTopics = s.customTopics + topic, topicOrder = s.topicOrder?.plus(id))
+            // Links of library sources.
+            val lib = SourceLibrary.allSources(catalog(), s.customFeeds, s.sourceTopics).filter { !it.isPrimary }
+            lib.forEach { src ->
+                val want = useSources && src.id in linked
+                val has = src.topics.any { it.equals(id, true) }
+                if (want != has) s = withTopics(s, src, if (want) src.topics + id else src.topics.filterNot { it.equals(id, true) })
+            }
+            // Outlet feeds made for this topic follow its keywords and mode.
+            s = s.copy(customFeeds = s.customFeeds.map { f ->
+                if (f.id.startsWith("topic_") && f.topics == listOf(id) && "news.google.com" in f.url) {
+                    val lang = news.openwire.domain.engine.Languages.feedLanguage(f.url) ?: "en"
+                    f.copy(url = directory.siteFeed(f.domain, lang, null, outletWords))
+                } else f
+            })
+            // New sources.
+            if (useSources) {
+                val stamp = clock().toString().takeLast(4)
+                added.forEach { n ->
+                    val url = n.url ?: directory.siteFeed(n.domain, n.lang, n.country, outletWords)
+                    val existing = SourceLibrary.allSources(catalog(), s.customFeeds, s.sourceTopics).firstOrNull { it.url == url || (n.url == null && it.domain.equals(n.domain, true) && it.topics.contains(id)) }
+                    s = if (existing != null) withTopics(s, existing, (existing.topics + id).distinct())
+                    else s.copy(customFeeds = s.customFeeds + FeedSource(
+                        id = "topic_${n.domain.lowercase().replace(Regex("[^a-z0-9]"), "_")}_$stamp", name = n.name, url = url, domain = n.domain,
+                        topics = listOf(id), maxArticles = 8, category = "Custom", isCustom = true,
+                    ))
+                }
+            }
+            s
+        }
+        _message.value = tr(if (editingId != null) R.string.msg_saved_topic else R.string.msg_added_topic, topic.label)
+        true
+    } catch (e: IllegalArgumentException) {
+        _message.value = e.message
+        false
+    }
+
+    /** Topics chosen in advance when Add Source is opened from a topic on the Sources page. */
+    val presetTopics = MutableStateFlow<List<String>>(emptyList())
+
+    /**
+     * Adds outlets picked by country: into the chosen topics (everything they publish), or, with
+     * none chosen, each into the topic for the first section it appeared in (the national tab for
+     * general news).
+     */
+    fun addListedOutlets(outlets: List<news.openwire.data.remote.SourceDirectory.Listed>, into: List<String>) {
+        if (outlets.isEmpty()) return
+        val stamp = clock().toString().takeLast(4)
+        settingsRepo.update { s ->
+            val have = SourceLibrary.allSources(catalog(), s.customFeeds, s.sourceTopics)
+            var out = s
+            outlets.forEach { o ->
+                val topics = into.ifEmpty { listOf(o.sections.firstOrNull()?.topicId ?: TopicRegistry.NATIONAL_ID) }
+                val url = directory.siteFeed(o.domain, o.lang, o.country)
+                val existing = have.firstOrNull { it.url == url }
+                out = if (existing != null) withTopics(out, existing, (existing.topics + topics).distinct())
+                else out.copy(customFeeds = out.customFeeds + FeedSource(
+                    id = "dir_${o.domain.lowercase().replace(Regex("[^a-z0-9]"), "_")}_$stamp", name = o.name, url = url, domain = o.domain,
+                    topics = topics, maxArticles = 8, category = "Custom", isCustom = true,
+                ))
+            }
+            out
+        }
+        _message.value = tr(R.string.msg_added_sources, outlets.size)
+    }
+
+    /** One row per outlet for "Browse by country" (the bundled main media plus today's Google News). */
+    sealed interface Outlets {
+        data object Loading : Outlets
+        data class Ready(val list: List<news.openwire.data.remote.SourceDirectory.Listed>) : Outlets
+        data object Failed : Outlets
+    }
+    private val _outlets = MutableStateFlow<Outlets>(Outlets.Loading)
+    val outlets: StateFlow<Outlets> = _outlets
+    private var outletsJob: kotlinx.coroutines.Job? = null
+
+    fun loadOutlets(code: String) {
+        outletsJob?.cancel()
+        _outlets.value = Outlets.Loading
+        outletsJob = viewModelScope.launch {
+            val list = runCatching { directory.listed(code) }.getOrDefault(emptyList())
+            _outlets.value = if (list.isEmpty()) Outlets.Failed else Outlets.Ready(list)
+        }
+    }
+
+    /** A few live headlines from what a topic is set up to read, before it's saved. */
+    data class PreviewItem(val source: String, val title: String)
+    private val _preview = MutableStateFlow<List<PreviewItem>?>(null)
+    val preview: StateFlow<List<PreviewItem>?> = _preview
+    private var previewJob: kotlinx.coroutines.Job? = null
+
+    fun previewTopic(label: String, keywords: List<String>, mode: TopicRegistry.TopicMode, linked: Set<String>, added: List<NewSource>) {
+        previewJob?.cancel()
+        previewJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(700)
+            _preview.value = null
+            val urls = buildList {
+                if (mode != TopicRegistry.TopicMode.SOURCES && label.isNotBlank()) {
+                    TopicRegistry.newCustomTopic(label, keywords, emptyList(), settings.value.edition, 0L, mode).liveUrl?.let { add(it to "Google News") }
+                }
+                if (mode != TopicRegistry.TopicMode.KEYWORDS) {
+                    val words = if (mode == TopicRegistry.TopicMode.BOTH) keywords else emptyList()
+                    library.value.filter { it.id in linked }.take(4).forEach { add(it.url to it.name) }
+                    added.take(4).forEach { n -> add((n.url ?: directory.siteFeed(n.domain, n.lang, n.country, words)) to n.name) }
+                }
+            }
+            if (urls.isEmpty()) { _preview.value = emptyList(); return@launch }
+            val rss = news.openwire.data.remote.GoogleNewsRssSource()
+            val items = urls.map { (u, name) ->
+                async { runCatching { rss.fetchFeed(u).items.take(4).map { PreviewItem(it.sourceName ?: name, it.title.substringBeforeLast(" - ")) } }.getOrDefault(emptyList()) }
+            }.awaitAll()
+            // Interleaved, so every source shows.
+            val out = mutableListOf<PreviewItem>()
+            for (i in 0 until 4) items.forEach { l -> l.getOrNull(i)?.let(out::add) }
+            _preview.value = out.distinctBy { it.title }.take(8)
+        }
+    }
+
     // ---- Topic suggestions (keywords and outlets, from live headlines) ----
 
     data class TopicSuggest(val keywords: List<String> = emptyList(), val outlets: List<news.openwire.domain.engine.TopicGraph.Outlet> = emptyList(), val loading: Boolean = false)
@@ -473,7 +632,8 @@ class SettingsViewModel(
         suggestJob = viewModelScope.launch {
             val missing = seeds.filter { !seedCache.containsKey(it.lowercase()) }
             if (missing.isNotEmpty()) _topicSuggest.value = _topicSuggest.value.copy(loading = true)
-            val country = TopicRegistry.country(settings.value.edition.country)
+            // In the topic's own language: Arabic seeds search an Arabic edition, not the reader's English one.
+            val country = TopicRegistry.searchCountryFor(seeds, settings.value.edition)
             kotlinx.coroutines.coroutineScope {
                 missing.map { k ->
                     async {

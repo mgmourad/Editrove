@@ -75,6 +75,8 @@ a_b = np.clip((lI - lB) / np.maximum(lF - lB, 1), 0, 1)
 a_d = np.clip((lB - lI) / np.maximum(lB, 1), 0, 1)
 alpha = np.where(bright, a_b, a_d)
 alpha[np.abs(lI - lB) < 3] = 0
+# On a light tile the lettering is the dark ink: lighter-than-paper specks are background, not letters.
+if lum(B).mean() >= 128: alpha = np.where(bright, 0, alpha)
 alpha *= content
 F = np.where(alpha[..., None] > 1e-3, (img - (1 - alpha[..., None]) * B) / np.maximum(alpha[..., None], 1e-3), 0)
 F = np.clip(F, 0, 255)
@@ -108,9 +110,10 @@ bg_layer = hw * Bl + (1 - hw) * spread
 ys, xs = np.where(alpha > 0.02)
 by0, by1, bx0, bx1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
 cw, ch = bx1 - bx0, by1 - by0
-# safe zone: a circle of radius 33/108 of the layer; the box's corners must fall inside it
-rad = L * 33 / 108
-s = min(1.0, rad / (0.5 * np.hypot(cw, ch)))
+# size: the lettering's longer side fills 60/108 of the layer (83% of the 72dp the launcher
+# shows); its box corners are empty space, so the mark itself stays inside the shapes launchers use.
+FILL = float(sys.argv[3]) if len(sys.argv) > 3 else 60 / 108
+s = L * FILL / max(cw, ch)
 fg = np.zeros((L, L, 4))
 crop_rgba = np.dstack([F[by0:by1, bx0:bx1], alpha[by0:by1, bx0:bx1] * 255]).astype(np.uint8)
 mono = np.dstack([np.full((ch, cw, 3), 255), (solid[by0:by1, bx0:bx1] * alpha[by0:by1, bx0:bx1] * 255)]).astype(np.uint8)
@@ -121,7 +124,21 @@ def place(rgba):
     canvas = Image.new("RGBA", (L, L), (0, 0, 0, 0))
     canvas.paste(im, ((L - nw) // 2, (L - nh) // 2), im)
     return canvas
+# pop: letters pushed further from the background (lighter on dark tiles, darker on light), and
+# a soft shadow under them so they lift off the tile.
+lightL = lum(F[by0:by1, bx0:bx1]); a_c = alpha[by0:by1, bx0:bx1]
+on_dark = lum(B).mean() < 128
+Fc = F[by0:by1, bx0:bx1].astype(float)
+if on_dark: Fc = 255 - (255 - Fc) * 0.72          # brighter, keeps the shading
+else: Fc = Fc * 0.80                               # deeper ink
+crop_rgba = np.dstack([np.clip(Fc, 0, 255), a_c * 255]).astype(np.uint8)
 fg_img = place(crop_rgba); mono_img = place(mono)
+from PIL import ImageFilter
+sh_alpha = np.asarray(fg_img)[..., 3].astype(float) * (0.55 if on_dark else 0.32)
+shadow = Image.fromarray(np.dstack([np.zeros((L, L, 3)), sh_alpha]).astype(np.uint8))
+shadow = shadow.filter(ImageFilter.GaussianBlur(L * 0.012))
+lifted = Image.new("RGBA", (L, L), (0, 0, 0, 0)); lifted.paste(shadow, (0, int(L * 0.008)), shadow)
+lifted.alpha_composite(fg_img); fg_img = lifted
 bg_img = Image.fromarray(np.clip(bg_layer, 0, 255).astype(np.uint8))
 bg_img.save(out + "_bg.png"); fg_img.save(out + "_fg.png"); mono_img.save(out + "_mono.png")
 # a preview of the whole icon (squircle-ish mask on the visible middle)

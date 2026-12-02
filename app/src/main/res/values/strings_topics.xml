@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="topic_mode">How It Finds News</string>
+    <string name="mode_keywords">Keywords</string>
+    <string name="mode_sources">My Sources</string>
+    <string name="mode_both">Both</string>
+    <string name="mode_keywords_hint">Searches Google News for the keywords (or the name), in the topic\'s language.</string>
+    <string name="mode_sources_hint">Reads only the sources you add below: everything they publish.</string>
+    <string name="mode_both_hint">Your sources, kept to the keywords, plus keyword stories from anywhere.</string>
+    <string name="keyword_add_hint">Type a keyword, then Enter or a comma</string>
+    <string name="cd_add_keyword">Add keyword</string>
+    <string name="cd_remove_keyword">Remove %1$s</string>
+    <string name="topic_own_sources">This Topic\'s Sources (%1$d)</string>
+    <string name="topic_sources_empty">No sources yet. Search, browse by country or pick a suggestion below.</string>
+    <string name="add_sources">Add Sources</string>
+    <string name="search_outlets">Search by name or site</string>
+    <string name="browse_by_country">Browse by Country</string>
+    <string name="arab_world">Arab World</string>
+    <string name="add_n">Add %1$d</string>
+    <string name="preview_title">Preview</string>
+    <string name="preview_loading">Loading a few headlines…</string>
+    <string name="preview_empty">Nothing to preview yet: add keywords or sources.</string>
+    <string name="type_newspaper">Newspaper</string>
+    <string name="type_news_site">News site</string>
+    <string name="type_tv">TV channel</string>
+    <string name="type_agency">News agency</string>
+    <string name="find_via_web">Found online</string>
+    <string name="src_new">New</string>
+    <string name="cd_add_source">Add source</string>
+    <string name="view_by_topic">By Topic</string>
+    <string name="view_all_sources">All Sources</string>
+    <string name="not_in_topic">Not in Any Topic</string>
+    <string name="also_in">Also in %1$s</string>
+    <string name="source_topics_hint">Tap a topic to add this source to it, or take it out.</string>
+    <string name="add_source_to">Add a source to %1$s</string>
+    <string name="add_to_topics">Add to Topics</string>
+    <string name="in_n_topics">In %1$d topics</string>
+</resources>

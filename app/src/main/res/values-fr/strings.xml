@@ -189,7 +189,7 @@
     <string name="popular_topics">Sujets populaires</string>
     <string name="topic_name">Nom du sujet</string>
     <string name="topic_name_eg">ex. Moyen-Orient</string>
-    <string name="keywords_field">Mots-clés (séparés par des virgules)</string>
+    <string name="keywords_field">Mots-clés</string>
     <string name="keywords_eg">ex. Iran, Israël, Liban, Yémen</string>
     <string name="ideas_loading">Lecture des derniers titres sur « %1$s »…</string>
     <string name="ideas_found">D’après les titres du jour sur « %1$s ». Touchez pour ajouter :</string>

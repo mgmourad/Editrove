@@ -35,6 +35,8 @@ data class VideoChannel(
     val domain: String? = null,
     /** Editrove topics the outlet feeds (a local station feeds its city's tab). */
     val topics: List<String> = emptyList(),
+    /** The language it speaks. */
+    val lang: String = "en",
 ) {
     enum class Kind { NEWS, SPORTS, TECH, BUSINESS, ENTERTAINMENT, SCIENCE }
 
@@ -97,6 +99,22 @@ object VideoCatalog {
         VideoChannel("UCzIO0iX4yKW2P4NkmmKq1PA", "9to5Google", "https://yt3.googleusercontent.com/FRA_4XHHggh2Oe8iL7F7xFDnIJh1ceOWQqGcw1fsoUhf3K7S2Kua9Eaku47SX58iW60seC6TrbU=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.TECH, "9to5google.com", listOf()),
         VideoChannel("UCRhADYLTpsb0JA-uaLWovGw", "PCMag", "https://yt3.googleusercontent.com/cUp-DHH4z550JI9fdZylUwkWy5ma3UE2oHiLRIF0SwSbRQCVvitot1xDGhoGjDwKH7t9cfwYwg=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.TECH, "pcmag.com", listOf()),
         VideoChannel("UC8wXC0ZCfGt3HaVLy_fdTQw", "Digital Trends", "https://yt3.googleusercontent.com/ytc/AIdro_kNubMg5M7TC0RNRPLFtc-OwBejUR6wTVKIu38AsMVexwY=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.TECH, "digitaltrends.com", listOf()),
+        // Arabic news (official channels; checked to publish Shorts)
+        VideoChannel("UCfiwzLy-8yKzIbsmZTzxDgw", "الجزيرة", "https://yt3.googleusercontent.com/76leFi_fmRjs0-azxyhbTCBryfo_WfYg7nlItMPBGM9ZTOUxWCli0F3_y4QYR24ec_KfcO_V7aw=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "aljazeera.net", lang = "ar"),
+        VideoChannel("UCCv1Pd24oPErw5S7zJWltnQ", "الجزيرة مباشر", "https://yt3.googleusercontent.com/h0_bBdVgCAXIPJFnQ4hZtE87cDY_qO7rkDAue8qXdmOFxZ5NaO3AFD1uCUcst-EsBcGJ8zl8EQ=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "aljazeera.net", lang = "ar"),
+        VideoChannel("UCnVGseMUtv2yFNC-dQ2JdSw", "AJ+ عربي", "https://yt3.googleusercontent.com/ytc/AIdro_kVx5S7BDpRTOg2cDw9HLwL-j9zKggReJr5nPYMqH3Ehg=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "aljazeera.net", lang = "ar"),
+        VideoChannel("UCahpxixMCwoANAftn6IxkTg", "العربية", "https://yt3.googleusercontent.com/GoZXY6BOD_V0vV3ok3fAzIbNMx3og4z2Jd2Up0BnocvBn35rMB4NG3vMOdzOpQ4-HFBUfDQ-JQ=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "alarabiya.net", lang = "ar"),
+        VideoChannel("UCrj5BGAhtWxDfqbza9T9hqA", "الحدث", "https://yt3.googleusercontent.com/ehhpuQeVHO0g3kIPkmwrw1x0fLqDk7RyWH733oe4wcKb_1jBEMvGt4WVlQEEzcTCL6zq01K5HQ=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "alhadath.net", lang = "ar"),
+        VideoChannel("UCIJXOvggjKtCagMfxvcCzAA", "سكاي نيوز عربية", "https://yt3.googleusercontent.com/C_tTYi9T3TlVewh6A5Yon_NOd3XxSjAduqRCqhaUcHkNGt67zyD0Cb6jJePYZTUMw-0VQt9TCA=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "skynewsarabia.com", lang = "ar"),
+        VideoChannel("UCelk6aHijZq-GJBBB9YpReA", "BBC News عربي", "https://yt3.googleusercontent.com/lNnHQPUKQCFpFV2bIMEfexakkowja2RCVOsRRV8eOCFslwk_a4tRR5oNwg_S67J9zyYP_wAw=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "bbc.com/arabic", lang = "ar"),
+        VideoChannel("UCSC_8gNeqj7hVDSPRzTc9_A", "CNN بالعربية", "https://yt3.googleusercontent.com/-Kr7YTpD9Fwpocbh_CUFy4kW916NAD-QD1Dnn4HYUzonOS6MnX4XpHbxLq-lStydcEidE96Lpss=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "arabic.cnn.com", lang = "ar"),
+        VideoChannel("UCdTyuXgmJkG_O8_75eqej-w", "فرانس 24", null, VideoChannel.Kind.NEWS, "france24.com/ar", lang = "ar"),
+        VideoChannel("UC30ditU5JI16o5NbFsHde_Q", "DW عربية", "https://yt3.googleusercontent.com/1diREnd5d5mj0zM8AmZYfuccwIppbzSBz0ERjzRl9kydXSPKREif3GyigSpYq2P_d8GH0RMKj5I=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "dw.com/ar", lang = "ar"),
+        VideoChannel("UCqr_xxiCUdqkDS1e4IIb0KA", "يورونيوز عربي", "https://yt3.googleusercontent.com/C57NatIBc4UFa-uCKWzyyV3qbGm5LHLX1W7yjgKWJCTA0bWn7y3acEAM9Zzcjcy2rvn_-RsSqg=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "arabic.euronews.com", lang = "ar"),
+        VideoChannel("UCRJUVYt9gjg8MnlGacySUdg", "الشرق للأخبار", "https://yt3.googleusercontent.com/ytc/AIdro_kZQjNcecj0_Z8VHxjNt6zKzLtCPpnNRF0rSjyNXm4AZg=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "asharq.com", lang = "ar"),
+        VideoChannel("UCIMti8J7qYjICcr_a39-ocg", "الشرق الأوسط", "https://yt3.googleusercontent.com/j1KhsR9FCKF8w1aOlyQwzO8A6RGHXpIzBqlJt9yimc8cNPQxldAFXaK_1mXIyVxOxRwagFDuGw=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "aawsat.com", lang = "ar"),
+        VideoChannel("UCktyejXTxWaKfrgp1Oq7CMQ", "القاهرة الإخبارية", "https://yt3.googleusercontent.com/CyQT_pmSYzQKc5lfmmgmFgFDwpyPqPPT2pcuNAHTE1QY2jtPras9qsCC9Faa-ArQc3q1YEnCNw=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "alqaheranews.net", lang = "ar"),
+        VideoChannel("UCZCFHCU-2eGF7V5ciMkoPHw", "الميادين", "https://yt3.googleusercontent.com/Xsm3tw45pqQrWpdPYHJZhY6EKwHQRinOhRvjGt62RtFXemYNlHiKMRZx9yVNcO9cSuvNcpkKJdM=s176-c-k-c0x00ffffff-no-rj", VideoChannel.Kind.NEWS, "almayadeen.net", lang = "ar"),
     )
 
     /** The kinds a tab shows. Top Stories (and Latest) mix every flavour; others keep to theirs. */
@@ -118,6 +136,71 @@ object VideoCatalog {
         val kinds = kindsFor(topicId).toSet()
         return CHANNELS.filter { (it.kind in kinds || topicId.uppercase() in it.topics) && (it.domain == null || !switchedOff(it.domain)) }
     }
+
+    /**
+     * What a tab's videos should be about: its own sources (by site), its language, and for a
+     * custom topic its name and keywords.
+     */
+    data class Query(
+        val topicId: String,
+        val custom: Boolean,
+        val sourceDomains: Set<String>,
+        val lang: String,
+        val label: String = "",
+        val keywords: List<String> = emptyList(),
+    )
+
+    /** True when a channel's outlet is one of [domains] (aljazeera.net ~ www.aljazeera.net; bbc.com/arabic ~ bbc.com). */
+    fun channelOf(ch: VideoChannel, domains: Set<String>): Boolean {
+        val d = ch.domain?.lowercase()?.removePrefix("www.") ?: return false
+        val host = d.substringBefore('/')
+        return domains.any { s -> val x = s.lowercase().removePrefix("www."); x == d || x == host || x.endsWith(".$host") || host.endsWith(".$x") }
+    }
+
+    /**
+     * The channels a tab draws on. Its own sources' channels always; then a built-in tab's usual
+     * kinds (in its language), or for a custom topic the news channels in its language (their
+     * videos are then kept to the topic's words by [pick]).
+     */
+    fun channelsFor(q: Query, switchedOff: (String) -> Boolean = { false }): List<VideoChannel> {
+        val own = CHANNELS.filter { channelOf(it, q.sourceDomains) }
+        val more = if (!q.custom) channelsFor(q.topicId, switchedOff).filter { it.lang == q.lang }
+        else CHANNELS.filter { it.lang == q.lang && it.kind == VideoChannel.Kind.NEWS }
+        return (own + more).distinctBy { it.id }.filter { it in own || it.domain == null || !switchedOff(it.domain) }
+    }
+
+    /**
+     * A tab's carousel: videos from its own sources' channels as they come; from other channels
+     * (custom topics) only those about the topic: its name or a keyword in the title.
+     */
+    fun pick(q: Query, videos: List<ShortVideo>, now: Long, max: Int = 40): List<ShortVideo> {
+        if (!q.custom) return mix(q.topicId, videos, now, max)
+        val ownNames = CHANNELS.filter { channelOf(it, q.sourceDomains) }.map { it.name }.toSet()
+        val terms = (q.keywords + q.label).map(::norm).filter { it.isNotBlank() }
+        fun about(title: String): Boolean {
+            val t = " " + norm(title) + " "
+            return terms.any { term -> term.split(' ').filter { it.length >= 2 }.let { ws -> ws.isNotEmpty() && ws.all { w -> t.contains(w) } } }
+        }
+        val recent = videos.filter { now - it.publishedAt < WINDOW_MS }.distinctBy { it.id }
+        val kept = recent.filter { it.channel in ownNames || about(it.title) }
+        // Newest first, no channel twice in a row.
+        val pool = kept.sortedByDescending { it.publishedAt }.toMutableList()
+        val out = ArrayList<ShortVideo>()
+        while (out.size < max && pool.isNotEmpty()) {
+            val next = pool.firstOrNull { it.channel != out.lastOrNull()?.channel } ?: pool.first()
+            pool.remove(next); out += next
+        }
+        return out
+    }
+
+    private val MARKS = Regex("[\\u064B-\\u065F\\u0670\\u0640]")
+    private val ALEF = Regex("[\\u0622\\u0623\\u0625]")
+    private val NONWORD = Regex("[^\\p{L}\\p{N}]+")
+
+    /** Lower case, Arabic letter forms folded (أإآ→ا, ة→ه, ى→ي), marks and punctuation dropped. */
+    fun norm(s: String): String = s.lowercase().replace(MARKS, "").replace(ALEF, "ا")
+        .replace('ة', 'ه').replace('ى', 'ي').replace(NONWORD, " ").trim()
+
 
     /** How far back a carousel reaches. */
     const val WINDOW_MS = 7 * 24 * 3_600_000L

@@ -29,6 +29,13 @@ class ShortsSource(private val client: OkHttpClient = OkHttpClient()) {
         VideoCatalog.mix(topicId, all, now)
     }
 
+    /** A tab's videos: its own sources' channels, and others kept to its subject ([VideoCatalog.Query]). */
+    suspend fun forQuery(q: VideoCatalog.Query, switchedOff: (String) -> Boolean = { false }, now: Long = System.currentTimeMillis()): List<ShortVideo> = coroutineScope {
+        val gate = Semaphore(6)
+        val all = VideoCatalog.channelsFor(q, switchedOff).map { ch -> async { gate.withPermit { channel(ch, now) } } }.awaitAll().flatten()
+        VideoCatalog.pick(q, all, now)
+    }
+
     private suspend fun channel(ch: VideoChannel, now: Long): List<ShortVideo> {
         cache[ch.id]?.let { (at, list) -> if (now - at < TTL_MS) return list }
         val list = withContext(Dispatchers.IO) {

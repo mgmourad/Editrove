@@ -191,7 +191,7 @@
     <string name="popular_topics">Popular Topics</string>
     <string name="topic_name">Topic Name</string>
     <string name="topic_name_eg">e.g. Middle East</string>
-    <string name="keywords_field">Keywords (comma-separated)</string>
+    <string name="keywords_field">Keywords</string>
     <string name="keywords_eg">e.g. Iran, Israel, Lebanon, Yemen</string>
     <string name="ideas_loading">Reading the latest “%1$s” headlines…</string>
     <string name="ideas_found">From today\'s “%1$s” headlines. Tap to add:</string>

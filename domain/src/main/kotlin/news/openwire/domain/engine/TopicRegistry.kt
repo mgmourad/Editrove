@@ -126,9 +126,33 @@ object TopicRegistry {
         return currentOrder.toMutableList().also { val t = it[i]; it[i] = it[j]; it[j] = t }
     }
 
-    /** "artificial intelligence, OpenAI" → ["artificial intelligence", "OpenAI"]. */
+    /** "artificial intelligence, OpenAI" → ["artificial intelligence", "OpenAI"]; Arabic ، and ؛ separate too. */
     fun parseCommaKeywords(input: String?): List<String> =
-        input.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        input.orEmpty().split(KEYWORD_SEPARATORS).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+
+    /** Keyword separators: the Latin comma and semicolon, the Arabic comma and semicolon, new lines. */
+    val KEYWORD_SEPARATORS = Regex("[,;\u060C\u061B\n]")
+
+    /** True when [text] is mostly Arabic script. */
+    fun isArabic(text: String): Boolean {
+        val letters = text.count { it.isLetter() }
+        return letters > 0 && text.count { it in '\u0600'..'\u06FF' || it in '\u0750'..'\u077F' } * 2 >= letters
+    }
+
+    /**
+     * The Google News edition to search a topic in: its own language. An Arabic name or keywords
+     * search an Arabic edition (the reader's own, if it's Arabic; else Egypt), so suggestions and
+     * stories come back in Arabic, not in the reader's English edition.
+     */
+    fun searchCountryFor(texts: List<String>, edition: LocalEdition): Country {
+        val home = country(edition.country)
+        val joined = texts.joinToString(" ")
+        if (isArabic(joined)) return if (home.hl.startsWith("ar")) home else country("EG")
+        return home
+    }
+
+    /** How a custom topic finds its news. */
+    enum class TopicMode { KEYWORDS, SOURCES, BOTH }
 
     /** Phrases are quoted, operators grouped, terms OR-ed — a Google News query. */
     fun formatKeywordsQuery(keywords: List<String>): String = keywords.filter { it.isNotBlank() }.joinToString(" OR ") { term ->
@@ -147,25 +171,30 @@ object TopicRegistry {
         return "https://news.google.com/rss/search?q=${URLEncoder.encode(q, "UTF-8")}&${country.query}"
     }
 
-    /** Builds a custom topic from keywords and/or assigned source ids (label is the fallback query). */
+    /**
+     * Builds a custom topic. [mode] SOURCES reads only the sources linked to it (no search);
+     * KEYWORDS and BOTH search Google News for the keywords (or the name) in the topic's own
+     * language. Sources are linked on the sources themselves, not here.
+     */
     fun newCustomTopic(
         label: String,
         keywords: List<String>,
         sources: List<String>,
         edition: LocalEdition,
         nowMillis: Long,
+        mode: TopicMode? = null,
     ): Topic {
         val clean = label.trim()
         require(clean.isNotEmpty()) { "Topic name is required." }
-        val slug = clean.uppercase().replace(RX_1, "_").take(16)
-        val country = country(edition.country)
+        val m = mode ?: if (keywords.isEmpty() && sources.isNotEmpty()) TopicMode.SOURCES else TopicMode.BOTH
+        val country = searchCountryFor(keywords + clean, edition)
         val liveUrl = when {
+            m == TopicMode.SOURCES -> null
             keywords.isNotEmpty() -> googleNewsSearchUrl(formatKeywordsQuery(keywords), country)
-            sources.isNotEmpty() -> null
             else -> googleNewsSearchUrl(clean, country)
         }
         return Topic(
-            id = "CUSTOM_${slug}_${nowMillis.toString().takeLast(4)}",
+            id = "CUSTOM_${slug(clean)}_${nowMillis.toString().takeLast(4)}",
             label = clean,
             liveUrl = liveUrl,
             liveOnly = true,
@@ -175,6 +204,12 @@ object TopicRegistry {
         )
     }
 
+    /** A topic id part from any name: its Latin letters and digits, else a short hash (Arabic names). */
+    fun slug(label: String): String {
+        val latin = label.uppercase().replace(RX_1, "_").trim('_').replace(Regex("_+"), "_").take(16)
+        return if (latin.count { it.isLetterOrDigit() } >= 2) latin
+        else "T" + Integer.toHexString(label.trim().lowercase().hashCode()).uppercase().padStart(8, '0')
+    }
 }
 
 // Compiled once: Android compiles regexes natively (ICU), so building them per call is costly.

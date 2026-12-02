@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="topic_mode">Wie es Nachrichten findet</string>
+    <string name="mode_keywords">Stichwörter</string>
+    <string name="mode_sources">Meine Quellen</string>
+    <string name="mode_both">Beides</string>
+    <string name="mode_keywords_hint">Sucht in Google News nach den Stichwörtern (oder dem Namen), in der Sprache des Themas.</string>
+    <string name="mode_sources_hint">Liest nur die Quellen, die du unten hinzufügst: alles, was sie veröffentlichen.</string>
+    <string name="mode_both_hint">Deine Quellen, auf die Stichwörter beschränkt, plus Stichwort-Meldungen von überall.</string>
+    <string name="keyword_add_hint">Stichwort eingeben, dann Enter oder Komma</string>
+    <string name="cd_add_keyword">Stichwort hinzufügen</string>
+    <string name="cd_remove_keyword">%1$s entfernen</string>
+    <string name="topic_own_sources">Quellen dieses Themas (%1$d)</string>
+    <string name="topic_sources_empty">Noch keine Quellen. Suche, stöbere nach Land oder wähle unten einen Vorschlag.</string>
+    <string name="add_sources">Quellen hinzufügen</string>
+    <string name="search_outlets">Nach Name oder Website suchen</string>
+    <string name="browse_by_country">Nach Land stöbern</string>
+    <string name="arab_world">Arabische Welt</string>
+    <string name="add_n">%1$d hinzufügen</string>
+    <string name="preview_title">Vorschau</string>
+    <string name="preview_loading">Einige Schlagzeilen werden geladen…</string>
+    <string name="preview_empty">Noch nichts zu sehen: füge Stichwörter oder Quellen hinzu.</string>
+    <string name="type_newspaper">Zeitung</string>
+    <string name="type_news_site">Nachrichtenseite</string>
+    <string name="type_tv">Fernsehsender</string>
+    <string name="type_agency">Nachrichtenagentur</string>
+    <string name="find_via_web">Online gefunden</string>
+    <string name="src_new">Neu</string>
+    <string name="cd_add_source">Quelle hinzufügen</string>
+    <string name="view_by_topic">Nach Thema</string>
+    <string name="view_all_sources">Alle Quellen</string>
+    <string name="not_in_topic">In keinem Thema</string>
+    <string name="also_in">Auch in %1$s</string>
+    <string name="source_topics_hint">Tippe auf ein Thema, um diese Quelle hinzuzufügen oder zu entfernen.</string>
+    <string name="add_source_to">Quelle zu %1$s hinzufügen</string>
+    <string name="add_to_topics">Zu Themen hinzufügen</string>
+    <string name="in_n_topics">In %1$d Themen</string>
+</resources>

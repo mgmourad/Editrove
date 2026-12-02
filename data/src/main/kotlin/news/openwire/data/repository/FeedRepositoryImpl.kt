@@ -102,7 +102,7 @@ class FeedRepositoryImpl(
         // Built on the phone whenever the topic has a live source; the published snapshot is
         // the first paint and the fallback, so freshness never depends on a server.
         val live = topic.liveOnly || topic.snapshotFile == null || topic.liveUrl != null ||
-            SourceLibrary.isCustomized(topic, catalog(), s.customFeeds, s.disabledSources)
+            SourceLibrary.isCustomized(topic, catalog(), s.customFeeds, s.disabledSources, s.sourceTopics)
         if (live) observeLive(topic, s) else observeSnapshot(topic)
     }.flowOn(Dispatchers.Default) // parsing, weaving and routing stay off the main thread
 
@@ -174,7 +174,7 @@ class FeedRepositoryImpl(
     /** Editrove-added sources for a snapshot topic (the published snapshot doesn't carry them). */
     private fun extrasFor(topic: Topic): List<FeedSource> {
         val s = settings()
-        return SourceLibrary.feedsForTopic(topic, catalog(), emptyList(), s.disabledSources).filter { it.extra }
+        return SourceLibrary.feedsForTopic(topic, catalog(), emptyList(), s.disabledSources, s.sourceTopics).filter { it.extra }
     }
 
     /** Weaves Editrove-added sources into a published snapshot, fairly and deduplicated. */
@@ -212,7 +212,7 @@ class FeedRepositoryImpl(
         // catalog and the published snapshot are English, so only the reader's own sources join it.
         val feedLang = news.openwire.domain.engine.Languages.feedLanguage(topic.liveUrl)
         val foreign = feedLang?.let { it != "en" } == true
-        val feeds = SourceLibrary.feedsForTopic(topic, catalog(), s.customFeeds, s.disabledSources).filter { !foreign || it.isCustom }
+        val feeds = SourceLibrary.feedsForTopic(topic, catalog(), s.customFeeds, s.disabledSources, s.sourceTopics).filter { !foreign || it.isCustom }
         val configs = buildList {
             if (primaryUrl != null) add(SourceLibrary.GOOGLE_NEWS.copy(url = primaryUrl, name = if (primaryUrl.contains("news.google.com")) "Google News" else topic.label))
             addAll(feeds)

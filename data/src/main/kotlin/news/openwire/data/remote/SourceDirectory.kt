@@ -85,4 +85,49 @@ class SourceDirectory(private val rss: GoogleNewsRssSource = GoogleNewsRssSource
             Section.HEALTH to mapOf("en" to "health OR medical OR hospital", "ar" to "صحة OR طب OR مستشفى", "fr" to "santé OR médecine OR hôpital", "es" to "salud OR medicina OR hospital", "de" to "Gesundheit OR Medizin OR Klinik"),
         )
     }
+
+    /**
+     * One row per outlet, for "Browse by country": the bundled list of the country's main media
+     * (always there) merged with every outlet Google News shows in its sections today, each with
+     * the sections it appeared in. [code] is a country, or [OutletDirectory.ARAB] for the Arab world.
+     */
+    data class Listed(
+        val name: String, val domain: String, val country: String, val lang: String,
+        val type: OutletDirectory.Type?, val sections: List<Section>, val stories: Int, val place: String? = null,
+    )
+
+    suspend fun listed(code: String): List<Listed> {
+        val curated = OutletDirectory.forCountry(code)
+        val editions = if (code == OutletDirectory.ARAB) listOf("EG", "SA", "LB") else listOf(code)
+        val countries = editions.map { TopicRegistry.country(it) }.filter { c -> editions.any { it.equals(c.code, true) } }
+        val live = if (countries.isEmpty()) emptyMap() else outlets(countries, Section.entries)
+        val seen = LinkedHashMap<String, Listed>()
+        fun key(d: String) = d.lowercase().removePrefix("www.")
+        curated.forEach { c ->
+            seen[key(c.domain)] = Listed(c.name, c.domain, if (c.country == OutletDirectory.ARAB) (c.place ?: "EG") else c.country, c.lang, c.type, emptyList(), 0, c.place)
+        }
+        live.forEach { (sec, list) ->
+            list.forEach { o ->
+                val k = key(o.domain)
+                val cur = seen[k]
+                seen[k] = if (cur == null) Listed(o.name, o.domain, o.country, TopicRegistry.country(o.country).hl.substringBefore('-'), null, listOf(sec), o.stories)
+                else cur.copy(sections = (cur.sections + sec).distinct(), stories = cur.stories + o.stories)
+            }
+        }
+        // The bundled main outlets first (most covered today first), then the rest by today's coverage.
+        return seen.values.sortedWith(compareByDescending<Listed> { it.type != null }.thenByDescending { it.stories })
+    }
+
+    /**
+     * The feed an outlet joins a topic with: its stories through Google News in its own
+     * language, optionally only those matching [keywords].
+     */
+    fun siteFeed(domain: String, lang: String, country: String?, keywords: List<String> = emptyList()): String {
+        val c = country?.let { TopicRegistry.country(it) }?.takeIf { it.hl.substringBefore('-') == lang }
+            ?: TopicRegistry.COUNTRIES.firstOrNull { it.hl.substringBefore('-') == lang && (lang != "ar" || it.code == "EG") }
+            ?: TopicRegistry.COUNTRIES.first()
+        val words = if (keywords.isEmpty()) "" else " (" + TopicRegistry.formatKeywordsQuery(keywords.take(6)) + ")"
+        return TopicRegistry.googleNewsSearchUrl("site:$domain$words when:7d", c)
+    }
+
 }

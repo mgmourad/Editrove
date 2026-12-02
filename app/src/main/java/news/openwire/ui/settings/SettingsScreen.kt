@@ -248,7 +248,7 @@ fun SettingsScreen(
                             val t by vm.editingTopic.collectAsState()
                             t?.let { AddTopicPage(vm, editing = it) { page = Page.TOPICS } }
                         }
-                        Page.SOURCES -> sourcesPage(vm) { page = Page.ADD_SOURCE }
+                        Page.SOURCES -> sourcesPage(vm, onAdd = { page = Page.ADD_SOURCE }) { t -> vm.editingTopic.value = t; page = Page.EDIT_TOPIC }
                         Page.ADD_SOURCE -> item { AddSourcePage(vm) { page = Page.SOURCES } }
                         Page.RULES -> rulesPage(vm)
                         Page.NOTIFICATIONS -> item { NotificationsPage(vm) { page = Page.NOTIFY_HUB } }
@@ -689,7 +689,7 @@ private fun LazyListScope.topicsPage(vm: SettingsViewModel, onAdd: () -> Unit, o
                             Text(
                                 when {
                                     t.isCustom && t.keywords.isNotEmpty() -> tr(R.string.topic_keywords, t.keywords.joinToString())
-                                    t.isCustom -> tr(R.string.topic_sources, t.sources.size)
+                                    t.isCustom -> tr(R.string.topic_sources, vm.sourcesOf(t.id).size)
                                     t.liveOnly -> tr(R.string.topic_live)
                                     else -> tr(R.string.topic_snapshot)
                                 },
@@ -719,9 +719,10 @@ private fun LazyListScope.topicsPage(vm: SettingsViewModel, onAdd: () -> Unit, o
 }
 
 /**
- * New topic, and editing one (same page, prefilled, "Save changes"). Suggestions only ever
- * grow: keywords and sources found for each choice are added to what's shown, never replace
- * it, in panels that scroll inside themselves.
+ * New topic, and editing one (same page, prefilled, "Save changes"): the one place a topic is
+ * made. Its name, how it finds news (keywords, its own sources, or both), its keywords as
+ * chips, the sources that feed it (searched, suggested or browsed by country), a live preview,
+ * and one Save. Suggestions only ever grow, in panels that scroll inside themselves.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -729,43 +730,48 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
     val g = Glass
     val key = editing?.id ?: "new"
     var name by rememberSaveable(key) { mutableStateOf(editing?.label.orEmpty()) }
-    var keywords by rememberSaveable(key) { mutableStateOf(editing?.keywords?.joinToString(", ").orEmpty()) }
-    val chosen = remember(key) { mutableStateListOf<String>().apply { editing?.sources?.let(::addAll) } }
-    var filter by rememberSaveable(key) { mutableStateOf("") }
+    val words = remember(key) { mutableStateListOf<String>().apply { editing?.keywords?.let(::addAll) } }
     val library by vm.library.collectAsState()
     val s by vm.settings.collectAsState()
-    // Suggestions shown so far (appended to, never replaced).
-    val shownIdeas = remember(key) { mutableStateListOf<String>() }
-    val own = remember(key) { editing?.let { vm.topicOwnFeeds(it.id) }.orEmpty() }
-    val shownOutlets = remember(key) {
-        mutableStateListOf<news.openwire.domain.engine.TopicGraph.Outlet>().apply { own.forEach { add(news.openwire.domain.engine.TopicGraph.Outlet(it.name, it.domain, 0.0, 0)) } }
+    val linked = remember(key) { mutableStateListOf<String>().apply { editing?.let { e -> addAll(vm.sourcesOf(e.id).map { it.id }) } } }
+    val added = remember(key) { mutableStateListOf<SettingsViewModel.NewSource>() }
+    var mode by rememberSaveable(key) {
+        mutableStateOf(
+            when {
+                editing == null -> TopicRegistry.TopicMode.BOTH
+                editing.liveUrl == null -> TopicRegistry.TopicMode.SOURCES
+                linked.isNotEmpty() -> TopicRegistry.TopicMode.BOTH
+                else -> TopicRegistry.TopicMode.KEYWORDS
+            },
+        )
     }
-    val pickedOutlets = remember(key) { mutableStateListOf<String>().apply { own.forEach { add(it.domain) } } }
-    val pickedFound = remember(key) { mutableStateListOf<news.openwire.data.remote.SourceFinder.Found>() }
+    var filter by rememberSaveable(key) { mutableStateOf("") }
+    var browsing by remember { mutableStateOf(false) }
+    val shownIdeas = remember(key) { mutableStateListOf<String>() }
+    val shownOutlets = remember(key) { mutableStateListOf<news.openwire.domain.engine.TopicGraph.Outlet>() }
     val popular by vm.popularNow.collectAsState()
     LaunchedEffect(key) { vm.clearKeywordIdeas(); vm.loadPopular() }
     val sug by vm.topicSuggest.collectAsState()
-    LaunchedEffect(name, keywords) {
+    LaunchedEffect(name, words.toList()) {
         kotlinx.coroutines.delay(650)
-        vm.updateTopicSeeds(name, TopicRegistry.parseCommaKeywords(keywords))
+        vm.updateTopicSeeds(name, words.toList())
     }
     var nameChosen by rememberSaveable(key) { mutableStateOf(editing != null) }
-    var keywordsTouched by rememberSaveable(key) { mutableStateOf(editing != null) }
-    /** The name the keywords were filled in for (null: you wrote or kept your own). */
-    var autoFor by rememberSaveable(key) { mutableStateOf<String?>(null) }
-    /** Where the latest batch of ideas starts (they're outlined until the next batch). */
+    var wordsTouched by rememberSaveable(key) { mutableStateOf(editing != null) }
     var newFrom by remember(key) { androidx.compose.runtime.mutableIntStateOf(0) }
+    // The topic's language: an Arabic name or keywords make an Arabic topic.
+    val edition = TopicRegistry.searchCountryFor(words.toList() + name, s.edition)
+    val lang = edition.hl.substringBefore('-')
     LaunchedEffect(sug.keywords) {
         val start = shownIdeas.size
         sug.keywords.forEach { k -> if (shownIdeas.none { it.equals(k, true) }) shownIdeas.add(k) }
         if (shownIdeas.size > start && start > 0) newFrom = start
     }
-    // A name settles (picked, or typing pauses): its 3–5 strongest keywords fill the field,
-    // unless you've written your own.
+    LaunchedEffect(sug.outlets) { sug.outlets.forEach { o -> if (shownOutlets.none { it.domain == o.domain }) shownOutlets.add(o) } }
+    // A name settles: its strongest keywords fill an empty keyword list (never one you wrote).
     val nameIdeasNow by vm.nameIdeas.collectAsState()
     LaunchedEffect(name, nameIdeasNow, popular) {
         if (nameChosen || name.trim().length < 3) return@LaunchedEffect
-        // Still a fragment of a suggested name ("Nvid" → "Nvidia")? Wait for a pick instead.
         val t = name.trim().lowercase()
         val extends = (popular + nameIdeasNow).any { it.lowercase().startsWith(t) && it.length > t.length } ||
             news.openwire.domain.engine.TopicPresets.suggest(name).any { it.name.lowercase().startsWith(t) && it.name.length > t.length }
@@ -773,36 +779,29 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
         kotlinx.coroutines.delay(2_000)
         nameChosen = true
     }
-    LaunchedEffect(nameChosen, name, sug.keywords) {
-        if (!nameChosen || keywordsTouched || sug.keywords.isEmpty()) return@LaunchedEffect
-        // Only fill an empty field, or replace what was filled for an earlier name.
-        if (keywords.isNotBlank() && autoFor == null) return@LaunchedEffect
-        if (autoFor != null && autoFor.equals(name.trim(), true) && keywords.isNotBlank()) return@LaunchedEffect
-        keywords = (listOf(name.trim()) + sug.keywords.filter { !it.equals(name.trim(), true) }.take(4)).joinToString(", ")
-        autoFor = name.trim()
+    LaunchedEffect(nameChosen, sug.keywords) {
+        if (!nameChosen || wordsTouched || words.isNotEmpty() || sug.keywords.isEmpty() || mode == TopicRegistry.TopicMode.SOURCES) return@LaunchedEffect
+        words.addAll(sug.keywords.filter { !it.equals(name.trim(), true) }.take(4))
     }
-    LaunchedEffect(sug.outlets) { sug.outlets.forEach { o -> if (shownOutlets.none { it.domain == o.domain }) shownOutlets.add(o) } }
-    val current = TopicRegistry.parseCommaKeywords(keywords).map { it.lowercase() }.toSet()
-    fun toggleKeyword(k: String) {
-        val list = TopicRegistry.parseCommaKeywords(keywords)
-        keywords = (if (list.any { it.equals(k, true) }) list.filterNot { it.equals(k, true) } else list + k).joinToString(", ")
+    // The live preview follows every change.
+    LaunchedEffect(name, words.toList(), mode, linked.toList(), added.toList()) {
+        vm.previewTopic(name.trim(), words.toList(), mode, linked.toSet(), added.toList())
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Hint(tr(R.string.add_topic_hint))
         val matches = remember(name) { news.openwire.domain.engine.TopicPresets.suggest(name) }
-        val exact = matches.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
         if (editing == null) Section {
             Label(tr(R.string.popular_topics))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                // In today's headlines first (refreshed on each visit), then the classics.
-                popular.take(6).forEach { t -> Chip("↗ $t", selected = name == t) { name = t; nameChosen = true; if (!keywordsTouched) keywords = "" } }
-                news.openwire.domain.engine.TopicPresets.POPULAR.forEach { p -> Chip(p.name, selected = name == p.name) { name = p.name; nameChosen = true; if (!keywordsTouched) keywords = p.keywords.take(5).joinToString(", ") } }
+                popular.take(6).forEach { t -> Chip("↗ $t", selected = name == t) { name = t; nameChosen = true; if (!wordsTouched) words.clear() } }
+                news.openwire.domain.engine.TopicPresets.POPULAR.forEach { p ->
+                    Chip(p.name, selected = name == p.name) { name = p.name; nameChosen = true; if (!wordsTouched) { words.clear(); words.addAll(p.keywords.take(5)) } }
+                }
             }
         }
+        // 1 · Name.
         Section {
             Field(tr(R.string.topic_name), name, { name = it; nameChosen = false }, placeholder = tr(R.string.topic_name_eg))
-            // Suggestions while typing: ready-made topics, today's headline names, live completions.
             LaunchedEffect(name) { if (!nameChosen) vm.suggestNames(name) }
             val nameIdeas by vm.nameIdeas.collectAsState()
             val typed = name.trim().lowercase()
@@ -813,7 +812,7 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
                     matches.take(4).forEach { p ->
                         Column(
                             Modifier.fillMaxWidth().clip(Corner(10.dp))
-                                .clickable { name = p.name; nameChosen = true; if (!keywordsTouched) keywords = p.keywords.take(5).joinToString(", ") }
+                                .clickable { name = p.name; nameChosen = true; if (!wordsTouched) { words.clear(); words.addAll(p.keywords.take(5)) } }
                                 .padding(horizontal = 10.dp, vertical = 8.dp),
                         ) {
                             Text(p.name, style = sans(14.sp, FontWeight.SemiBold), color = g.textPrimary)
@@ -822,7 +821,7 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
                     }
                     live.forEach { n ->
                         Row(
-                            Modifier.fillMaxWidth().clip(Corner(10.dp)).clickable { name = n; nameChosen = true; if (!keywordsTouched) { keywords = ""; autoFor = null } }.padding(horizontal = 10.dp, vertical = 12.dp),
+                            Modifier.fillMaxWidth().clip(Corner(10.dp)).clickable { name = n; nameChosen = true; if (!wordsTouched) words.clear() }.padding(horizontal = 10.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text("↗", style = sans(13.sp, FontWeight.SemiBold), color = g.accentSoft)
@@ -832,9 +831,24 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
                     }
                 }
             }
-            Spacer(Modifier.height(10.dp))
-            Field(tr(R.string.keywords_field), keywords, { keywords = it; keywordsTouched = true }, placeholder = tr(R.string.keywords_eg))
-            if (name.isNotBlank() || keywords.isNotBlank()) {
+            // 2 · How it finds news.
+            Spacer(Modifier.height(14.dp))
+            Label(tr(R.string.topic_mode))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(TopicRegistry.TopicMode.KEYWORDS to R.string.mode_keywords, TopicRegistry.TopicMode.SOURCES to R.string.mode_sources, TopicRegistry.TopicMode.BOTH to R.string.mode_both)
+                    .forEach { (m, label) -> Chip(tr(label), selected = mode == m) { mode = m } }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                tr(when (mode) { TopicRegistry.TopicMode.KEYWORDS -> R.string.mode_keywords_hint; TopicRegistry.TopicMode.SOURCES -> R.string.mode_sources_hint; else -> R.string.mode_both_hint }),
+                style = sans(11.sp, lineHeight = 16.sp), color = g.textSecondary,
+            )
+        }
+        // 3 · Keywords, as chips.
+        if (mode != TopicRegistry.TopicMode.SOURCES) Section {
+            Label(tr(R.string.keywords_field))
+            KeywordChips(words) { wordsTouched = true }
+            if (name.isNotBlank() || words.isNotEmpty()) {
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(tr(R.string.related_keywords).uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft, modifier = Modifier.weight(1f))
@@ -842,110 +856,251 @@ private fun AddTopicPage(vm: SettingsViewModel, editing: news.openwire.domain.mo
                 }
                 Spacer(Modifier.height(6.dp))
                 if (shownIdeas.isEmpty() && !sug.loading) Text(tr(R.string.related_keywords_hint), style = sans(11.sp, lineHeight = 16.sp), color = g.textSecondary)
-                // Grows as you pick: new ideas join at the end, which scrolls into view.
                 val ideaScroll = rememberScrollState()
                 LaunchedEffect(shownIdeas.size) { if (newFrom > 0) ideaScroll.animateScrollTo(ideaScroll.maxValue) }
-                Box(Modifier.fillMaxWidth().heightIn(max = 196.dp).clip(Corner(14.dp)).verticalScroll(ideaScroll)) {
+                Box(Modifier.fillMaxWidth().heightIn(max = 160.dp).clip(Corner(14.dp)).verticalScroll(ideaScroll)) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         shownIdeas.forEachIndexed { i, k ->
-                            val on = k.lowercase() in current
+                            val on = words.any { it.equals(k, true) }
                             val fresh = i >= newFrom && newFrom > 0 && !on
-                            Box(
-                                if (fresh) Modifier.border(1.dp, g.accent.copy(alpha = 0.55f), PillShape) else Modifier,
-                            ) { Chip(if (on) "✓ $k" else "+ $k", selected = on) { toggleKeyword(k) } }
-                        }
-                    }
-                }
-            }
-        }
-        if (shownOutlets.isNotEmpty()) {
-            Section {
-                Label(tr(R.string.suggested_sources))
-                Text(tr(R.string.suggested_sources_hint), style = sans(11.sp, lineHeight = 16.sp), color = g.textSecondary)
-                Spacer(Modifier.height(6.dp))
-                Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    shownOutlets.forEach { o ->
-                        // An installed source is chosen as one; any other outlet is added for this topic.
-                        val lib = library.firstOrNull { !it.isPrimary && it.domain.removePrefix("www.").equals(o.domain, true) }
-                        val on = if (lib != null) lib.id in chosen else o.domain in pickedOutlets
-                        Row(
-                            Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable {
-                                if (lib != null) { if (on) chosen.remove(lib.id) else chosen.add(lib.id) }
-                                else if (on) pickedOutlets.remove(o.domain) else pickedOutlets.add(o.domain)
-                            }.padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            SourceLogo(o.domain, o.name, size = 22.dp)
-                            Spacer(Modifier.width(10.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(o.name, style = sans(13.sp, FontWeight.Medium), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(if (o.hits > 0) tr(R.string.suggested_source_hits, o.hits, o.domain) else o.domain, style = sans(11.sp), color = g.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Box(if (fresh) Modifier.border(1.dp, g.accent.copy(alpha = 0.55f), PillShape) else Modifier) {
+                                Chip(if (on) "✓ $k" else "+ $k", selected = on) { wordsTouched = true; if (on) words.removeAll { it.equals(k, true) } else words.add(k) }
                             }
-                            CheckDot(on)
                         }
                     }
                 }
             }
         }
+        // 4 · The sources that feed it.
+        if (mode != TopicRegistry.TopicMode.KEYWORDS) Section {
+            val mine = library.filter { it.id in linked }
+            Label(tr(R.string.topic_own_sources, mine.size + added.size))
+            if (mine.isEmpty() && added.isEmpty()) Text(tr(R.string.topic_sources_empty), style = sans(12.sp, lineHeight = 18.sp), color = g.textSecondary)
+            mine.forEach { src -> TopicSourceRow(src.name, src.domain, if (src.isCustom) tr(R.string.your_source) else src.access) { linked.remove(src.id) } }
+            added.forEach { n -> TopicSourceRow(n.name, n.domain, tr(R.string.src_new)) { added.remove(n) } }
+            Spacer(Modifier.height(14.dp))
+            Label(tr(R.string.add_sources))
+            Field(tr(R.string.search_outlets), filter, { filter = it }, placeholder = tr(R.string.find_sources_eg))
+            val q = filter.trim()
+            if (q.isNotEmpty()) {
+                library.filter { !it.isPrimary && it.id !in linked && (it.name.contains(q, true) || it.domain.contains(q, true)) }.take(8).forEach { src ->
+                    AddableRow(src.name, src.domain, null) { linked.add(src.id) }
+                }
+                if (q.length >= 2 && vm.finder != null) {
+                    var found by remember { mutableStateOf<List<news.openwire.data.remote.SourceFinder.Found>>(emptyList()) }
+                    LaunchedEffect(q) { kotlinx.coroutines.delay(500); vm.finder.search(q, news.openwire.domain.engine.Languages.effective(s.language), s.edition.country).collect { found = it } }
+                    found.filter { f -> library.none { it.url == f.url } && added.none { it.url == f.url } }.take(6).forEach { f ->
+                        AddableRow(f.name, f.domain, tr(R.string.find_via_web)) { added.add(SettingsViewModel.NewSource(f.name, f.domain, f.language ?: lang, null, f.url)) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            OutlineButton(tr(R.string.browse_by_country), icon = Icons.Outlined.LocationOn, accent = true) { browsing = true }
+            val sugg = shownOutlets.filter { o -> added.none { it.domain == o.domain } && library.none { it.id in linked && it.domain.equals(o.domain, true) } }
+            if (sugg.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                Text(tr(R.string.suggested_sources).uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft)
+                Text(tr(R.string.suggested_sources_hint), style = sans(11.sp, lineHeight = 16.sp), color = g.textSecondary)
+                Column(Modifier.fillMaxWidth().heightIn(max = 260.dp).verticalScroll(rememberScrollState())) {
+                    sugg.forEach { o ->
+                        AddableRow(o.name, o.domain, if (o.hits > 0) tr(R.string.suggested_source_hits, o.hits, o.domain) else null) {
+                            added.add(SettingsViewModel.NewSource(o.name, o.domain, lang, edition.code))
+                        }
+                    }
+                }
+            }
+        }
+        // 5 · Preview.
         Section {
-            Label(tr(R.string.sources_optional, chosen.size + pickedFound.size))
-            Field(tr(R.string.filter_sources), filter, { filter = it }, placeholder = tr(R.string.find_sources_eg))
-            Spacer(Modifier.height(6.dp))
-            // Yours first, then (as you type) newspapers found online, checked live.
-            library.filter { !it.isPrimary && (filter.isBlank() || it.name.contains(filter, true) || it.domain.contains(filter, true)) }
-                .take(if (filter.isBlank()) 40 else 30)
-                .forEach { src ->
-                    val on = src.id in chosen
-                    Row(
-                        Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable { if (on) chosen.remove(src.id) else chosen.add(src.id) }.padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SourceLogo(src.domain, src.name, size = 20.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Text(src.name, style = sans(13.sp), color = g.textPrimary, modifier = Modifier.weight(1f))
-                        CheckDot(on)
-                    }
-                }
-            if (filter.trim().length >= 2 && vm.finder != null) {
-                var found by remember { mutableStateOf<List<news.openwire.data.remote.SourceFinder.Found>>(emptyList()) }
-                var searching by remember { mutableStateOf(false) }
-                val lang = news.openwire.domain.engine.Languages.effective(s.language)
-                LaunchedEffect(filter.trim()) {
-                    searching = true
-                    kotlinx.coroutines.delay(500)
-                    vm.finder.search(filter.trim(), lang, s.edition.country).collect { found = it }
-                    searching = false
-                }
-                Spacer(Modifier.height(8.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(tr(R.string.find_sources_title, filter.trim()).uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (searching) CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = g.accent)
-                }
-                found.filter { f -> library.none { it.url == f.url } }.forEach { f ->
-                    val on = pickedFound.any { it.url == f.url }
-                    Row(
-                        Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable { if (on) pickedFound.removeAll { it.url == f.url } else pickedFound.add(f) }.padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        SourceLogo(f.domain, f.name, size = 20.dp)
-                        Spacer(Modifier.width(10.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(f.name, style = sans(13.sp), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(f.domain, style = sans(11.sp), color = g.textSecondary, maxLines = 1)
-                        }
-                        CheckDot(on)
+            Label(tr(R.string.preview_title))
+            val pv by vm.preview.collectAsState()
+            when {
+                pv == null -> { news.openwire.ui.home.SweepBar(); Spacer(Modifier.height(6.dp)); Text(tr(R.string.preview_loading), style = sans(12.sp), color = g.textSecondary) }
+                pv!!.isEmpty() -> Text(tr(R.string.preview_empty), style = sans(12.sp, lineHeight = 18.sp), color = g.textSecondary)
+                else -> pv!!.forEach { item ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        Text(item.source.uppercase(), style = mono(9.5.sp, FontWeight.SemiBold, 0.1.em), color = g.accentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(item.title, style = news.openwire.ui.home.serif(15.sp, FontWeight.SemiBold, lineHeight = 20.sp), color = g.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
+        // 6 · Save.
         PrimaryButton(tr(if (editing != null) R.string.save_changes else R.string.create_topic)) {
-            val outlets = shownOutlets.filter { it.domain in pickedOutlets }
-            val ok = if (editing != null) vm.updateTopic(editing.id, name, keywords, chosen.toList(), outlets, pickedFound.toList())
-            else vm.addTopic(name, keywords, chosen.toList(), outlets, pickedFound.toList())
-            if (ok) onDone()
+            if (vm.saveTopic(editing?.id, name, words.toList(), mode, linked.toSet(), added.toList())) onDone()
+        }
+    }
+    // An Arabic topic starts on the Arab world's media; any other, on the edition's country.
+    val startCountry = if (lang == "ar" && !TopicRegistry.country(s.edition.country).hl.startsWith("ar")) news.openwire.data.remote.OutletDirectory.ARAB else edition.code
+    if (browsing) CountryOutletsSheet(vm, already = library.filter { it.id in linked }.map { it.domain.lowercase() }.toSet() + added.map { it.domain.lowercase() }, onDismiss = { browsing = false }, start = startCountry) { picked ->
+        picked.forEach { o -> if (added.none { it.domain.equals(o.domain, true) }) added.add(SettingsViewModel.NewSource(o.name, o.domain, o.lang, o.country)) }
+        browsing = false
+    }
+}
+
+/** Keywords as chips: type one and press Enter or a comma (, or ،); tap ✕ to remove. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun KeywordChips(words: androidx.compose.runtime.snapshots.SnapshotStateList<String>, onEdit: () -> Unit) {
+    val g = Glass
+    var typing by remember { mutableStateOf("") }
+    fun commit(text: String) {
+        TopicRegistry.parseCommaKeywords(text).forEach { k -> if (words.none { it.equals(k, true) }) words.add(k) }
+        typing = ""
+        onEdit()
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        words.toList().forEach { k ->
+            Row(
+                Modifier.clip(PillShape).background(g.accent.copy(alpha = 0.14f)).border(1.dp, g.accent.copy(alpha = 0.35f), PillShape)
+                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(k, style = sans(13.sp, FontWeight.Medium).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content), color = g.textPrimary)
+                Icon(
+                    Icons.Filled.Close, tr(R.string.cd_remove_keyword, k), tint = g.textSecondary,
+                    modifier = Modifier.padding(start = 4.dp).clip(CircleShape).clickable { words.remove(k); onEdit() }.padding(4.dp).size(14.dp),
+                )
+            }
+        }
+    }
+    Spacer(Modifier.height(8.dp))
+    Row(Modifier.fillMaxWidth().glassSurface(Corner(16.dp), fill = g.glassPill, elevation = 0.dp).padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
+            if (typing.isEmpty()) Text(tr(R.string.keyword_add_hint), style = sans(14.sp), color = g.textMuted)
+            BasicTextField(
+                value = typing,
+                onValueChange = { v -> if (TopicRegistry.KEYWORD_SEPARATORS.containsMatchIn(v)) commit(v) else typing = v },
+                singleLine = true,
+                textStyle = sans(14.sp).copy(color = g.textPrimary, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                cursorBrush = SolidColor(g.accent),
+                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done),
+                keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (typing.isNotBlank()) commit(typing) }),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (typing.isNotBlank()) SmallIcon(Icons.Filled.Add, tr(R.string.cd_add_keyword)) { commit(typing) }
+    }
+}
+
+/** A source in a topic's list, with ✕ to take it out. */
+@Composable
+private fun TopicSourceRow(name: String, domain: String, detail: String?, onRemove: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        SourceLogo(domain, name, size = 22.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = sans(13.sp, FontWeight.Medium), color = Glass.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOfNotNull(domain.ifEmpty { null }, detail).joinToString(" · "), style = sans(11.sp), color = Glass.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        SmallIcon(Icons.Filled.Close, tr(R.string.cd_remove_source)) { onRemove() }
+    }
+}
+
+/** A source that can be added, with a + button. */
+@Composable
+private fun AddableRow(name: String, domain: String, detail: String?, onAdd: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(Corner(12.dp)).clickable(onClick = onAdd).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+        SourceLogo(domain, name, size = 22.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, style = sans(13.sp, FontWeight.Medium), color = Glass.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail ?: domain, style = sans(11.sp), color = Glass.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.size(28.dp).clip(CircleShape).background(Glass.accent.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
+            Icon(Icons.Filled.Add, tr(R.string.cd_add_source), tint = Glass.accent, modifier = Modifier.size(16.dp))
         }
     }
 }
+
+/**
+ * Browse a country's news media: one row per outlet (newspapers, news sites, TV channels and
+ * agencies Editrove knows, plus whoever Google News shows today), ticked and added in one go.
+ */
+@Composable
+private fun CountryOutletsSheet(
+    vm: SettingsViewModel, already: Set<String>, onDismiss: () -> Unit, start: String? = null,
+    onAdd: (List<news.openwire.data.remote.SourceDirectory.Listed>) -> Unit,
+) {
+    val g = Glass
+    val s by vm.settings.collectAsState()
+    val app = news.openwire.domain.engine.Languages.effective(s.language)
+    var code by rememberSaveable {
+        mutableStateOf(start ?: if (app == "ar" && !TopicRegistry.country(s.edition.country).hl.startsWith("ar")) news.openwire.data.remote.OutletDirectory.ARAB else s.edition.country)
+    }
+    var filter by rememberSaveable { mutableStateOf("") }
+    val picked = remember { mutableStateListOf<news.openwire.data.remote.SourceDirectory.Listed>() }
+    val state by vm.outlets.collectAsState()
+    LaunchedEffect(code) { vm.loadOutlets(code) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier.fillMaxSize().background(g.deviceBg).statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                SmallIcon(Icons.Filled.Close, tr(R.string.cd_close_player)) { onDismiss() }
+                Spacer(Modifier.width(8.dp))
+                Text(tr(R.string.browse_by_country), style = news.openwire.ui.home.serif(22.sp), color = g.textPrimary)
+            }
+            Spacer(Modifier.height(10.dp))
+            val countries = remember(app) {
+                listOf<Pair<String?, String>>(news.openwire.data.remote.OutletDirectory.ARAB to tr(R.string.arab_world)) +
+                    TopicRegistry.COUNTRIES.map { it.code to news.openwire.domain.engine.Languages.countryName(it.code, app) }.sortedBy { it.second }
+            }
+            GlassDropdown(tr(R.string.country_label), countries, code) { c -> if (c != null) { code = c; picked.clear() } }
+            Spacer(Modifier.height(10.dp))
+            Field(tr(R.string.search_outlets), filter, { filter = it })
+            Spacer(Modifier.height(10.dp))
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (val st = state) {
+                    SettingsViewModel.Outlets.Loading -> Column { news.openwire.ui.home.SweepBar(); Text(tr(R.string.dir_loading), style = sans(12.sp), color = g.textSecondary, modifier = Modifier.padding(top = 8.dp)) }
+                    SettingsViewModel.Outlets.Failed -> Text(tr(R.string.dir_failed), style = sans(12.sp, lineHeight = 18.sp), color = g.textSecondary)
+                    is SettingsViewModel.Outlets.Ready -> {
+                        val q = filter.trim()
+                        val rows = st.list.filter { q.isEmpty() || it.name.contains(q, true) || it.domain.contains(q, true) }
+                        androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize()) {
+                            items(rows.size, key = { rows[it].domain }) { i ->
+                                val o = rows[i]
+                                val have = o.domain.lowercase() in already
+                                val sel = picked.any { it.domain == o.domain }
+                                Row(
+                                    Modifier.fillMaxWidth().clip(Corner(10.dp))
+                                        .clickable(enabled = !have) { if (sel) picked.removeAll { it.domain == o.domain } else picked.add(o) }
+                                        .padding(vertical = 8.dp, horizontal = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    SourceLogo(o.domain, o.name, size = 26.dp)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(Modifier.weight(1f)) {
+                                        Text(o.name, style = sans(14.sp, FontWeight.Medium).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        val bits = listOfNotNull(
+                                            o.type?.let { outletType(it) },
+                                            o.place?.let { news.openwire.domain.engine.Languages.countryName(it, app) },
+                                            o.sections.takeIf { it.isNotEmpty() }?.take(3)?.joinToString(" · ") { sectionLabel(it, app) },
+                                            o.domain,
+                                        )
+                                        Text(if (have) tr(R.string.dir_added) else bits.joinToString(" · "), style = sans(11.sp), color = g.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                    if (have) Icon(Icons.Filled.Check, null, tint = Emerald400, modifier = Modifier.size(18.dp)) else CheckDot(sel)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            PrimaryButton(tr(R.string.add_n, picked.size)) { if (picked.isNotEmpty()) onAdd(picked.toList()) }
+        }
+    }
+}
+
+private fun outletType(t: news.openwire.data.remote.OutletDirectory.Type): String = tr(
+    when (t) {
+        news.openwire.data.remote.OutletDirectory.Type.NEWSPAPER -> R.string.type_newspaper
+        news.openwire.data.remote.OutletDirectory.Type.NEWS_SITE -> R.string.type_news_site
+        news.openwire.data.remote.OutletDirectory.Type.TV -> R.string.type_tv
+        news.openwire.data.remote.OutletDirectory.Type.AGENCY -> R.string.type_agency
+    },
+)
 
 /** An action revealed by swiping a row. */
 private class SwipeAction(val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector, val color: Color, val onClick: () -> Unit)
@@ -1032,7 +1187,7 @@ private fun TopicSourcesDialog(vm: SettingsViewModel, topic: news.openwire.domai
             Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 640.dp).clip(Corner(26.dp))
                 .background(g.deviceBg).border(1.dp, g.hairline, Corner(26.dp)).padding(18.dp),
         ) {
-            Text(tr(R.string.topic_sources_title, topic.label).uppercase(), style = mono(11.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft)
+            Text(tr(R.string.topic_own_sources, topic.label).uppercase(), style = mono(11.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft)
             Spacer(Modifier.height(4.dp))
             Text(tr(R.string.topic_sources_hint), style = sans(12.sp, lineHeight = 17.sp), color = g.textSecondary)
             Spacer(Modifier.height(10.dp))
@@ -1062,7 +1217,7 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onSave: (String
 
 // ---- Sources ------------------------------------------------------------------------------
 
-private fun LazyListScope.sourcesPage(vm: SettingsViewModel, onAdd: () -> Unit) {
+private fun LazyListScope.sourcesPage(vm: SettingsViewModel, onAdd: () -> Unit, onEditTopic: (news.openwire.domain.model.Topic) -> Unit) {
     item { Hint(tr(R.string.sources_hint)) }
     item {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1075,13 +1230,43 @@ private fun LazyListScope.sourcesPage(vm: SettingsViewModel, onAdd: () -> Unit) 
         val library by vm.library.collectAsState()
         val checks by vm.checks.collectAsState()
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Field(tr(R.string.search_sources), filter, { filter = it }, placeholder = tr(R.string.find_sources_eg))
+            Field(tr(R.string.search_outlets), filter, { filter = it }, placeholder = tr(R.string.find_sources_eg))
             // Beyond what's installed: any newspaper or site, found by name or address and checked live.
             if (filter.trim().length >= 3) FindSources(vm, filter.trim())
             var editing by rememberSaveable { mutableStateOf<String?>(null) }
             var adding by remember { mutableStateOf<String?>(null) }
             adding?.let { cat -> AddToSectionDialog(vm, cat, onDismiss = { adding = null }) }
-            SourceLibrary.groupSources(library, filter).forEach { group ->
+            // By topic (the topics each source feeds) or the whole library.
+            var byTopic by rememberSaveable { mutableStateOf(true) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip(tr(R.string.view_by_topic), selected = byTopic) { byTopic = true }
+                Chip(tr(R.string.view_all_sources), selected = !byTopic) { byTopic = false }
+            }
+            var card by remember { mutableStateOf<FeedSource?>(null) }
+            card?.let { c -> SourceCard(vm, c) { card = null } }
+            val topics by vm.allTopics.collectAsState()
+            val names = topics.associate { it.id to it.label }
+            if (byTopic) SourceLibrary.byTopic(library, topics, filter).forEach { (t, list) ->
+                Section {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text((t?.label ?: tr(R.string.not_in_topic)).uppercase(), style = mono(11.sp, FontWeight.SemiBold, 0.14.em).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content), color = Glass.accentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        if (t != null) {
+                            Spacer(Modifier.width(6.dp))
+                            SmallIcon(Icons.Filled.Add, tr(R.string.add_source_to, t.label)) {
+                                // A custom topic is filled from its own page; a built-in one from Add Source, preset to it.
+                                if (t.isCustom) onEditTopic(t) else { vm.presetTopics.value = listOf(t.id); onAdd() }
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text("${list.count { it.enabled }}/${list.size}", style = mono(11.sp), color = Glass.textSecondary)
+                    }
+                    list.forEach { src ->
+                        val others = src.topics.filter { it != t?.id }.mapNotNull { names[it] }
+                        SourceRow(src, checks[SourceLibrary.sourceKey(src)], checks.containsKey(SourceLibrary.sourceKey(src)), vm,
+                            topicsLine = if (others.isEmpty()) null else tr(R.string.also_in, others.joinToString(", ")), onOpen = { card = src })
+                    }
+                }
+            } else SourceLibrary.groupSources(library, filter).forEach { group ->
                 val edit = editing == group.category
                 Section {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1115,8 +1300,11 @@ private fun LazyListScope.sourcesPage(vm: SettingsViewModel, onAdd: () -> Unit) 
 }
 
 @Composable
-private fun SourceRow(src: FeedSource, check: news.openwire.data.repository.FeedCheck?, checking: Boolean, vm: SettingsViewModel, removable: Boolean = false) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun SourceRow(
+    src: FeedSource, check: news.openwire.data.repository.FeedCheck?, checking: Boolean, vm: SettingsViewModel, removable: Boolean = false,
+    topicsLine: String? = null, onOpen: (() -> Unit)? = null,
+) {
+    Row(Modifier.fillMaxWidth().clip(Corner(12.dp)).then(if (onOpen != null) Modifier.clickable(onClick = onOpen) else Modifier).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         // Edit mode: a red (−) takes the source off the list.
         androidx.compose.animation.AnimatedVisibility(removable) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1142,6 +1330,7 @@ private fun SourceRow(src: FeedSource, check: news.openwire.data.repository.Feed
                 detail, style = sans(11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = when { check?.ok == false -> Glass.accentSoft; check?.stale == true -> Amber400; check?.ok == true -> Emerald400; else -> Glass.textSecondary },
             )
+            topicsLine?.let { Text(it, style = sans(11.sp).copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content), color = Glass.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
         if (checking && check == null) {
             CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Glass.accent)
@@ -1152,6 +1341,32 @@ private fun SourceRow(src: FeedSource, check: news.openwire.data.repository.Feed
     }
 }
 
+/** A source's card: which topics it feeds, as chips to add or remove. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SourceCard(vm: SettingsViewModel, src: FeedSource, onDismiss: () -> Unit) {
+    val library by vm.library.collectAsState()
+    val topics by vm.allTopics.collectAsState()
+    val cur = library.firstOrNull { it.url == src.url } ?: src
+    // A real window (the page is a scrolling list; a box drawn inside it would scroll with it).
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+    GlassDialog(icon = Icons.Outlined.RssFeed, kicker = cur.name, onDismiss = onDismiss) {
+        Text(cur.domain, style = sans(12.sp), color = Glass.textSecondary)
+        Spacer(Modifier.height(10.dp))
+        Text(tr(R.string.source_topics_hint), style = sans(12.sp, lineHeight = 18.sp), color = Glass.textSecondary)
+        Spacer(Modifier.height(10.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            topics.forEach { t ->
+                val on = cur.topics.any { it.equals(t.id, true) }
+                Chip(if (on) "✓ ${t.label}" else t.label, selected = on) { vm.setSourceTopics(cur, if (on) cur.topics.filterNot { it.equals(t.id, true) } else cur.topics + t.id) }
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+        DialogButton(tr(R.string.src_done_editing), primary = true, onClick = onDismiss)
+    }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AddSourcePage(vm: SettingsViewModel, onDone: () -> Unit) {
@@ -1159,9 +1374,11 @@ private fun AddSourcePage(vm: SettingsViewModel, onDone: () -> Unit) {
     var url by rememberSaveable { mutableStateOf("") }
     var quota by rememberSaveable { mutableStateOf(8) }
     var busy by remember { mutableStateOf(false) }
-    val chosen = remember { mutableStateListOf<String>() }
-    // Outlets picked from "Add sources by country" (no feed address needed).
-    val picked = remember { mutableStateListOf<news.openwire.data.remote.SourceDirectory.Outlet>() }
+    // Opened from a topic on the Sources page: that topic is already chosen.
+    val chosen = remember { mutableStateListOf<String>().apply { addAll(vm.presetTopics.value); vm.presetTopics.value = emptyList() } }
+    // Outlets picked by country (no feed address needed).
+    val picked = remember { mutableStateListOf<news.openwire.data.remote.SourceDirectory.Listed>() }
+    var browsing by remember { mutableStateOf(false) }
     val topics by vm.allTopics.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Hint(tr(R.string.add_source_hint))
@@ -1170,9 +1387,9 @@ private fun AddSourcePage(vm: SettingsViewModel, onDone: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             Field(tr(R.string.feed_url), url, { url = it }, placeholder = "https://www.polygon.com/rss/index.xml", keyboard = KeyboardType.Uri)
         }
-        SourcesByCountry(vm, picked) { vm.addDirectoryOutlets(picked.toList(), chosen.toList()); picked.clear() }
+        // Topics first, so whatever is added below goes where it should.
         Section {
-            Label(tr(R.string.weave_into))
+            Label(tr(R.string.add_to_topics))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 topics.forEach { t -> Chip(t.label, selected = t.id in chosen) { if (t.id in chosen) chosen.remove(t.id) else chosen.add(t.id) } }
             }
@@ -1180,104 +1397,26 @@ private fun AddSourcePage(vm: SettingsViewModel, onDone: () -> Unit) {
             Label(tr(R.string.fair_share, quota))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (7..10).forEach { q -> Chip("$q", selected = quota == q) { quota = q } } }
         }
+        Section {
+            Text(tr(R.string.by_country_title), style = sans(14.sp, FontWeight.SemiBold), color = Glass.textPrimary)
+            Text(tr(R.string.by_country_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+            picked.forEach { o -> TopicSourceRow(o.name, o.domain, o.type?.let { outletType(it) }) { picked.remove(o) } }
+            Spacer(Modifier.height(10.dp))
+            OutlineButton(tr(R.string.browse_by_country), icon = Icons.Outlined.LocationOn, accent = true) { browsing = true }
+        }
         val byCountry = url.isBlank() && picked.isNotEmpty()
         PrimaryButton(if (byCountry) tr(R.string.add_selected, picked.size) else tr(if (busy) R.string.checking_feed else R.string.verify_add)) {
             if (busy) return@PrimaryButton
-            // Outlets picked by country go straight in (into the chosen topics, if any).
-            if (byCountry) { vm.addDirectoryOutlets(picked.toList(), chosen.toList()); picked.clear(); onDone(); return@PrimaryButton }
+            // Outlets picked by country go in with the chosen topics, all at once.
+            if (byCountry) { vm.addListedOutlets(picked.toList(), chosen.toList()); picked.clear(); onDone(); return@PrimaryButton }
             busy = true
             vm.addSource(name, url, chosen.toList(), quota) { ok -> busy = false; if (ok) onDone() }
         }
     }
-}
-
-/**
- * "Add sources by country": a country (Global by default) and a topic (all by default), then
- * that country's news media for each section, to pick several at once. The results scroll
- * inside the card, so the page stays as it was.
- */
-@Composable
-private fun SourcesByCountry(
-    vm: SettingsViewModel,
-    picked: androidx.compose.runtime.snapshots.SnapshotStateList<news.openwire.data.remote.SourceDirectory.Outlet>,
-    onAdd: () -> Unit,
-) {
-    val g = Glass
-    var on by rememberSaveable { mutableStateOf(false) }
-    var country by rememberSaveable { mutableStateOf<String?>(null) }
-    var sectionName by rememberSaveable { mutableStateOf<String?>(null) }
-    val section = sectionName?.let { n -> news.openwire.data.remote.SourceDirectory.Section.entries.firstOrNull { it.name == n } }
-    val state by vm.directoryState.collectAsState()
-    val s by vm.settings.collectAsState()
-    val app = news.openwire.domain.engine.Languages.effective(s.language)
-    LaunchedEffect(on, country, sectionName) { if (on) { picked.clear(); vm.loadDirectory(country, section) } }
-    Section {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(tr(R.string.by_country_title), style = sans(14.sp, FontWeight.SemiBold), color = g.textPrimary)
-                Text(tr(R.string.by_country_hint), style = sans(11.sp, lineHeight = 16.sp), color = g.textSecondary)
-            }
-            GlassSwitch(on) { on = it }
-        }
-        androidx.compose.animation.AnimatedVisibility(on) {
-            Column {
-                Spacer(Modifier.height(12.dp))
-                val countries = remember(app) {
-                    listOf<Pair<String?, String>>(null to tr(R.string.global)) +
-                        TopicRegistry.COUNTRIES.map { it.code to news.openwire.domain.engine.Languages.countryName(it.code, app) }.sortedBy { it.second }
-                }
-                val sections = listOf<Pair<String?, String>>(null to tr(R.string.all_topics)) +
-                    news.openwire.data.remote.SourceDirectory.Section.entries.map { it.name to sectionLabel(it, app) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GlassDropdown(tr(R.string.country_label), countries, country, Modifier.weight(1f)) { country = it }
-                    GlassDropdown(tr(R.string.topic_label), sections, sectionName, Modifier.weight(1f)) { sectionName = it }
-                }
-                Spacer(Modifier.height(12.dp))
-                when (val st = state) {
-                    SettingsViewModel.Directory.Idle, SettingsViewModel.Directory.Loading -> {
-                        news.openwire.ui.home.SweepBar()
-                        Text(tr(R.string.dir_loading), style = sans(12.sp), color = g.textSecondary, modifier = Modifier.padding(top = 8.dp))
-                    }
-                    SettingsViewModel.Directory.Failed -> Text(tr(R.string.dir_failed), style = sans(12.sp, lineHeight = 18.sp), color = g.textSecondary)
-                    is SettingsViewModel.Directory.Ready -> {
-                        // Results scroll within the card.
-                        Column(
-                            Modifier.fillMaxWidth().heightIn(max = 380.dp).clip(Corner(14.dp)).background(g.chipFill.copy(alpha = g.chipFill.alpha / 2))
-                                .verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp),
-                        ) {
-                            st.sections.forEach { (sec, outlets) ->
-                                Text(sectionLabel(sec, app).uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
-                                outlets.forEach { o ->
-                                    val have = remember(s.customFeeds, o) { vm.hasOutlet(o.domain) }
-                                    val sel = picked.any { it.domain == o.domain && it.section == o.section }
-                                    Row(
-                                        Modifier.fillMaxWidth().clip(Corner(10.dp))
-                                            .clickable(enabled = !have) { if (sel) picked.removeAll { it.domain == o.domain && it.section == o.section } else picked.add(o) }
-                                            .padding(vertical = 7.dp, horizontal = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        SourceLogo(o.domain, o.name, size = 22.dp)
-                                        Spacer(Modifier.width(10.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(o.name, style = sans(13.sp, FontWeight.Medium), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(
-                                                if (have) tr(R.string.dir_added) else "${o.domain} · " + if (o.stories == 1) tr(R.string.dir_story_one) else tr(R.string.dir_stories, o.stories),
-                                                style = sans(11.sp), color = g.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                            )
-                                        }
-                                        if (have) Icon(Icons.Filled.Check, null, tint = Emerald400, modifier = Modifier.size(18.dp)) else CheckDot(sel)
-                                    }
-                                }
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Text(tr(R.string.by_country_weave_hint), style = sans(11.sp, lineHeight = 16.sp), color = g.textSecondary)
-                        Spacer(Modifier.height(8.dp))
-                        PrimaryButton(tr(R.string.add_selected, picked.size)) { if (picked.isNotEmpty()) onAdd() }
-                    }
-                }
-            }
-        }
+    val lib by vm.library.collectAsState()
+    if (browsing) CountryOutletsSheet(vm, already = lib.map { it.domain.lowercase() }.toSet() + picked.map { it.domain.lowercase() }, onDismiss = { browsing = false }) { list ->
+        list.forEach { o -> if (picked.none { it.domain == o.domain }) picked.add(o) }
+        browsing = false
     }
 }
 
@@ -2392,7 +2531,7 @@ private fun AddToSectionDialog(vm: SettingsViewModel, category: String, onDismis
             Spacer(Modifier.height(12.dp))
             Text(tr(R.string.src_search_web).uppercase(), style = mono(11.sp, FontWeight.SemiBold, 0.14.em), color = g.textSecondary)
             Spacer(Modifier.height(8.dp))
-            Field(tr(R.string.search_sources), q, { q = it }, placeholder = tr(R.string.find_sources_eg))
+            Field(tr(R.string.search_outlets), q, { q = it }, placeholder = tr(R.string.find_sources_eg))
             if (searching) Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = g.accent)
                 Spacer(Modifier.width(8.dp))

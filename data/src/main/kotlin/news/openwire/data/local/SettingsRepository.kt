@@ -99,6 +99,7 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
         val opinionMuted: Set<String> = emptySet(),
         val alerts: news.openwire.domain.alerts.AlertPrefs = news.openwire.domain.alerts.AlertPrefs(),
         val removedSources: Set<String> = emptySet(),
+        val sourceTopics: Map<String, List<String>> = emptyMap(),
     ) {
         fun toSettings() = UserSettings(
             edition = LocalEdition(city, region, country),
@@ -113,6 +114,7 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             realtimeAlerts = realtimeAlerts,
             alerts = alerts,
             removedSources = removedSources,
+            sourceTopics = sourceTopics,
             customTopics = customTopics.map { Topic(it.id, it.label, liveUrl = it.liveUrl, liveOnly = true, keywords = it.keywords, sources = it.sources, isCustom = true) },
             hiddenTopics = hiddenTopics,
             topicOrder = topicOrder,
@@ -165,6 +167,7 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
                 s.opinionMuted,
                 s.alerts,
                 s.removedSources,
+                s.sourceTopics,
             )
         }
     }

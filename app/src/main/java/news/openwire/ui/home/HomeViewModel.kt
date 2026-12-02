@@ -222,7 +222,7 @@ class HomeViewModel(
     }
 
     private fun signature(t: Topic, s: UserSettings) =
-        listOf(t.liveUrl, t.snapshotFile, t.keywords, t.sources, s.customFeeds.filter { f -> t.id in f.topics || f.id in t.sources }.map { it.url to it.maxArticles }, s.disabledSources).toString()
+        listOf(t.liveUrl, t.snapshotFile, t.keywords, t.sources, s.customFeeds.filter { f -> t.id in f.topics || f.id in t.sources }.map { it.url to it.maxArticles }, s.disabledSources, s.sourceTopics.filterValues { t.id in it }.keys).toString()
 
     fun selectTopic(index: Int) {
         val t = topics.getOrNull(index) ?: return

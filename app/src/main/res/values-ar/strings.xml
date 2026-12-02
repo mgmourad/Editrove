@@ -189,7 +189,7 @@
     <string name="popular_topics">مواضيع شائعة</string>
     <string name="topic_name">اسم الموضوع</string>
     <string name="topic_name_eg">مثال: الشرق الأوسط</string>
-    <string name="keywords_field">كلمات مفتاحية (مفصولة بفواصل)</string>
+    <string name="keywords_field">الكلمات المفتاحية</string>
     <string name="keywords_eg">مثال: إيران، إسرائيل، لبنان، اليمن</string>
     <string name="ideas_loading">جارٍ قراءة أحدث عناوين ”%1$s“…</string>
     <string name="ideas_found">من عناوين اليوم عن ”%1$s“. اضغط للإضافة:</string>

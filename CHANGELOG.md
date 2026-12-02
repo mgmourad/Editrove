@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 0.9.8
+### 0.9.8.1
 
 **Topics own their sources.** A source now records the topics it feeds, and every screen reads that one link: a topic's page lists its sources, the Sources page groups sources by topic, and a source's card shows its topics. Topics' old source lists move over automatically.
 

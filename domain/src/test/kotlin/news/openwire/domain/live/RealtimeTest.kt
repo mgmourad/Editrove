@@ -53,10 +53,13 @@ class RealtimeTest {
     }
 
     @Test
-    fun everyNewsroomIsWatchedChosenOnesFirst() {
-        val keys = Jetstream.watched(setOf("cnn"), "fr").map { it.key }
-        assertTrue(keys.containsAll(listOf("ap", "reuters", "afp", "cnn", "france24", "lemonde", "franceinfo", "spiegel")))
-        assertTrue(keys.size == Jetstream.NEWSROOMS.size)
-        assertTrue(keys.indexOf("cnn") < keys.indexOf("spiegel"))
+    fun onlyNewsroomsInTheReadersLanguagesAreWatched() {
+        val english = Jetstream.watched(setOf("cnn"), setOf("en")).map { it.key }
+        assertTrue(english.containsAll(listOf("ap", "reuters", "afp", "cnn", "nyt")))
+        assertTrue(english.none { it in listOf("elpais", "lemonde", "franceinfo", "france24", "spiegel") })
+        assertTrue(english.first() == "cnn")
+        val french = Jetstream.watched(emptySet(), setOf("en", "fr")).map { it.key }
+        assertTrue(french.containsAll(listOf("ap", "lemonde", "france24")))
+        assertTrue("elpais" !in french)
     }
 }

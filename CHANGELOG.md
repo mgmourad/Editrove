@@ -11,11 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 **The movable split.** Unfolded, the divider between the news and the story can be dragged to give either more room (the most-asked-for change after launch).
 
-- **Drag the divider**, a floating glass pill: it settles at ⅓, ½ or ⅔, or on the hinge where the phone reports one. Each mark has its own feel: a light tick at a third, a firmer click at half, a soft thud on the hinge. The pill stretches with the speed of your drag, resists as you pull it toward an edge, and lands with a little bounce. While it moves, both sides go to haze with the masthead on one and the story's headline on the other, and small detents pop in where it can settle (the one it would land on swells and names itself).
+- **Drag the divider**, a floating glass pill: it settles at ⅓, ½ or ⅔, or on the hinge where the phone reports one. Each mark has its own feel: a light tick at a third, a firmer click at half, a soft thud on the hinge. The pill stretches with the speed of your drag, resists as you pull it toward an edge, and lands with a little bounce. While it moves, both sides go to haze with the masthead on one and the story's headline on the other, and rows of softly pulsing detents pop in above and below the middle where it can settle (the one it would land on swells and names itself).
 - **Drag it to an edge for Full view** (a double knock tells you letting go will switch). In Full view, a thin grip at the screen's edge taps or drags back to the split, where you left it.
 - **Tap the pill** for a tray of glyphs that stretches out of it: swap the news and the story, turn the split (side by side or stacked), half and half, or Full view. TalkBack can do all of it from the divider's actions.
 - **Split direction** (Settings › Appearance): Automatic, Side by side, or Stacked (news above, story below). Automatic stacks only on a clearly tall screen. The position is remembered for each direction, and kept in Backup & Restore.
 - **The news follows its width:** headline rows with a small photo when narrow, two columns as before, three or four when wide.
+- **Alerts in your languages only:** real-time breaking alerts no longer watch newsrooms writing in languages you don't read (EL PAÍS, Le Monde, DER SPIEGEL… for an English reader), and breaking and topic alerts skip headlines clearly in another language. Your languages are English, Editrove's, your edition's and your topics'.
 - **Swing icon:** a bolder, brighter ET with a soft glow, and EDITROVE sized to sit inside the icon's border on Samsung phones.
 
 ### 0.9.8.1

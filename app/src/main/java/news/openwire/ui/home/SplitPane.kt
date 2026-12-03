@@ -15,6 +15,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -68,6 +69,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -254,7 +256,7 @@ private val PILL_LEN = 60.dp
 private val PILL_THICK = 14.dp
 
 /** The strip a finger can take the divider by. */
-private val TOUCH = 44.dp
+private val TOUCH = 52.dp
 
 private val pillShape @Composable get() = if (Glass.paper) RectangleShape else RoundedCornerShape(50)
 
@@ -341,46 +343,72 @@ fun SplitDragOverlay(
     Pane({ at(0f) }, { at(drag.first.floatValue) }, news = newsFirst)
     Pane({ at(drag.first.floatValue) }, { at(1f) }, news = !newsFirst)
 
-    // Detents on the pill's track: small glass dots; the one it would settle on swells into an accent capsule.
+    // Detents: a row of dots above the panes' middle and a mirrored row below it, clear of the
+    // masthead and the headline. Each pulses with soft rings; the one it would settle on swells
+    // into an accent capsule, and the lower one names itself.
     val paper = Glass.paper
+    val pulse by androidx.compose.animation.core.rememberInfiniteTransition(label = "detentPulse").animateFloat(
+        0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(tween(1800, easing = androidx.compose.animation.core.LinearEasing)),
+        label = "detentRing",
+    )
+    val ringBase = Glass.textPrimary
+    val ringLit = Glass.accent
+    val density = LocalDensity.current
+    // How far each row sits from the middle: past the panes' content, but on screen.
+    val rowPx = with(density) { minOf((if (vertical) 200.dp else 150.dp).toPx(), crossPx / 2f - 36.dp.toPx()).coerceAtLeast(0f) }
     points.forEachIndexed { i, p ->
         val lit = !edge && magnet == p
         val swell by animateFloatAsState(if (lit) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 520f), label = "detent")
         val len = 8.dp + 18.dp * swell
         val thick = 8.dp + 2.dp * swell
-        Box(
-            Modifier
-                .offset {
-                    val c = pillCentre(vertical, at(p), cross, crossPx)
-                    val r = 20.dp.roundToPx()
-                    IntOffset(c.x - r, c.y - r)
-                }
-                .size(40.dp)
-                .graphicsLayer { val s = pops[i].value; scaleX = s; scaleY = s; alpha = shown },
-            contentAlignment = Alignment.Center,
-        ) {
+        for (side in intArrayOf(-1, 1)) {
             Box(
                 Modifier
-                    .size(if (vertical) len else thick, if (vertical) thick else len)
-                    .clip(if (paper) RectangleShape else CircleShape.takeIf { swell < 0.01f } ?: RoundedCornerShape(50))
-                    .background(if (swell > 0.01f) Glass.accent.copy(alpha = 0.4f + 0.6f * swell) else Glass.textPrimary.copy(alpha = 0.34f))
-                    .border(1.dp, if (swell > 0.01f) Glass.accent else Glass.hairline, if (paper) RectangleShape else RoundedCornerShape(50)),
-            )
+                    .offset {
+                        val c = pillCentre(vertical, at(p), cross, crossPx)
+                        val r = 20.dp.roundToPx()
+                        val d = (rowPx * side).roundToInt()
+                        if (vertical) IntOffset(c.x + d - r, c.y - r) else IntOffset(c.x - r, c.y + d - r)
+                    }
+                    .size(40.dp)
+                    .graphicsLayer { val sc = pops[i].value; scaleX = sc; scaleY = sc; alpha = shown }
+                    .drawBehind {
+                        // Two rings, half a beat apart, each spreading out and fading; staggered along the row.
+                        for (k in 0..1) {
+                            val t = (pulse + i * 0.17f + k * 0.5f) % 1f
+                            drawCircle(
+                                (if (lit) ringLit else ringBase).copy(alpha = (1f - t) * (if (lit) 0.7f else 0.4f)),
+                                radius = 4.dp.toPx() + 14.dp.toPx() * t,
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()),
+                            )
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    Modifier
+                        .size(if (vertical) len else thick, if (vertical) thick else len)
+                        .clip(if (paper) RectangleShape else RoundedCornerShape(50))
+                        .background(if (swell > 0.01f) Glass.accent.copy(alpha = 0.4f + 0.6f * swell) else Glass.textPrimary.copy(alpha = 0.4f))
+                        .border(1.dp, if (swell > 0.01f) Glass.accent else Glass.hairline, if (paper) RectangleShape else RoundedCornerShape(50)),
+                )
+            }
         }
-        // Its name, just past the pill's end, while it's lit.
+        // Its name, just past the lower dot, while it's lit.
         if (swell > 0.01f) {
             val label = if (hinge != null && p == hinge) tr(R.string.split_hinge) else SHARE_LABELS[p] ?: ""
             Box(
                 Modifier
                     .offset {
                         val c = pillCentre(vertical, at(p), cross, crossPx)
-                        val past = 80.dp.roundToPx()
-                        if (vertical) IntOffset(c.x + past - 40.dp.roundToPx(), c.y - 14.dp.roundToPx())
+                        val past = (rowPx + 30.dp.toPx()).roundToInt()
+                        if (vertical) IntOffset(c.x + past, c.y - 14.dp.roundToPx())
                         else IntOffset(c.x - 40.dp.roundToPx(), c.y + past - 14.dp.roundToPx())
                     }
                     .size(80.dp, 28.dp)
-                    .graphicsLayer { alpha = swell.coerceIn(0f, 1f) * shown; val s = 0.7f + 0.3f * swell; scaleX = s; scaleY = s },
-                contentAlignment = Alignment.Center,
+                    .graphicsLayer { alpha = swell.coerceIn(0f, 1f) * shown; val sc = 0.7f + 0.3f * swell; scaleX = sc; scaleY = sc },
+                contentAlignment = if (vertical) Alignment.CenterStart else Alignment.Center,
             ) {
                 Text(
                     label, maxLines = 1, style = mono(11.sp), color = Glass.onAccent,
@@ -540,6 +568,9 @@ fun SplitHandle(
                     }
                 },
             )
+            // A tap anywhere on the divider's strip opens the tray. Keyed on [drag]: swapping sides or
+            // turning the split gives a new one, and a handler left holding the old one would do nothing.
+            .pointerInput(drag) { detectTapGestures(onTap = { haptics.grab(); drag.tray = !drag.tray }) }
             .semantics {
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(position.floatValue, 0f..1f, steps = 0)
@@ -556,13 +587,7 @@ fun SplitHandle(
             },
         contentAlignment = Alignment.Center,
     ) {
-        // The pill itself takes the tap (the rest of the strip is only for dragging).
-        Box(
-            Modifier
-                .size(if (vertical) 110.dp else TOUCH, if (vertical) TOUCH else 110.dp)
-                .pointerInput(Unit) { detectTapGestures(onTap = { toggleTray() }) },
-            contentAlignment = Alignment.Center,
-        ) { Pill(drag, vertical, lit, haze) }
+        Pill(drag, vertical, lit, haze)
     }
 
     SplitTray(
@@ -632,7 +657,7 @@ private fun SplitTray(drag: SplitDrag, vertical: Boolean, haze: HazeState?, cent
     }
     if (!open && k.value <= 0.001f) return
     BackHandler(enabled = open) { drag.tray = false }
-    if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { drag.tray = false } })
+    if (open) Box(Modifier.fillMaxSize().pointerInput(drag) { detectTapGestures { drag.tray = false } })
     val p = k.value
     val len: Dp = lerp(PILL_LEN * 1.3f, TRAY_ITEM * items.size + 12.dp, p)
     val thick: Dp = lerp(PILL_THICK * 1.15f, TRAY_THICK, p.coerceAtMost(1.1f))

@@ -16,5 +16,6 @@
     <string name="split_story">Article</string>
     <string name="split_hinge">Charnière</string>
     <string name="split_release_full">Relâchez pour la vue complète</string>
-    <string name="split_hint">Faites glisser la ligne entre les actualités et l’article pour les redimensionner ; jusqu’au bord pour la vue complète. Touchez-la deux fois pour moitié-moitié, appuyez longuement pour échanger les côtés.</string>
+    <string name="split_options">Options du séparateur</string>
+    <string name="split_hint">Faites glisser la poignée entre les actualités et l’article pour les redimensionner ; jusqu’au bord pour la vue complète. Touchez-la pour échanger les côtés, tourner la division, passer en moitié-moitié ou ouvrir la vue complète.</string>
 </resources>

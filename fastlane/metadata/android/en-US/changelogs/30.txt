@@ -1,7 +1,7 @@
 Editrove 0.9.9 — The movable split
-• Unfolded, drag the line between the news and the story: it settles at ⅓, ½, ⅔ or the hinge, each with its own feel, with haze and guides while it moves.
+• Unfolded, drag the glass pill between the news and the story: it stretches, settles at ⅓, ½, ⅔ or the hinge with its own feel, and lands with a bounce.
 • Drag it to an edge for Full view; a grip at the screen edge brings the split back.
-• Double-tap for half and half; long-press to swap sides.
+• Tap the pill for swap sides, turn the split, half and half or Full view.
 • Split direction: Automatic, Side by side or Stacked.
 • A narrow feed shows compact headline rows; a wide one, three or four columns.
 • Swing icon: a bolder, brighter ET that fits inside the icon border.

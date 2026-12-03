@@ -11,37 +11,48 @@ import android.os.VibratorManager
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.View
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.HorizontalSplit
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.SwapVert
+import androidx.compose.material.icons.rounded.VerticalSplit
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -53,18 +64,23 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
@@ -74,9 +90,12 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
@@ -84,13 +103,17 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import news.openwire.R
+import news.openwire.domain.layout.SplitDirection
 import news.openwire.domain.layout.SplitLayout
 import news.openwire.i18n.tr
 import news.openwire.ui.theme.Glass
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 private tailrec fun Context.activity(): Activity? = when (this) {
@@ -122,6 +145,12 @@ fun rememberHinge(): Hinge? {
 class SplitDrag(initial: Float) {
     val first: MutableFloatState = mutableFloatStateOf(initial)
     var dragging by mutableStateOf(false)
+
+    /** The pill's give: above 0 it runs longer and thinner (a fast drag, a pull at an edge); below 0 it squashes (the bounce as it lands). */
+    val stretch: MutableFloatState = mutableFloatStateOf(0f)
+
+    /** The tray of actions that opens from the pill when it's tapped. */
+    var tray by mutableStateOf(false)
 }
 
 /**
@@ -220,12 +249,28 @@ private fun Modifier.band(vertical: Boolean, cross: Int, from: () -> Float, to: 
 
 private val SHARE_LABELS = mapOf(SplitLayout.THIRD to "⅓", SplitLayout.HALF to "½", SplitLayout.TWO_THIRDS to "⅔")
 
+/** The pill at rest: its length along the divider and its thickness across it. */
+private val PILL_LEN = 60.dp
+private val PILL_THICK = 14.dp
+
+/** The strip a finger can take the divider by. */
+private val TOUCH = 44.dp
+
+private val pillShape @Composable get() = if (Glass.paper) RectangleShape else RoundedCornerShape(50)
+
+/** Where the pill's centre is: on the divider, halfway across the split area. */
+private fun Density.pillCentre(vertical: Boolean, at: Float, cross: Int, crossPx: Float): IntOffset {
+    val mid = (cross + crossPx / 2f).roundToInt()
+    return if (vertical) IntOffset(mid, at.roundToInt()) else IntOffset(at.roundToInt(), mid)
+}
+
 /**
  * While the divider moves: both panes go to haze with what they hold on top (the masthead on the
- * news side, the story's headline on the other), and thin guides mark where it can settle. The
- * guide it would settle on lights up; past an edge, the whole split says Full view.
+ * news side, the story's headline on the other), and small detents pop in along the pill's track
+ * where it can settle. The one it would settle on swells into the accent and names itself; past
+ * an edge, the whole split says Full view.
  * [start] is where the split area begins along its axis (after the rail when side by side),
- * [cross] where it begins across it (the rail's width when stacked).
+ * [cross] where it begins across it (the rail's width when stacked), [crossPx] its size across.
  */
 @Composable
 fun SplitDragOverlay(
@@ -234,14 +279,26 @@ fun SplitDragOverlay(
     vertical: Boolean,
     start: Float,
     cross: Int,
+    crossPx: Float,
     areaPx: Float,
     hinge: Float?,
     newsFirst: Boolean,
     headline: String?,
 ) {
     val shown by animateFloatAsState(if (drag.dragging) 1f else 0f, tween(if (drag.dragging) 160 else 260), label = "splitHaze")
+    val points = remember(hinge) { SplitLayout.snapPoints(hinge) }
+    // The detents pop in one after another as the finger takes the divider, and fold away together.
+    val pops = remember(points.size) { List(points.size) { Animatable(0f) } }
+    LaunchedEffect(drag.dragging, pops) {
+        pops.forEachIndexed { i, a ->
+            launch {
+                if (drag.dragging) { delay(45L * i); a.animateTo(1f, spring(dampingRatio = 0.42f, stiffness = 520f)) }
+                else a.animateTo(0f, tween(150))
+            }
+        }
+    }
     if (shown == 0f) return
-    // Derived, so the overlay recomposes only when the lit guide or the edge state changes.
+    // Derived, so the overlay recomposes only when the lit detent or the edge state changes.
     val magnet by remember(hinge) { derivedStateOf { SplitLayout.magnet(drag.first.floatValue, hinge) } }
     val edge by remember { derivedStateOf { SplitLayout.inEdge(drag.first.floatValue) } }
     val at = { p: Float -> start + areaPx * p }
@@ -258,74 +315,91 @@ fun SplitDragOverlay(
             contentAlignment = Alignment.Center,
         ) {
             // A pane squeezed narrow (or short) shows just its haze; past an edge, the panes step back for the prompt.
-            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (maxWidth >= 150.dp && (!vertical || maxHeight >= 110.dp)) Column(
-                Modifier.graphicsLayer { alpha = shown * (if (edge) 0.25f else 1f); val s = 0.94f + 0.06f * shown; scaleX = s; scaleY = s }.padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (news) {
-                    BrandLogo(Modifier.widthIn(max = 180.dp).fillMaxWidth(0.6f))
-                    Caption(tr(R.string.split_news))
-                } else {
-                    Caption(tr(R.string.split_story))
-                    headline?.let {
-                        Text(
-                            it, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                            style = serif(19.sp, lineHeight = 24.sp), color = Glass.textPrimary,
-                            modifier = Modifier.widthIn(max = 320.dp),
-                        )
+            BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                if (maxWidth >= 150.dp && (!vertical || maxHeight >= 110.dp)) Column(
+                    Modifier.graphicsLayer { alpha = shown * (if (edge) 0.25f else 1f); val s = 0.94f + 0.06f * shown; scaleX = s; scaleY = s }.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (news) {
+                        BrandLogo(Modifier.widthIn(max = 180.dp).fillMaxWidth(0.6f))
+                        Caption(tr(R.string.split_news))
+                    } else {
+                        Caption(tr(R.string.split_story))
+                        headline?.let {
+                            Text(
+                                it, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                                style = serif(19.sp, lineHeight = 24.sp), color = Glass.textPrimary,
+                                modifier = Modifier.widthIn(max = 320.dp),
+                            )
+                        }
                     }
                 }
-            }
             }
         }
     }
     Pane({ at(0f) }, { at(drag.first.floatValue) }, news = newsFirst)
     Pane({ at(drag.first.floatValue) }, { at(1f) }, news = !newsFirst)
 
-    // Guides at each snap point; the one it would settle on lights up.
-    val shape = if (Glass.paper) RectangleShape else RoundedCornerShape(50)
-    SplitLayout.snapPoints(hinge).forEach { p ->
+    // Detents on the pill's track: small glass dots; the one it would settle on swells into an accent capsule.
+    val paper = Glass.paper
+    points.forEachIndexed { i, p ->
         val lit = !edge && magnet == p
-        val line = if (lit) Glass.accent else Glass.textPrimary.copy(alpha = 0.22f)
-        val thick = if (lit) 2.dp else 1.dp
-        Box(
-            Modifier.band(vertical, cross, { at(p) - 1f }, { at(p) + 1f }).graphicsLayer { alpha = shown },
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(if (vertical) Modifier.fillMaxWidth().height(thick).background(line) else Modifier.fillMaxHeight().width(thick).background(line))
-        }
-        val label = if (hinge != null && p == hinge) tr(R.string.split_hinge) else SHARE_LABELS[p] ?: ""
+        val swell by animateFloatAsState(if (lit) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = 520f), label = "detent")
+        val len = 8.dp + 18.dp * swell
+        val thick = 8.dp + 2.dp * swell
         Box(
             Modifier
                 .offset {
-                    val c = at(p).roundToInt()
-                    if (vertical) IntOffset(cross + 16.dp.roundToPx(), c - 14.dp.roundToPx())
-                    else IntOffset(c - 40.dp.roundToPx(), 64.dp.roundToPx())
+                    val c = pillCentre(vertical, at(p), cross, crossPx)
+                    val r = 20.dp.roundToPx()
+                    IntOffset(c.x - r, c.y - r)
                 }
-                .width(80.dp)
-                .graphicsLayer { alpha = shown },
+                .size(40.dp)
+                .graphicsLayer { val s = pops[i].value; scaleX = s; scaleY = s; alpha = shown },
             contentAlignment = Alignment.Center,
         ) {
-            Text(
-                label, maxLines = 1, style = mono(11.sp), color = if (lit) Glass.onAccent else Glass.textPrimary,
-                modifier = Modifier
-                    .clip(shape)
-                    .background(if (lit) Glass.accent else Glass.glassPill)
-                    .border(1.dp, if (lit) Glass.accent else Glass.hairline, shape)
-                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            Box(
+                Modifier
+                    .size(if (vertical) len else thick, if (vertical) thick else len)
+                    .clip(if (paper) RectangleShape else CircleShape.takeIf { swell < 0.01f } ?: RoundedCornerShape(50))
+                    .background(if (swell > 0.01f) Glass.accent.copy(alpha = 0.4f + 0.6f * swell) else Glass.textPrimary.copy(alpha = 0.34f))
+                    .border(1.dp, if (swell > 0.01f) Glass.accent else Glass.hairline, if (paper) RectangleShape else RoundedCornerShape(50)),
             )
+        }
+        // Its name, just past the pill's end, while it's lit.
+        if (swell > 0.01f) {
+            val label = if (hinge != null && p == hinge) tr(R.string.split_hinge) else SHARE_LABELS[p] ?: ""
+            Box(
+                Modifier
+                    .offset {
+                        val c = pillCentre(vertical, at(p), cross, crossPx)
+                        val past = 80.dp.roundToPx()
+                        if (vertical) IntOffset(c.x + past - 40.dp.roundToPx(), c.y - 14.dp.roundToPx())
+                        else IntOffset(c.x - 40.dp.roundToPx(), c.y + past - 14.dp.roundToPx())
+                    }
+                    .size(80.dp, 28.dp)
+                    .graphicsLayer { alpha = swell.coerceIn(0f, 1f) * shown; val s = 0.7f + 0.3f * swell; scaleX = s; scaleY = s },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    label, maxLines = 1, style = mono(11.sp), color = Glass.onAccent,
+                    modifier = Modifier.clip(pillShape).background(Glass.accent).padding(horizontal = 9.dp, vertical = 3.dp),
+                )
+            }
         }
     }
 
     // Past an edge: letting go opens Full view.
-    val full by animateFloatAsState(if (edge && drag.dragging) 1f else 0f, tween(180), label = "splitFull")
-    if (full > 0f) {
-        Box(Modifier.band(vertical, cross, { at(0f) }, { at(1f) }).graphicsLayer { alpha = full }, contentAlignment = Alignment.Center) {
+    val full by animateFloatAsState(if (edge && drag.dragging) 1f else 0f, spring(dampingRatio = 0.6f, stiffness = 600f), label = "splitFull")
+    if (full > 0.01f) {
+        Box(
+            Modifier.band(vertical, cross, { at(0f) }, { at(1f) }).graphicsLayer { alpha = full.coerceIn(0f, 1f); val s = 0.85f + 0.15f * full; scaleX = s; scaleY = s },
+            contentAlignment = Alignment.Center,
+        ) {
             Text(
                 tr(R.string.split_release_full), style = sans(15.sp), color = Glass.onAccent,
-                modifier = Modifier.clip(shape).background(Glass.accent).padding(horizontal = 18.dp, vertical = 10.dp),
+                modifier = Modifier.clip(pillShape).background(Glass.accent).padding(horizontal = 18.dp, vertical = 10.dp),
             )
         }
     }
@@ -336,48 +410,92 @@ private fun Caption(text: String) {
     Text(text.uppercase(), style = mono(12.sp), color = Glass.textSecondary, maxLines = 1, softWrap = false)
 }
 
+/** What the finger is doing to the divider (kept out of state: it changes every frame and nothing draws it directly). */
+private class DragTrack {
+    /** Where the finger would put the divider, before the edges resist. */
+    var raw = 0f
+    var lastNs = 0L
+    var glide: Job? = null
+    var wobble: Job? = null
+}
+
 /**
- * The split view's divider: drag to resize (settles at ⅓, ½, ⅔ or the hinge), double-tap for
- * half and half, long-press for more, drag to either edge for Full view. It moves the first
- * pane's share in [drag] (read by the panes at layout); [onSettle] saves where it came to rest.
+ * The split view's divider: a floating glass pill, no line. Drag it to resize (it stretches with
+ * the speed of the drag, resists past the edge marks, and lands on ⅓, ½, ⅔ or the hinge with a
+ * little bounce); drag it to either edge for Full view. Tap it for a tray of glyphs: swap sides,
+ * turn the split, half and half, Full view. It moves the first pane's share in [drag] (read by
+ * the panes at layout); [onSettle] saves where it came to rest. Placed like [SplitDragOverlay].
  */
 @Composable
 fun SplitHandle(
     drag: SplitDrag,
+    haze: HazeState?,
     vertical: Boolean,
+    start: Float,
+    cross: Int,
+    crossPx: Float,
     areaPx: Float,
     hinge: Float?,
     onSettle: (Float) -> Unit,
     onFullView: () -> Unit,
     onSwap: () -> Unit,
-    modifier: Modifier = Modifier,
+    onDirection: (SplitDirection) -> Unit,
 ) {
     val haptics = rememberSplitHaptics()
     val scope = rememberCoroutineScope()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val pxPerDp = LocalDensity.current.density
     val settle by rememberUpdatedState(onSettle)
     val full by rememberUpdatedState(onFullView)
     val swap by rememberUpdatedState(onSwap)
+    val turn by rememberUpdatedState(onDirection)
     val hingeNow by rememberUpdatedState(hinge)
     val area by rememberUpdatedState(areaPx)
-    var menu by remember { mutableStateOf(false) }
     val position = drag.first
+    val track = remember { DragTrack() }
 
-    fun glide(to: Float) = scope.launch {
-        animate(position.floatValue, to, animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f)) { v, _ -> position.floatValue = v }
+    /** The pill wobbles back to its shape: a negative [velocity] squashes it first. */
+    fun bounce(velocity: Float) {
+        track.wobble?.cancel()
+        track.wobble = scope.launch {
+            animate(drag.stretch.floatValue, 0f, initialVelocity = velocity, animationSpec = spring(dampingRatio = 0.3f, stiffness = 280f)) { v, _ ->
+                drag.stretch.floatValue = v
+            }
+        }
     }
-    // Saved once it has come to rest (the saved value then matches what is on screen).
-    fun moveTo(to: Float) { glide(to).invokeOnCompletion { settle(to) } }
+    // Springs a little past the point and back; saved once it has come to rest (the saved value then matches the screen).
+    fun moveTo(to: Float) {
+        track.glide?.cancel()
+        track.glide = scope.launch {
+            animate(position.floatValue, to, animationSpec = spring(dampingRatio = 0.62f, stiffness = 380f)) { v, _ -> position.floatValue = v }
+        }.also { job -> job.invokeOnCompletion { if (it == null) { bounce(-2.5f); settle(to) } } }
+    }
+
+    // While held, the stretch eases off as the finger slows, but holds while the divider is pulled into an edge.
+    LaunchedEffect(drag.dragging) {
+        if (!drag.dragging) return@LaunchedEffect
+        while (true) {
+            withFrameNanos { }
+            drag.stretch.floatValue = maxOf(drag.stretch.floatValue * 0.86f, SplitLayout.edgePull(position.floatValue))
+        }
+    }
 
     val dragState = rememberDraggableState { delta ->
         if (area <= 0f) return@rememberDraggableState
+        val now = System.nanoTime()
+        val ms = ((now - track.lastNs) / 1_000_000f).coerceIn(4f, 64f)
+        track.lastNs = now
+        track.raw = (track.raw + delta / area).coerceIn(-0.5f, 1.5f)
         val from = position.floatValue
-        val to = SplitLayout.clampDrag(from + delta / area)
+        val to = SplitLayout.rubber(track.raw)
         SplitLayout.crossed(from, to, hingeNow)?.let { p ->
             val entering = (p == SplitLayout.EDGE && to < from) || (p == 1f - SplitLayout.EDGE && to > from)
             haptics.mark(SplitLayout.markOf(p, hingeNow), entering)
         }
         position.floatValue = to
+        // About 2dp a millisecond is a brisk drag: the pill at full stretch.
+        val speed = (abs(delta) / pxPerDp / ms / 2f).coerceIn(0f, 1f)
+        drag.stretch.floatValue = maxOf(drag.stretch.floatValue, speed, SplitLayout.edgePull(to))
     }
     val steps = SplitLayout.snapPoints(hinge)
     val widenFirst = tr(R.string.split_widen_feed)
@@ -385,88 +503,174 @@ fun SplitHandle(
     val reset = tr(R.string.split_reset)
     val fullView = tr(R.string.split_full_view)
     val swapLabel = tr(R.string.split_swap)
+    val turnLabel = tr(if (vertical) R.string.split_dir_side else R.string.split_dir_stacked)
     val label = tr(R.string.split_handle)
-    // Read through derived state, so the handle redraws when the lit guide changes, not every frame.
+    val options = tr(R.string.split_options)
+    // Read through derived state, so the pill redraws when it nears a detent, not every frame.
     val near by remember(hinge) { derivedStateOf { SplitLayout.magnet(position.floatValue, hinge) } }
-    val magnet = if (drag.dragging) near else null
+    val lit = drag.dragging && near != null
+
+    fun toggleTray() { haptics.grab(); drag.tray = !drag.tray }
 
     Box(
-        modifier
-            .then(if (vertical) Modifier.fillMaxWidth().height(40.dp) else Modifier.width(40.dp).fillMaxHeight())
+        Modifier
+            .offset {
+                val at = (start + areaPx * position.floatValue - TOUCH.toPx() / 2f).roundToInt()
+                if (vertical) IntOffset(cross, at) else IntOffset(at, cross)
+            }
+            .layout { m, _ ->
+                val t = TOUCH.roundToPx(); val l = crossPx.roundToInt().coerceAtLeast(t)
+                val p = m.measure(Constraints.fixed(if (vertical) l else t, if (vertical) t else l))
+                layout(p.width, p.height) { p.place(0, 0) }
+            }
             .draggable(
                 dragState, if (vertical) Orientation.Vertical else Orientation.Horizontal, reverseDirection = rtl && !vertical,
-                onDragStarted = { drag.dragging = true; haptics.grab() },
+                onDragStarted = {
+                    drag.tray = false
+                    track.glide?.cancel(); track.wobble?.cancel()
+                    track.raw = position.floatValue; track.lastNs = System.nanoTime()
+                    drag.dragging = true
+                    haptics.grab()
+                },
                 onDragStopped = {
                     drag.dragging = false
                     when (val r = SplitLayout.release(position.floatValue, hingeNow)) {
-                        is SplitLayout.Release.Snap -> { haptics.settle(); moveTo(r.position) }
+                        is SplitLayout.Release.Snap -> { haptics.settle(); bounce(-4f); moveTo(r.position) }
                         SplitLayout.Release.FullView -> { haptics.fullView(); full() }
                     }
                 },
             )
-            .pointerInput(Unit) {
-                detectTapGestures(onDoubleTap = { haptics.mark(SplitLayout.Mark.HALF, false); moveTo(SplitLayout.nearest(SplitLayout.HALF, hingeNow)) })
-            }
-            // Long-press and let go without moving: the menu. (Pressing, pausing, then dragging
-            // just drags; the menu never takes the finger away from the divider.)
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    var moved = false
-                    while (true) {
-                        val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-                        if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true
-                        if (!c.pressed) {
-                            if (!moved && c.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) { haptics.grab(); menu = true }
-                            break
-                        }
-                    }
-                }
-            }
             .semantics {
                 contentDescription = label
                 progressBarRangeInfo = ProgressBarRangeInfo(position.floatValue, 0f..1f, steps = 0)
                 setProgress { v -> moveTo(SplitLayout.nearest(v, hingeNow)); true }
+                onClick(options) { toggleTray(); true }
                 customActions = listOf(
                     CustomAccessibilityAction(widenFirst) { steps.firstOrNull { it > position.floatValue + 0.01f }?.let(::moveTo) != null },
                     CustomAccessibilityAction(widenSecond) { steps.lastOrNull { it < position.floatValue - 0.01f }?.let(::moveTo) != null },
                     CustomAccessibilityAction(reset) { moveTo(SplitLayout.nearest(SplitLayout.HALF, hingeNow)); true },
                     CustomAccessibilityAction(swapLabel) { swap(); true },
+                    CustomAccessibilityAction(turnLabel) { turn(if (vertical) SplitDirection.SIDE_BY_SIDE else SplitDirection.STACKED); true },
                     CustomAccessibilityAction(fullView) { full(); true },
                 )
             },
         contentAlignment = Alignment.Center,
     ) {
-        val grip by animateDpAsState(if (drag.dragging) 72.dp else 44.dp, label = "grip")
-        val thick = if (drag.dragging) 8.dp else 6.dp
-        val gripColor = when {
-            magnet != null -> Glass.accent
-            drag.dragging -> Glass.textPrimary.copy(alpha = 0.8f)
-            else -> Glass.textPrimary.copy(alpha = if (Glass.paper) 0.6f else 0.38f)
-        }
-        if (Glass.paper) {
-            // Newspaper: the double column rule, with a small square grip.
-            if (vertical) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Glass.rule))
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Glass.rule))
-            } else Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Box(Modifier.width(1.dp).fillMaxHeight().background(Glass.rule))
-                Box(Modifier.width(1.dp).fillMaxHeight().background(Glass.rule))
+        // The pill itself takes the tap (the rest of the strip is only for dragging).
+        Box(
+            Modifier
+                .size(if (vertical) 110.dp else TOUCH, if (vertical) TOUCH else 110.dp)
+                .pointerInput(Unit) { detectTapGestures(onTap = { toggleTray() }) },
+            contentAlignment = Alignment.Center,
+        ) { Pill(drag, vertical, lit, haze) }
+    }
+
+    SplitTray(
+        drag = drag, vertical = vertical, haze = haze,
+        centre = { pillCentre(vertical, start + areaPx * position.floatValue, cross, crossPx) },
+        items = listOf(
+            TrayItem(swapLabel, if (vertical) Icons.Rounded.SwapVert else Icons.Rounded.SwapHoriz) { swap() },
+            TrayItem(turnLabel, if (vertical) Icons.Rounded.VerticalSplit else Icons.Rounded.HorizontalSplit) {
+                turn(if (vertical) SplitDirection.SIDE_BY_SIDE else SplitDirection.STACKED)
+            },
+            TrayItem(reset, text = "½") { moveTo(SplitLayout.nearest(SplitLayout.HALF, hingeNow)) },
+            TrayItem(fullView, Icons.Rounded.OpenInFull) { haptics.fullView(); full() },
+        ),
+        onPick = { haptics.settle() },
+    )
+}
+
+/**
+ * The divider's pill: a small capsule of frosted glass with three grip dots. It grows when held,
+ * stretches long and thin with a fast drag or a pull at an edge, squashes as it lands, and fills
+ * with the accent when it's about to settle. Its size is read at layout, so none of this recomposes.
+ */
+@Composable
+private fun Pill(drag: SplitDrag, vertical: Boolean, lit: Boolean, haze: HazeState?) {
+    val grow by animateFloatAsState(if (drag.dragging || drag.tray) 1f else 0f, spring(dampingRatio = 0.5f, stiffness = 600f), label = "pillGrow")
+    val fill by animateColorAsState(if (lit) Glass.accent else Color.Transparent, label = "pillFill")
+    val dot by animateColorAsState(if (lit) Glass.onAccent else Glass.textPrimary.copy(alpha = if (Glass.paper) 0.7f else 0.55f), label = "pillDot")
+    val shape = pillShape
+    Box(
+        Modifier
+            .layout { m, _ ->
+                val s = drag.stretch.floatValue
+                val len = (PILL_LEN.toPx() * (1f + 0.3f * grow) * (1f + 0.75f * s)).roundToInt().coerceAtLeast(1)
+                val th = (PILL_THICK.toPx() * (1f + 0.15f * grow) * (1f - 0.3f * s)).roundToInt().coerceAtLeast(1)
+                val w = if (vertical) len else th
+                val h = if (vertical) th else len
+                val p = m.measure(Constraints.fixed(w, h))
+                layout(w, h) { p.place(0, 0) }
             }
-            Box((if (vertical) Modifier.width(grip).height(8.dp) else Modifier.width(8.dp).height(grip)).background(gripColor))
-        } else {
-            // Editrove: the hairline, with a frosted pill on it.
-            Box(if (vertical) Modifier.fillMaxWidth().height(1.dp).background(Glass.hairline) else Modifier.width(1.dp).fillMaxHeight().background(Glass.hairline))
-            Box(
-                (if (vertical) Modifier.width(grip).height(thick) else Modifier.width(thick).height(grip))
-                    .clip(RoundedCornerShape(50)).background(gripColor),
-            )
+            .glassSurface(shape, Color.Transparent, elevation = 10.dp)
+            .then(if (haze != null) Modifier.frostedGlass(haze, 18.dp) else Modifier.background(Glass.glassPill))
+            .background(fill),
+        contentAlignment = Alignment.Center,
+    ) {
+        val grip = @Composable { repeat(3) { Box(Modifier.size(3.dp).clip(if (Glass.paper) RectangleShape else CircleShape).background(dot)) } }
+        if (vertical) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { grip() }
+        else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { grip() }
+    }
+}
+
+/** One glyph in the tray: an icon or a short text, and what it says to a screen reader. */
+private class TrayItem(val label: String, val icon: ImageVector? = null, val text: String? = null, val onClick: () -> Unit)
+
+private val TRAY_ITEM = 48.dp
+private val TRAY_THICK = 56.dp
+
+/**
+ * The pill's tray: it stretches out of the pill into a column of glyphs (a row when the split is
+ * stacked), which pop in one by one. A tap outside it, or Back, folds it away.
+ */
+@Composable
+private fun SplitTray(drag: SplitDrag, vertical: Boolean, haze: HazeState?, centre: Density.() -> IntOffset, items: List<TrayItem>, onPick: () -> Unit) {
+    val open = drag.tray
+    val k = remember { Animatable(0f) }
+    LaunchedEffect(open) {
+        k.animateTo(if (open) 1f else 0f, if (open) spring(dampingRatio = 0.55f, stiffness = 360f) else spring(dampingRatio = 1f, stiffness = 900f))
+    }
+    if (!open && k.value <= 0.001f) return
+    BackHandler(enabled = open) { drag.tray = false }
+    if (open) Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { drag.tray = false } })
+    val p = k.value
+    val len: Dp = lerp(PILL_LEN * 1.3f, TRAY_ITEM * items.size + 12.dp, p)
+    val thick: Dp = lerp(PILL_THICK * 1.15f, TRAY_THICK, p.coerceAtMost(1.1f))
+    val shape = if (Glass.paper) RectangleShape else RoundedCornerShape(50)
+    Box(
+        Modifier
+            .offset {
+                val c = centre()
+                val l = len.roundToPx(); val t = thick.roundToPx()
+                if (vertical) IntOffset(c.x - l / 2, c.y - t / 2) else IntOffset(c.x - t / 2, c.y - l / 2)
+            }
+            .size(if (vertical) len else thick, if (vertical) thick else len)
+            .glassSurface(shape, Color.Transparent, elevation = 18.dp)
+            .then(if (haze != null) Modifier.frostedGlass(haze, 24.dp) else Modifier.background(Glass.glassPill)),
+        contentAlignment = Alignment.Center,
+    ) {
+        val glyphs = @Composable {
+            items.forEachIndexed { i, item ->
+                val a = ((p - 0.25f - 0.12f * i) / 0.4f).coerceIn(0f, 1f)
+                Box(
+                    Modifier
+                        .size(TRAY_ITEM)
+                        .graphicsLayer { alpha = a; val s = 0.5f + 0.5f * a; scaleX = s; scaleY = s }
+                        .clip(if (Glass.paper) RectangleShape else CircleShape)
+                        .clickable(enabled = open, role = Role.Button, onClickLabel = item.label) {
+                            onPick(); drag.tray = false; item.onClick()
+                        }
+                        .semantics { contentDescription = item.label },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (item.icon != null) Icon(item.icon, contentDescription = null, tint = Glass.textPrimary, modifier = Modifier.size(22.dp))
+                    else Text(item.text.orEmpty(), style = serif(22.sp), color = Glass.textPrimary, maxLines = 1)
+                }
+            }
         }
-        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-            DropdownMenuItem(text = { Text(swapLabel) }, onClick = { menu = false; swap() })
-            DropdownMenuItem(text = { Text(reset) }, onClick = { menu = false; moveTo(SplitLayout.nearest(SplitLayout.HALF, hingeNow)) })
-            DropdownMenuItem(text = { Text(fullView) }, onClick = { menu = false; full() })
-        }
+        // Laid out at full size from the start and clipped by the growing glass, so nothing squeezes.
+        if (vertical) Row(Modifier.wrapContentSize(unbounded = true)) { glyphs() }
+        else Column(Modifier.wrapContentSize(unbounded = true)) { glyphs() }
     }
 }
 

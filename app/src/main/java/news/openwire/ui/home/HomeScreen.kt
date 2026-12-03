@@ -381,21 +381,22 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 StatusBarGlass(haze, Modifier.align(Alignment.TopCenter))
                 BottomFadeGlass(haze, 20.dp, Modifier.align(Alignment.BottomCenter))
                 if (!live) {
+                    val splitStart = if (stacked) 0f else railPx
+                    val splitCross = if (stacked) railPx.roundToInt() else 0
+                    val splitCrossPx = if (stacked) widthPx - railPx else heightPx
                     SplitDragOverlay(
                         drag = drag, haze = haze, vertical = stacked,
-                        start = if (stacked) 0f else railPx, cross = if (stacked) railPx.roundToInt() else 0,
+                        start = splitStart, cross = splitCross, crossPx = splitCrossPx,
                         areaPx = areaPx, hinge = hinge, newsFirst = newsFirst, headline = selected?.title,
                     )
                     SplitHandle(
-                        drag = drag, vertical = stacked, areaPx = areaPx, hinge = hinge,
+                        drag = drag, haze = haze, vertical = stacked,
+                        start = splitStart, cross = splitCross, crossPx = splitCrossPx,
+                        areaPx = areaPx, hinge = hinge,
                         onSettle = { first -> vm.setSplitPosition(dir, if (newsFirst) first else 1f - first) },
                         onFullView = { vm.toggleUnfoldedLayout() },
                         onSwap = { vm.swapSplit() },
-                        modifier = Modifier.offset {
-                            val at = (areaPx * drag.first.floatValue - 20.dp.toPx()).roundToInt()
-                            if (stacked) androidx.compose.ui.unit.IntOffset(railPx.roundToInt(), at)
-                            else androidx.compose.ui.unit.IntOffset(railPx.roundToInt() + at, 0)
-                        },
+                        onDirection = { vm.setSplitDirection(it) },
                     )
                 }
             } else {

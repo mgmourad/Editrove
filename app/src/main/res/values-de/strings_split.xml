@@ -16,5 +16,6 @@
     <string name="split_story">Artikel</string>
     <string name="split_hinge">Scharnier</string>
     <string name="split_release_full">Loslassen für Vollansicht</string>
-    <string name="split_hint">Ziehe die Linie zwischen Nachrichten und Artikel, um die Größe zu ändern; ziehe sie an den Rand für die Vollansicht. Doppeltippen teilt halb und halb, langes Drücken tauscht die Seiten.</string>
+    <string name="split_options">Trenner-Optionen</string>
+    <string name="split_hint">Ziehe den Griff zwischen Nachrichten und Artikel, um die Größe zu ändern; ziehe ihn an den Rand für die Vollansicht. Tippe darauf, um die Seiten zu tauschen, die Teilung zu drehen, halb und halb zu teilen oder die Vollansicht zu öffnen.</string>
 </resources>

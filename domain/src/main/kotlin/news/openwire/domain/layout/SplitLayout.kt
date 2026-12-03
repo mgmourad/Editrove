@@ -51,6 +51,25 @@ object SplitLayout {
 
     fun clampDrag(position: Float): Float = position.coerceIn(DRAG_MIN, DRAG_MAX)
 
+    /** Past the edge marks the divider gives only part of the finger's travel (a rubber band). */
+    const val RUBBER = 0.45f
+
+    /** Where the divider shows for the finger's [raw] position: free between the edge marks, resisting past them. */
+    fun rubber(raw: Float): Float = clampDrag(
+        when {
+            raw < EDGE -> EDGE - (EDGE - raw) * RUBBER
+            raw > 1f - EDGE -> 1f - EDGE + (raw - (1f - EDGE)) * RUBBER
+            else -> raw
+        },
+    )
+
+    /** How far into an edge's band the divider is pulled, 0 (not at all) to 1 (as far as it goes). */
+    fun edgePull(position: Float): Float = when {
+        position < EDGE -> (EDGE - position) / (EDGE - DRAG_MIN)
+        position > 1f - EDGE -> (position - (1f - EDGE)) / (DRAG_MAX - (1f - EDGE))
+        else -> 0f
+    }.coerceIn(0f, 1f)
+
     /** A stored position made safe (old or hand-edited values land on the nearest snap point). */
     fun sanitize(position: Float?): Float =
         if (position == null || position.isNaN() || position <= EDGE || position >= 1f - EDGE) HALF else position

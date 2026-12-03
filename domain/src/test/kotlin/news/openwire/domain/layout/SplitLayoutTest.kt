@@ -108,4 +108,13 @@ class SplitLayoutTest {
         assertNull(SplitLayout.magnet(0.08f))
         assertTrue(SplitLayout.inEdge(0.9f))
     }
+
+    @Test fun `past an edge mark the divider resists`() {
+        assertEquals(0.5f, SplitLayout.rubber(0.5f))
+        assertEquals(SplitLayout.EDGE - 0.1f * SplitLayout.RUBBER, SplitLayout.rubber(SplitLayout.EDGE - 0.1f), 1e-6f)
+        assertEquals(SplitLayout.DRAG_MAX, SplitLayout.rubber(2f))
+        assertTrue(SplitLayout.inEdge(SplitLayout.rubber(0.05f)))
+        assertEquals(0f, SplitLayout.edgePull(0.5f))
+        assertEquals(1f, SplitLayout.edgePull(SplitLayout.DRAG_MIN), 1e-6f)
+    }
 }

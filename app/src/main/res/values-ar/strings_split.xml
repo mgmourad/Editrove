@@ -16,5 +16,6 @@
     <string name="split_story">القصة</string>
     <string name="split_hinge">المفصل</string>
     <string name="split_release_full">اترك للعرض الكامل</string>
-    <string name="split_hint">اسحب الخط بين الأخبار والقصة لتغيير حجمهما، واسحبه إلى الحافة للعرض الكامل. انقر عليه مرتين للتقسيم مناصفةً، واضغط عليه مطولًا لتبديل الجانبين.</string>
+    <string name="split_options">خيارات الفاصل</string>
+    <string name="split_hint">اسحب الزر بين الأخبار والقصة لتغيير حجمهما، واسحبه إلى الحافة للعرض الكامل. انقر عليه لتبديل الجانبين أو تغيير اتجاه التقسيم أو التقسيم مناصفةً أو فتح العرض الكامل.</string>
 </resources>

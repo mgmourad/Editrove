@@ -16,5 +16,6 @@
     <string name="split_story">Historia</string>
     <string name="split_hinge">Bisagra</string>
     <string name="split_release_full">Suelta para la vista completa</string>
-    <string name="split_hint">Arrastra la línea entre las noticias y la historia para cambiar su tamaño; llévala a un borde para la vista completa. Tócala dos veces para mitad y mitad y mantenla pulsada para intercambiar los lados.</string>
+    <string name="split_options">Opciones del divisor</string>
+    <string name="split_hint">Arrastra el control entre las noticias y la historia para cambiar su tamaño; llévalo a un borde para la vista completa. Tócalo para intercambiar los lados, girar la división, dividir mitad y mitad o abrir la vista completa.</string>
 </resources>

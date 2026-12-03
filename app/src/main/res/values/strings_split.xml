@@ -16,5 +16,6 @@
     <string name="split_story">Story</string>
     <string name="split_hinge">Hinge</string>
     <string name="split_release_full">Let go for Full view</string>
-    <string name="split_hint">Drag the line between the news and the story to resize them; drag it to an edge for Full view. Double-tap it for half and half, long-press it to swap sides.</string>
+    <string name="split_options">Divider options</string>
+    <string name="split_hint">Drag the pill between the news and the story to resize them; drag it to an edge for Full view. Tap it to swap sides, turn the split, go half and half or open Full view.</string>
 </resources>

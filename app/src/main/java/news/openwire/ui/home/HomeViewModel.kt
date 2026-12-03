@@ -402,6 +402,9 @@ class HomeViewModel(
     /** The story on the other side (or on top when stacked). */
     fun swapSplit() = settingsRepo.update { it.copy(split = it.split.copy(swapped = !it.split.swapped)) }
 
+    /** Turn the split (side by side or stacked), from the divider's tray. */
+    fun setSplitDirection(d: news.openwire.domain.layout.SplitDirection) = settingsRepo.update { it.copy(split = it.split.copy(direction = d)) }
+
     private fun isStale(id: String) = System.currentTimeMillis() - (freshAt[id] ?: 0L) > STALE_MS
 
     /**

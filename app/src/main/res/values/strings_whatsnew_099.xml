@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- The 0.9.9 What's new slideshow (the movable split). -->
+<resources>
+    <string name="sn_k">New in 0.9.9</string>
+    <string name="sn_split_t">Move the divider</string>
+    <string name="sn_split_b">Unfolded, the news and the story now share the screen your way. A floating glass pill sits between them: drag it to give either side more room.</string>
+    <string name="sn_split_w">Unfolded · split view</string>
+    <string name="sn_drag_t">It lands where it should</string>
+    <string name="sn_drag_b">Let go and it settles at a third, half and half, two thirds or the hinge, each with its own vibration. Detents pulse while you drag; the one it will land on lights up.</string>
+    <string name="sn_rows_t">The news fits its width</string>
+    <string name="sn_rows_b">Narrow, the news turns into compact headline rows with a small photo. Wide, it spreads out to three or four columns.</string>
+    <string name="sn_tray_t">Tap the pill</string>
+    <string name="sn_tray_b">A tray of shortcuts stretches out of it: swap the news and the story, turn the split, go half and half, or open Full view.</string>
+    <string name="sn_tray_w">Tap the divider once</string>
+    <string name="sn_stacked_t">Side by side or stacked</string>
+    <string name="sn_stacked_b">Turn the split from the pill’s tray: news on top, story below. Each way remembers where you left the divider.</string>
+    <string name="sn_stacked_w">Or Settings › Appearance › Split direction</string>
+    <string name="sn_edge_t">Drag to an edge for Full view</string>
+    <string name="sn_edge_b">Pull the divider all the way to either side and let go: the news takes the whole screen. Tap or drag the grip at the screen’s edge to bring the split back, just as you left it.</string>
+    <string name="sn_more_t">Also in this update</string>
+    <string name="sn_more_b">Switching between split and Full view is animated, scrolling keeps up with 120 Hz screens, and alerts arrive only in the languages you read.</string>
+</resources>

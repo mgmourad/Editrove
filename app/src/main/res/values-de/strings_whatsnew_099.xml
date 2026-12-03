@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- The 0.9.9 What's new slideshow (the movable split). -->
+<resources>
+    <string name="sn_k">Neu in 0.9.9</string>
+    <string name="sn_split_t">Den Trenner verschieben</string>
+    <string name="sn_split_b">Aufgeklappt teilen sich Nachrichten und Artikel den Bildschirm jetzt so, wie du willst. Dazwischen schwebt ein Glas-Griff: Zieh ihn, um einer Seite mehr Platz zu geben.</string>
+    <string name="sn_split_w">Aufgeklappt · geteilte Ansicht</string>
+    <string name="sn_drag_t">Er rastet richtig ein</string>
+    <string name="sn_drag_b">Lass los, und er rastet bei einem Drittel, halb und halb, zwei Dritteln oder am Scharnier ein – jeweils mit eigener Vibration. Beim Ziehen pulsieren die Rastpunkte; der, an dem er landet, leuchtet auf.</string>
+    <string name="sn_rows_t">Die Nachrichten passen sich an</string>
+    <string name="sn_rows_b">Schmal werden die Nachrichten zu kompakten Schlagzeilen mit kleinem Foto. Breit verteilen sie sich auf drei oder vier Spalten.</string>
+    <string name="sn_tray_t">Tippe auf den Griff</string>
+    <string name="sn_tray_b">Eine Leiste mit Kurzbefehlen fährt heraus: Seiten tauschen, die Teilung drehen, halb und halb oder die Vollansicht öffnen.</string>
+    <string name="sn_tray_w">Einmal auf den Trenner tippen</string>
+    <string name="sn_stacked_t">Nebeneinander oder übereinander</string>
+    <string name="sn_stacked_b">Dreh die Teilung über die Leiste des Griffs: Nachrichten oben, Artikel unten. Jede Richtung merkt sich, wo du den Trenner gelassen hast.</string>
+    <string name="sn_stacked_w">Oder Einstellungen › Darstellung › Teilungsrichtung</string>
+    <string name="sn_edge_t">An den Rand ziehen für die Vollansicht</string>
+    <string name="sn_edge_b">Zieh den Trenner ganz an eine Seite und lass los: Die Nachrichten füllen den ganzen Bildschirm. Tippe auf den Griff am Bildschirmrand oder zieh ihn, um die geteilte Ansicht zurückzuholen – genau so, wie du sie verlassen hast.</string>
+    <string name="sn_more_t">Außerdem in diesem Update</string>
+    <string name="sn_more_b">Der Wechsel zwischen geteilter und Vollansicht ist animiert, das Scrollen hält mit 120-Hz-Bildschirmen mit, und Benachrichtigungen kommen nur noch in den Sprachen, die du liest.</string>
+</resources>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- The 0.9.9 What's new slideshow (the movable split). -->
+<resources>
+    <string name="sn_k">جديد في 0.9.9</string>
+    <string name="sn_split_t">حرّك الفاصل</string>
+    <string name="sn_split_b">عند فتح الشاشة، تتقاسم الأخبار والقصة الشاشة كما تريد. بينهما زر زجاجي عائم: اسحبه لتمنح أيًّا من الجانبين مساحة أكبر.</string>
+    <string name="sn_split_w">الشاشة مفتوحة · العرض المقسّم</string>
+    <string name="sn_drag_t">يستقر حيث ينبغي</string>
+    <string name="sn_drag_b">أفلته فيستقر عند الثلث أو المنتصف أو الثلثين أو عند المفصل، ولكلٍّ منها اهتزازه الخاص. تنبض نقاط التوقف أثناء السحب، وتضيء النقطة التي سيستقر عندها.</string>
+    <string name="sn_rows_t">الأخبار تتكيف مع عرضها</string>
+    <string name="sn_rows_b">حين يضيق العمود تصبح الأخبار صفوفًا مختصرة من العناوين مع صورة صغيرة، وحين يتسع تنتشر على ثلاثة أعمدة أو أربعة.</string>
+    <string name="sn_tray_t">انقر على الزر</string>
+    <string name="sn_tray_b">تخرج منه قائمة اختصارات: بدّل بين الأخبار والقصة، أو غيّر اتجاه التقسيم، أو اجعلهما مناصفة، أو افتح العرض الكامل.</string>
+    <string name="sn_tray_w">انقر على الفاصل مرة واحدة</string>
+    <string name="sn_stacked_t">جنبًا إلى جنب أو فوق بعض</string>
+    <string name="sn_stacked_b">غيّر اتجاه التقسيم من قائمة الزر: الأخبار في الأعلى والقصة في الأسفل. ويتذكر كل اتجاه موضع الفاصل الذي تركته فيه.</string>
+    <string name="sn_stacked_w">أو الإعدادات › المظهر › اتجاه التقسيم</string>
+    <string name="sn_edge_t">اسحبه إلى الحافة للعرض الكامل</string>
+    <string name="sn_edge_b">اسحب الفاصل حتى أحد الجانبين وأفلته، فتأخذ الأخبار الشاشة كلها. انقر على المقبض عند حافة الشاشة أو اسحبه لتعود إلى العرض المقسّم كما تركته.</string>
+    <string name="sn_more_t">وأيضًا في هذا التحديث</string>
+    <string name="sn_more_b">أصبح التبديل بين العرض المقسّم والعرض الكامل متحركًا، والتمرير يواكب شاشات 120 هرتز، والتنبيهات تصلك فقط باللغات التي تقرؤها.</string>
+</resources>

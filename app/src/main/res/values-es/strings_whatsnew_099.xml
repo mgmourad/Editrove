@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- The 0.9.9 What's new slideshow (the movable split). -->
+<resources>
+    <string name="sn_k">Novedades de 0.9.9</string>
+    <string name="sn_split_t">Mueve el divisor</string>
+    <string name="sn_split_b">Desplegado, las noticias y la historia se reparten ahora la pantalla a tu manera. Entre ellas flota una píldora de cristal: arrástrala para dar más espacio a cualquiera de los dos lados.</string>
+    <string name="sn_split_w">Desplegado · vista dividida</string>
+    <string name="sn_drag_t">Se coloca donde debe</string>
+    <string name="sn_drag_b">Suéltalo y se ajusta a un tercio, mitad y mitad, dos tercios o la bisagra, cada uno con su propia vibración. Las marcas laten mientras arrastras; la que va a ocupar se ilumina.</string>
+    <string name="sn_rows_t">Las noticias se ajustan a su ancho</string>
+    <string name="sn_rows_b">Estrechas, las noticias se convierten en filas compactas de titulares con una foto pequeña. Anchas, se extienden en tres o cuatro columnas.</string>
+    <string name="sn_tray_t">Toca la píldora</string>
+    <string name="sn_tray_b">De ella sale una bandeja de atajos: intercambiar las noticias y la historia, girar la división, mitad y mitad o abrir la vista completa.</string>
+    <string name="sn_tray_w">Toca el divisor una vez</string>
+    <string name="sn_stacked_t">Lado a lado o apiladas</string>
+    <string name="sn_stacked_b">Gira la división desde la bandeja de la píldora: noticias arriba, historia abajo. Cada dirección recuerda dónde dejaste el divisor.</string>
+    <string name="sn_stacked_w">O Ajustes › Apariencia › Dirección de la división</string>
+    <string name="sn_edge_t">Arrastra a un borde para la vista completa</string>
+    <string name="sn_edge_b">Lleva el divisor hasta un lado y suéltalo: las noticias ocupan toda la pantalla. Toca o arrastra el asa del borde de la pantalla para volver a la vista dividida tal como la dejaste.</string>
+    <string name="sn_more_t">También en esta actualización</string>
+    <string name="sn_more_b">El cambio entre la vista dividida y la completa es animado, el desplazamiento sigue el ritmo de las pantallas de 120 Hz y las alertas llegan solo en los idiomas que lees.</string>
+</resources>

@@ -216,6 +216,12 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
     val themeMode by vm.themeMode.collectAsState()
     val settingsTarget by vm.settingsTarget.collectAsState()
     var whatsNew by remember { mutableStateOf(app.container.changelog.pendingWhatsNew()) }
+    // The 0.9.9 slideshow, on the first switch between split and Full view (when not seen yet).
+    var splitTour by remember { mutableStateOf(false) }
+    val tourCtx = LocalContext.current
+    val onLayoutSwitched: () -> Unit = {
+        if (news.openwire.guide.SplitTour.due(tourCtx)) scope.launch { kotlinx.coroutines.delay(700); splitTour = true }
+    }
 
     val briefing = rememberBriefingPlayer()
     val userSettings by vm.settings.collectAsState()
@@ -263,7 +269,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     Row(Modifier.fillMaxSize()) {
                         SideRail(
                             shownTab, onSelectTab, onToggleTheme = { vm.toggleTheme(it) }, onSettings = { vm.openSettings() },
-                            layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout() },
+                            layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout(); onLayoutSwitched() },
                         )
                         Box(
                             Modifier.weight(1f).fillMaxHeight().graphicsLayer {
@@ -293,7 +299,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 BottomFadeGlass(haze, 24.dp, Modifier.align(Alignment.BottomCenter))
                 // Drag (or tap) the edge grip to go back to the split, where it was left.
                 if (!(sheetOpen && selected != null)) FullViewGrip(
-                    onBack = { vm.toggleUnfoldedLayout() },
+                    onBack = { vm.toggleUnfoldedLayout(); onLayoutSwitched() },
                     modifier = Modifier.align(Alignment.CenterEnd),
                 )
                 FullReaderHost(
@@ -354,6 +360,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                             val to = (if (SplitLayout.inEdge(at)) (if (at < 0.5f) 0f else 1f) else newsEdge).coerceIn(0.015f, 0.985f)
                             androidx.compose.animation.core.animate(drag.first.floatValue, to, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f)) { v, _ -> drag.first.floatValue = v }
                             vm.toggleUnfoldedLayout()
+                            onLayoutSwitched()
                         }
                     }
                 }
@@ -483,8 +490,21 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 LinkDialog(onOpen = { vm.openLink(it) }, onDismiss = { vm.showLinkDialog(false) })
             }
             // Shown once after an update.
-            AnimatedVisibility(whatsNew != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+            // Unfolded, 0.9.9's What's new is the split slideshow instead of the card.
+            val splitNews = expanded && whatsNew?.versionCode == news.openwire.guide.SplitTour.FOR_VERSION && news.openwire.guide.SplitTour.due(tourCtx)
+            AnimatedVisibility(whatsNew != null && !splitNews, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
                 whatsNew?.let { e -> news.openwire.update.WhatsNewDialog(e) { app.container.changelog.markSeen(); whatsNew = null } }
+            }
+            if ((splitNews || splitTour) && !news.openwire.guide.Guide.showing) {
+                news.openwire.guide.FeatureTourScreen(
+                    onDone = {
+                        news.openwire.guide.SplitTour.markSeen(tourCtx)
+                        splitTour = false
+                        if (splitNews) { app.container.changelog.markSeen(); whatsNew = null }
+                    },
+                    only = news.openwire.guide.SplitTour.slides,
+                    doneLabel = R.string.got_it,
+                )
             }
             // First run of every version (after the tour and What's new): can alerts reach the reader?
             val deliveryCtx = LocalContext.current

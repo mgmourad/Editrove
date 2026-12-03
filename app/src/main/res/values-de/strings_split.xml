@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="split_handle">Trenner zwischen Nachrichten und Artikel</string>
+    <string name="split_widen_feed">Nachrichten verbreitern</string>
+    <string name="split_widen_reader">Artikel verbreitern</string>
+    <string name="split_reset">Auf halb und halb zurücksetzen</string>
+    <string name="split_full_view">Vollansicht</string>
+    <string name="split_back">Zurück zur geteilten Ansicht</string>
+</resources>

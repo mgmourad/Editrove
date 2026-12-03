@@ -100,6 +100,10 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
         val alerts: news.openwire.domain.alerts.AlertPrefs = news.openwire.domain.alerts.AlertPrefs(),
         val removedSources: Set<String> = emptySet(),
         val sourceTopics: Map<String, List<String>> = emptyMap(),
+        val splitSideBySide: Float = 0.5f,
+        val splitStacked: Float = 0.5f,
+        val splitSwapped: Boolean = false,
+        val splitDirection: String = "AUTO",
     ) {
         fun toSettings() = UserSettings(
             edition = LocalEdition(city, region, country),
@@ -115,6 +119,12 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
             alerts = alerts,
             removedSources = removedSources,
             sourceTopics = sourceTopics,
+            split = news.openwire.domain.layout.SplitPrefs(
+                sideBySide = news.openwire.domain.layout.SplitLayout.sanitize(splitSideBySide),
+                stacked = news.openwire.domain.layout.SplitLayout.sanitize(splitStacked),
+                swapped = splitSwapped,
+                direction = news.openwire.domain.layout.SplitDirection.entries.firstOrNull { it.name == splitDirection } ?: news.openwire.domain.layout.SplitDirection.AUTO,
+            ),
             customTopics = customTopics.map { Topic(it.id, it.label, liveUrl = it.liveUrl, liveOnly = true, keywords = it.keywords, sources = it.sources, isCustom = true) },
             hiddenTopics = hiddenTopics,
             topicOrder = topicOrder,
@@ -168,6 +178,10 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
                 s.alerts,
                 s.removedSources,
                 s.sourceTopics,
+                s.split.sideBySide,
+                s.split.stacked,
+                s.split.swapped,
+                s.split.direction.name,
             )
         }
     }

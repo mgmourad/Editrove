@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="split_handle">Divider between the news and the story</string>
+    <string name="split_widen_feed">Widen the news</string>
+    <string name="split_widen_reader">Widen the story</string>
+    <string name="split_reset">Reset to half and half</string>
+    <string name="split_full_view">Full view</string>
+    <string name="split_back">Back to split view</string>
+</resources>

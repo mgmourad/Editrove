@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="split_handle">Divisor entre las noticias y la historia</string>
+    <string name="split_widen_feed">Ampliar las noticias</string>
+    <string name="split_widen_reader">Ampliar la historia</string>
+    <string name="split_reset">Volver a mitad y mitad</string>
+    <string name="split_full_view">Vista completa</string>
+    <string name="split_back">Volver a la vista dividida</string>
+</resources>

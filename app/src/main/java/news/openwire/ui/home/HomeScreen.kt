@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package news.openwire.ui.home
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
+import news.openwire.domain.layout.SplitLayout
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import news.openwire.i18n.tr
@@ -237,8 +241,6 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
     SharedTransitionLayout {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val expanded = maxWidth >= ExpandedBreakpoint
-            // 50/50 feed/reader split beside the 64dp rail (owner preference over the mock's 38/62).
-            val feedWidth = (maxWidth - 64.dp) / 2
             val category = categoryLabel(vm, tab, topicIndex)
 
             if (expanded && userSettings.unfoldedLayout == news.openwire.domain.model.UnfoldedLayout.FULL) {
@@ -271,6 +273,11 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 }
                 StatusBarGlass(haze, Modifier.align(Alignment.TopCenter))
                 BottomFadeGlass(haze, 24.dp, Modifier.align(Alignment.BottomCenter))
+                // Drag (or tap) the edge grip to go back to the split, where it was left.
+                if (!(sheetOpen && selected != null)) FullViewGrip(
+                    onBack = { vm.toggleUnfoldedLayout() },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
                 FullReaderHost(
                     visible = sheetOpen && selected != null,
                     article = selected,
@@ -283,6 +290,20 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 )
             } else if (expanded) {
                 val haze = rememberHazeState()
+                // The movable split (0.9.9): the feed's share of the room beside the rail, live while
+                // dragging (read at layout, so the feed isn't recomposed every frame).
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val railPx = with(density) { 64.dp.toPx() }
+                val areaPx = with(density) { maxWidth.toPx() } - railPx
+                val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+                val hingeX = rememberHingeCenterX()
+                val hinge = hingeX?.let { x -> SplitLayout.hingePosition(if (rtl) with(density) { maxWidth.toPx() } - x else x, railPx, areaPx) }
+                val savedSplit = userSettings.split.sideBySide
+                val split = remember { androidx.compose.runtime.mutableFloatStateOf(savedSplit) }
+                // Follows the saved position when it changes elsewhere (settings loading, a restored backup).
+                LaunchedEffect(savedSplit) { if (kotlin.math.abs(split.floatValue - savedSplit) > 0.001f) split.floatValue = savedSplit }
+                // Columns follow the width the divider settled at, not every frame of a drag.
+                val columns = SplitLayout.density((maxWidth.value - 64f) * savedSplit).columns
                 Box(Modifier.fillMaxSize().hazeSource(haze)) {
                 AmbientBackdrop()
                 Row(Modifier.fillMaxSize()) {
@@ -290,13 +311,18 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                         shownTab, onSelectTab, onToggleTheme = { vm.toggleTheme(it) }, onSettings = { vm.openSettings() },
                         layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout() },
                     )
-                    Box(Modifier.fillMaxHeight().then(if (tab == NavTab.LIVE) Modifier.weight(1f) else Modifier.width(feedWidth))) {
+                    Box(Modifier.fillMaxHeight().then(if (tab == NavTab.LIVE) Modifier.weight(1f) else Modifier.layout { m, c ->
+                        val w = (areaPx * split.floatValue).roundToInt().coerceIn(0, c.maxWidth)
+                        val p = m.measure(c.copy(minWidth = w, maxWidth = w))
+                        layout(w, p.height) { p.place(0, 0) }
+                    })) {
                         TabFeed(
                             pager = pager, vm = vm, tab = tab, compact = false, stateFor = stateFor,
                             ui = FeedUi(savedIds, liked, selected?.id),
                             onOpen = { vm.showInPane(it) },
                             bottomPadding = 32.dp,
                             onFirstArticle = { vm.ensureSelection(it) },
+                            columns = columns,
                         )
                         Box(Modifier.align(Alignment.CenterEnd).width(1.dp).fillMaxHeight().background(Glass.hairline))
                         PaneMiniPlayer(briefing, Modifier.align(Alignment.BottomCenter))
@@ -311,6 +337,12 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                         modifier = Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding(),
                     )
                 }
+                if (tab != NavTab.LIVE) SplitHandle(
+                    position = split, areaPx = areaPx, hinge = hinge,
+                    onSettle = { vm.setSplitPosition(it) },
+                    onFullView = { vm.toggleUnfoldedLayout() },
+                    modifier = Modifier.offset { androidx.compose.ui.unit.IntOffset((railPx + areaPx * split.floatValue - 20.dp.toPx()).roundToInt(), 0) },
+                )
                 }
                 StatusBarGlass(haze, Modifier.align(Alignment.TopCenter))
                 BottomFadeGlass(haze, 20.dp, Modifier.align(Alignment.BottomCenter))

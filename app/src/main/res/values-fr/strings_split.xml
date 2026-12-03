@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="split_handle">Séparateur entre les actualités et l’article</string>
+    <string name="split_widen_feed">Élargir les actualités</string>
+    <string name="split_widen_reader">Élargir l’article</string>
+    <string name="split_reset">Revenir à moitié-moitié</string>
+    <string name="split_full_view">Vue complète</string>
+    <string name="split_back">Revenir à la vue partagée</string>
+</resources>

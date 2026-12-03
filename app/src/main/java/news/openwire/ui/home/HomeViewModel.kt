@@ -395,6 +395,9 @@ class HomeViewModel(
         s.copy(unfoldedLayout = if (s.unfoldedLayout == news.openwire.domain.model.UnfoldedLayout.FULL) news.openwire.domain.model.UnfoldedLayout.SPLIT else news.openwire.domain.model.UnfoldedLayout.FULL)
     }
 
+    /** Where the reader left the split view's divider (side by side). */
+    fun setSplitPosition(position: Float) = settingsRepo.update { it.copy(split = it.split.copy(sideBySide = position)) }
+
     private fun isStale(id: String) = System.currentTimeMillis() - (freshAt[id] ?: 0L) > STALE_MS
 
     /**

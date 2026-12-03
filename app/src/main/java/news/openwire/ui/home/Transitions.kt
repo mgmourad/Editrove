@@ -92,6 +92,13 @@ fun Modifier.sharedArticleImage(articleId: String, hasImage: Boolean, cornerRadi
 
 // ---- Backdrop blur (Haze) -----------------------------------------------------------
 
+/**
+ * Every blur is worked out on a third-size copy of what's behind it (then scaled up, which a
+ * blur hides). At full size the status-bar, bottom-fade and glass blurs cost the GPU about
+ * 10 ms a frame on a 2256×2504 screen, more than a 120 Hz frame allows (8.3 ms).
+ */
+val HazeBlurScale: dev.chrisbanes.haze.HazeInputScale = dev.chrisbanes.haze.HazeInputScale.Fixed(0.33f)
+
 /** Blur source for floating chrome (bottom pill, reader top bar). */
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
@@ -109,7 +116,7 @@ fun Modifier.frostedGlass(state: HazeState?, blur: Dp = 28.dp): Modifier {
             blurRadius = blur,
             noiseFactor = 0.04f,
         ),
-    )
+    ) { inputScale = HazeBlurScale }
 }
 
 /**
@@ -142,7 +149,7 @@ fun StatusBarGlass(state: HazeState?, modifier: Modifier = Modifier, extra: Dp =
                 if (state != null) Modifier.hazeEffect(
                     state,
                     HazeStyle(backgroundColor = g.deviceBg, tint = HazeTint(g.deviceBg.copy(alpha = 0.35f)), blurRadius = 22.dp, noiseFactor = 0.03f),
-                ) { progressive = dev.chrisbanes.haze.HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f) }
+                ) { inputScale = HazeBlurScale; progressive = dev.chrisbanes.haze.HazeProgressive.verticalGradient(startIntensity = 1f, endIntensity = 0f) }
                 else Modifier,
             )
             .background(
@@ -171,7 +178,7 @@ fun BottomFadeGlass(state: HazeState?, height: Dp, modifier: Modifier = Modifier
                 if (state != null) Modifier.hazeEffect(
                     state,
                     HazeStyle(backgroundColor = g.deviceBg, tint = HazeTint(g.deviceBg.copy(alpha = 0.35f)), blurRadius = 22.dp, noiseFactor = 0.03f),
-                ) { progressive = dev.chrisbanes.haze.HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f) }
+                ) { inputScale = HazeBlurScale; progressive = dev.chrisbanes.haze.HazeProgressive.verticalGradient(startIntensity = 0f, endIntensity = 1f) }
                 else Modifier,
             )
             .background(

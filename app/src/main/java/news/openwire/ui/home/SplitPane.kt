@@ -153,6 +153,12 @@ class SplitDrag(initial: Float) {
 
     /** The tray of actions that opens from the pill when it's tapped. */
     var tray by mutableStateOf(false)
+
+    /** Just back from Full view: the divider springs out from the edge to its saved place. */
+    var opening = false
+
+    /** On its way to Full view (the divider is gliding to the edge). */
+    var leaving = false
 }
 
 /**
@@ -313,7 +319,7 @@ fun SplitDragOverlay(
     @Composable
     fun Pane(from: () -> Float, to: () -> Float, news: Boolean) {
         Box(
-            Modifier.band(vertical, cross, from, to).hazeEffect(haze, style) { alpha = shown },
+            Modifier.band(vertical, cross, from, to).hazeEffect(haze, style) { alpha = shown; inputScale = HazeBlurScale },
             contentAlignment = Alignment.Center,
         ) {
             // A pane squeezed narrow (or short) shows just its haze; past an edge, the panes step back for the prompt.

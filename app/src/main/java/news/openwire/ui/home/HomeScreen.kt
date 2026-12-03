@@ -124,6 +124,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.SideEffect
 import news.openwire.OpenWireApp
 import news.openwire.R
 import news.openwire.data.repository.FeedResult
@@ -243,9 +244,18 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
             val expanded = maxWidth >= ExpandedBreakpoint
             val category = categoryLabel(vm, tab, topicIndex)
 
+            // The layout of the previous frame, so each side knows when it has just taken over from
+            // the other (and animates in) rather than opening that way.
+            val lastLayout = remember { arrayOf(userSettings.unfoldedLayout) }
+            val switchedLayout = lastLayout[0] != userSettings.unfoldedLayout
+            SideEffect { lastLayout[0] = userSettings.unfoldedLayout }
+
             if (expanded && userSettings.unfoldedLayout == news.openwire.domain.model.UnfoldedLayout.FULL) {
                 // Full view: rail + wide magazine canvas; stories open as full pages.
                 val haze = rememberHazeState()
+                // Coming from the split: the canvas settles in from just under full size as it fades up.
+                val arrive = remember { androidx.compose.animation.core.Animatable(if (switchedLayout) 0f else 1f) }
+                LaunchedEffect(Unit) { arrive.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 320f)) }
                 val openId = if (sheetOpen) selected?.id else null
                 val columns = if (maxWidth >= 1000.dp) 4 else 3
                 Box(Modifier.fillMaxSize().hazeSource(haze)) {
@@ -255,7 +265,15 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                             shownTab, onSelectTab, onToggleTheme = { vm.toggleTheme(it) }, onSettings = { vm.openSettings() },
                             layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout() },
                         )
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().graphicsLayer {
+                                val a = arrive.value
+                                alpha = 0.35f + 0.65f * a
+                                val sc = 0.965f + 0.035f * a
+                                scaleX = sc; scaleY = sc
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                            },
+                        ) {
                             CompositionLocalProvider(LocalImageTransition provides ImageTransition(this@SharedTransitionLayout, null, openId)) {
                                 TabFeed(
                                     pager = pager, vm = vm, tab = tab, compact = false, stateFor = stateFor,
@@ -312,9 +330,33 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 }
                 val newsShare = userSettings.split.position(dir)
                 val savedFirst = if (newsFirst) newsShare else 1f - newsShare
-                val drag = remember(dir, newsFirst) { SplitDrag(savedFirst) }
+                // The edge where the news fills the split area (Full view's side of the divider).
+                val newsEdge = if (newsFirst) 1f else 0f
+                // Back from Full view: the divider starts at that edge and springs out to where it was left.
+                val opening = switchedLayout
+                val drag = remember(dir, newsFirst) { SplitDrag(if (opening) newsEdge else savedFirst).also { it.opening = opening } }
                 // Follows the saved position when it changes elsewhere (settings loading, a restored backup).
-                LaunchedEffect(savedFirst) { if (!drag.dragging && kotlin.math.abs(drag.first.floatValue - savedFirst) > 0.001f) drag.first.floatValue = savedFirst }
+                LaunchedEffect(drag, savedFirst) {
+                    if (drag.dragging || kotlin.math.abs(drag.first.floatValue - savedFirst) <= 0.001f) return@LaunchedEffect
+                    if (drag.opening) {
+                        drag.opening = false
+                        androidx.compose.animation.core.animate(drag.first.floatValue, savedFirst, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 260f)) { v, _ -> drag.first.floatValue = v }
+                    } else drag.first.floatValue = savedFirst
+                }
+                // To Full view: the news widens over the story (or, when the divider was dragged into an
+                // edge, it carries on to that edge), then the canvas takes over. Neither pane goes all the
+                // way to nothing: the feed's tab pager can't lay out at zero width.
+                val leaveSplit: () -> Unit = {
+                    if (!drag.leaving) {
+                        drag.leaving = true; drag.tray = false
+                        scope.launch {
+                            val at = drag.first.floatValue
+                            val to = (if (SplitLayout.inEdge(at)) (if (at < 0.5f) 0f else 1f) else newsEdge).coerceIn(0.015f, 0.985f)
+                            androidx.compose.animation.core.animate(drag.first.floatValue, to, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f)) { v, _ -> drag.first.floatValue = v }
+                            vm.toggleUnfoldedLayout()
+                        }
+                    }
+                }
                 // Columns follow the width the divider settled at, not every frame of a drag.
                 val columns = SplitLayout.density(if (stacked) maxWidth.value - 64f else (maxWidth.value - 64f) * newsShare).columns
                 val live = tab == NavTab.LIVE
@@ -354,7 +396,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 Row(Modifier.fillMaxSize()) {
                     SideRail(
                         shownTab, onSelectTab, onToggleTheme = { vm.toggleTheme(it) }, onSettings = { vm.openSettings() },
-                        layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout() },
+                        layout = userSettings.unfoldedLayout, onToggleLayout = leaveSplit,
                     )
                     when {
                         live -> feedPane(Modifier.weight(1f).fillMaxHeight(), true, true)
@@ -394,7 +436,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                         start = splitStart, cross = splitCross, crossPx = splitCrossPx,
                         areaPx = areaPx, hinge = hinge,
                         onSettle = { first -> vm.setSplitPosition(dir, if (newsFirst) first else 1f - first) },
-                        onFullView = { vm.toggleUnfoldedLayout() },
+                        onFullView = leaveSplit,
                         onSwap = { vm.swapSplit() },
                         onDirection = { vm.setSplitDirection(it) },
                     )

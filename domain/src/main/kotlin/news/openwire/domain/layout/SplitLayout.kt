@@ -27,7 +27,7 @@ object SplitLayout {
     const val DRAG_MAX = 0.94f
 
     /** A hinge this close to a regular snap point replaces it rather than sitting beside it. */
-    private const val MERGE = 0.04f
+    private const val MERGE = 0.06f
 
     /** Where the divider settles: ⅓, ½, ⅔, and the hinge (when the phone reports one inside the range). */
     fun snapPoints(hinge: Float? = null): List<Float> {
@@ -62,15 +62,38 @@ object SplitLayout {
         return (snapPoints(hinge) + listOf(EDGE, 1f - EDGE)).firstOrNull { it > lo && it <= hi }
     }
 
-    /** Side by side when the unfolded screen is wider than tall, stacked when taller (Automatic). */
+    /** Automatic stacks only on a clearly tall screen (a near-square inner screen, like the Fold's, stays side by side). */
+    const val TALL = 1.2f
+
+    /** Side by side unless the screen is clearly taller than wide (Automatic); a chosen direction is kept. */
     fun direction(widthDp: Float, heightDp: Float, choice: SplitDirection): SplitDirection = when (choice) {
-        SplitDirection.AUTO -> if (widthDp >= heightDp) SplitDirection.SIDE_BY_SIDE else SplitDirection.STACKED
+        SplitDirection.AUTO -> if (heightDp > widthDp * TALL) SplitDirection.STACKED else SplitDirection.SIDE_BY_SIDE
         else -> choice
     }
 
+    /** What kind of point the divider is passing (each has its own feel). */
+    enum class Mark { THIRD, HALF, HINGE, EDGE }
+
+    fun markOf(point: Float, hinge: Float? = null): Mark = when {
+        point == EDGE || point == 1f - EDGE -> Mark.EDGE
+        hinge != null && point == hinge -> Mark.HINGE
+        abs(point - HALF) < 0.001f -> Mark.HALF
+        else -> Mark.THIRD
+    }
+
+    /** The snap point the divider would settle on if let go now, when it is close enough to light its guide. */
+    const val MAGNET = 0.05f
+
+    fun magnet(position: Float, hinge: Float? = null): Float? =
+        if (position <= EDGE || position >= 1f - EDGE) null
+        else nearest(position, hinge).takeIf { abs(it - position) <= MAGNET }
+
+    /** Past the edge: letting go now opens Full view. */
+    fun inEdge(position: Float): Boolean = position <= EDGE || position >= 1f - EDGE
+
     /** The feed's layout for its width (decided at thresholds, so a drag doesn't change it every frame). */
     fun density(feedWidthDp: Float): FeedDensity = when {
-        feedWidthDp < 340f -> FeedDensity.COMPACT
+        feedWidthDp < 300f -> FeedDensity.COMPACT
         feedWidthDp < 600f -> FeedDensity.STANDARD
         feedWidthDp < 900f -> FeedDensity.WIDE
         else -> FeedDensity.WIDEST

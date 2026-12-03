@@ -45,6 +45,8 @@ class SplitLayoutTest {
         // 2256px wide, 64dp rail at 2.625 density = 168px; hinge at the screen's middle
         val p = SplitLayout.hingePosition(1128f, 168f, 2256f - 168f)!!
         assertEquals(0.4598f, p, 1e-3f)
+        // so close to the middle that it takes the half's place
+        assertEquals(listOf(SplitLayout.THIRD, p, SplitLayout.TWO_THIRDS), SplitLayout.snapPoints(p))
         assertNull(SplitLayout.hingePosition(100f, 168f, 2000f))
     }
 
@@ -70,14 +72,18 @@ class SplitLayoutTest {
 
     @Test fun `automatic direction follows the screen's shape`() {
         assertEquals(SplitDirection.SIDE_BY_SIDE, SplitLayout.direction(860f, 760f, SplitDirection.AUTO))
-        assertEquals(SplitDirection.STACKED, SplitLayout.direction(760f, 860f, SplitDirection.AUTO))
+        // Galaxy Z Fold 7 inner screen (2256 x 2504 px): near square, stays side by side
+        assertEquals(SplitDirection.SIDE_BY_SIDE, SplitLayout.direction(859f, 954f, SplitDirection.AUTO))
+        assertEquals(SplitDirection.STACKED, SplitLayout.direction(600f, 960f, SplitDirection.AUTO))
         assertEquals(SplitDirection.SIDE_BY_SIDE, SplitLayout.direction(760f, 860f, SplitDirection.SIDE_BY_SIDE))
         assertEquals(SplitDirection.STACKED, SplitLayout.direction(860f, 760f, SplitDirection.STACKED))
     }
 
     @Test fun `feed density by width`() {
         assertEquals(FeedDensity.COMPACT, SplitLayout.density(280f))
-        assertEquals(FeedDensity.STANDARD, SplitLayout.density(340f))
+        // the hinge on a Galaxy Z Fold 7 leaves the news about 316dp: still two columns
+        assertEquals(FeedDensity.STANDARD, SplitLayout.density(316f))
+        assertEquals(FeedDensity.COMPACT, SplitLayout.density(229f))
         assertEquals(FeedDensity.STANDARD, SplitLayout.density(420f))
         assertEquals(FeedDensity.WIDE, SplitLayout.density(600f))
         assertEquals(FeedDensity.WIDEST, SplitLayout.density(950f))
@@ -87,5 +93,19 @@ class SplitLayoutTest {
         val p = SplitPrefs().with(SplitDirection.SIDE_BY_SIDE, 0.33f).with(SplitDirection.STACKED, 0.66f)
         assertEquals(0.33f, p.position(SplitDirection.SIDE_BY_SIDE))
         assertEquals(0.66f, p.position(SplitDirection.STACKED))
+    }
+
+    @Test fun `each point has its own feel`() {
+        assertEquals(SplitLayout.Mark.THIRD, SplitLayout.markOf(SplitLayout.THIRD))
+        assertEquals(SplitLayout.Mark.HALF, SplitLayout.markOf(SplitLayout.HALF))
+        assertEquals(SplitLayout.Mark.HINGE, SplitLayout.markOf(0.46f, 0.46f))
+        assertEquals(SplitLayout.Mark.EDGE, SplitLayout.markOf(SplitLayout.EDGE))
+    }
+
+    @Test fun `the guide lights near a snap point only`() {
+        assertEquals(SplitLayout.HALF, SplitLayout.magnet(0.53f))
+        assertNull(SplitLayout.magnet(0.42f))
+        assertNull(SplitLayout.magnet(0.08f))
+        assertTrue(SplitLayout.inEdge(0.9f))
     }
 }

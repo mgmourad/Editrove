@@ -666,7 +666,15 @@ private fun LazyGridScope.bento(
         key = { _, a -> a.id },
         span = { i0, _ -> GridItemSpan(spans[i0].coerceAtMost(maxLineSpan)) },
     ) { i0, article ->
-        Box(feedItemMotion().landing(article.id).storyAudio(article, Corner(BentoRadius))) {
+        // A narrow feed (the split divider moved toward it): quick-to-scan headline rows.
+        if (columns == 1 && !magazine) Box(feedItemMotion().landing(article.id).storyAudio(article, Corner(BentoRadius))) {
+            HeadlineRow(
+                article = article.withArchive(state(article)),
+                locked = state(article) == ArchiveState.Locked,
+                selected = selectedId == article.id,
+                onOpen = onOpen,
+            )
+        } else Box(feedItemMotion().landing(article.id).storyAudio(article, Corner(BentoRadius))) {
             BentoCard(
                 article = article.withArchive(state(article)),
                 locked = state(article) == ArchiveState.Locked,
@@ -1093,6 +1101,40 @@ fun LeadStoryCard(
                     AudioCardButtons(article, background = g.chipFill, padding = 8.dp, iconSize = 15.dp, gap = 6.dp)
                     }
                 }
+            }
+        }
+    }
+}
+
+// ---- Headline row (narrow feed) -----------------------------------------------------
+
+/** One story as a compact row: outlet and time, the headline, a small photo. For a narrow split feed. */
+@Composable
+fun HeadlineRow(article: Article, locked: Boolean, selected: Boolean, onOpen: (Article) -> Unit) {
+    val g = Glass
+    GlassCard(
+        onClick = { onOpen(article) },
+        modifier = Modifier.fillMaxWidth().lockedLook(locked),
+        contentPadding = PaddingValues(10.dp),
+        selected = selected,
+    ) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f).padding(start = 2.dp, end = 10.dp)) {
+                Text(
+                    article.publication(), style = mono(9.sp, tracking = 0.1.em), color = g.textPrimary.copy(alpha = 0.6f),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    article.title, style = serif(15.5f.sp, lineHeight = 19.sp),
+                    color = if (selected) g.accentSoft else g.textPrimary,
+                    maxLines = 4, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(NewsProcessor.formatRelativeTime(article.publishedAt), style = mono(9.sp, tracking = 0.sp), color = g.textPrimary.copy(alpha = 0.55f), maxLines = 1)
+            }
+            Box(Modifier.size(64.dp).clip(Corner(InnerRadius))) {
+                ArticleImage(article, Modifier.fillMaxSize().sharedArticleImage(article.id, article.imageUrl != null, InnerRadius), logoSize = 26.dp, grayscale = locked)
             }
         }
     }

@@ -395,8 +395,12 @@ class HomeViewModel(
         s.copy(unfoldedLayout = if (s.unfoldedLayout == news.openwire.domain.model.UnfoldedLayout.FULL) news.openwire.domain.model.UnfoldedLayout.SPLIT else news.openwire.domain.model.UnfoldedLayout.FULL)
     }
 
-    /** Where the reader left the split view's divider (side by side). */
-    fun setSplitPosition(position: Float) = settingsRepo.update { it.copy(split = it.split.copy(sideBySide = position)) }
+    /** Where the reader left the split view's divider (the news's share), per direction. */
+    fun setSplitPosition(dir: news.openwire.domain.layout.SplitDirection, newsShare: Float) =
+        settingsRepo.update { it.copy(split = it.split.with(dir, newsShare)) }
+
+    /** The story on the other side (or on top when stacked). */
+    fun swapSplit() = settingsRepo.update { it.copy(split = it.split.copy(swapped = !it.split.swapped)) }
 
     private fun isStale(id: String) = System.currentTimeMillis() - (freshAt[id] ?: 0L) > STALE_MS
 

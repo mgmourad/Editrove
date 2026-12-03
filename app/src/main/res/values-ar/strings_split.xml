@@ -7,4 +7,14 @@
     <string name="split_reset">إعادة إلى النصف</string>
     <string name="split_full_view">عرض كامل</string>
     <string name="split_back">العودة إلى العرض المقسّم</string>
+    <string name="split_direction">اتجاه التقسيم</string>
+    <string name="split_dir_auto">تلقائي</string>
+    <string name="split_dir_side">جنبًا إلى جنب</string>
+    <string name="split_dir_stacked">فوق بعض</string>
+    <string name="split_swap">تبديل مكان الأخبار والقصة</string>
+    <string name="split_news">الأخبار</string>
+    <string name="split_story">القصة</string>
+    <string name="split_hinge">المفصل</string>
+    <string name="split_release_full">اترك للعرض الكامل</string>
+    <string name="split_hint">اسحب الخط بين الأخبار والقصة لتغيير حجمهما، واسحبه إلى الحافة للعرض الكامل. انقر عليه مرتين للتقسيم مناصفةً، واضغط عليه مطولًا لتبديل الجانبين.</string>
 </resources>

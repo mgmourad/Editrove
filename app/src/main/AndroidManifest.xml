@@ -10,6 +10,8 @@
     <!-- Opt-in real-time breaking alerts keep one connection open while switched on. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Distinct haptic marks while dragging the split view's divider (respects the phone's touch-vibration setting). -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Lets Editrove ask Android once to stop battery optimisation from blocking its alerts. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Self-update from GitHub Releases (user-initiated or opted-in automatic installs). -->

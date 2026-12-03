@@ -7,4 +7,14 @@
     <string name="split_reset">Revenir à moitié-moitié</string>
     <string name="split_full_view">Vue complète</string>
     <string name="split_back">Revenir à la vue partagée</string>
+    <string name="split_direction">Sens du partage</string>
+    <string name="split_dir_auto">Automatique</string>
+    <string name="split_dir_side">Côte à côte</string>
+    <string name="split_dir_stacked">Superposé</string>
+    <string name="split_swap">Échanger les actualités et l’article</string>
+    <string name="split_news">Actualités</string>
+    <string name="split_story">Article</string>
+    <string name="split_hinge">Charnière</string>
+    <string name="split_release_full">Relâchez pour la vue complète</string>
+    <string name="split_hint">Faites glisser la ligne entre les actualités et l’article pour les redimensionner ; jusqu’au bord pour la vue complète. Touchez-la deux fois pour moitié-moitié, appuyez longuement pour échanger les côtés.</string>
 </resources>

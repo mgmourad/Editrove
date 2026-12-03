@@ -147,11 +147,37 @@ object AudioGuide {
 }
 
 /**
+ * What's new in 0.9.9, the movable split, as a slideshow with screenshots. Shown once: right
+ * after the update when the phone is unfolded (in place of the What's new card), or else the
+ * first time the reader switches between split and Full view.
+ */
+object SplitTour {
+    val slides = listOf(
+        TourSlide("n_split", R.string.sn_k, R.string.sn_split_t, R.string.sn_split_b, R.string.sn_split_w, Indigo400, wide = true),
+        TourSlide("n_drag", R.string.sn_k, R.string.sn_drag_t, R.string.sn_drag_b, glow = Rose, wide = true),
+        TourSlide("n_rows", R.string.sn_k, R.string.sn_rows_t, R.string.sn_rows_b, glow = Amber400, wide = true),
+        TourSlide("n_tray", R.string.sn_k, R.string.sn_tray_t, R.string.sn_tray_b, R.string.sn_tray_w, Fuchsia400, wide = true),
+        TourSlide("n_stacked", R.string.sn_k, R.string.sn_stacked_t, R.string.sn_stacked_b, R.string.sn_stacked_w, Emerald400, wide = true),
+        TourSlide("n_edge", R.string.sn_k, R.string.sn_edge_t, R.string.sn_edge_b, glow = Rose400, wide = true),
+        TourSlide(null, R.string.sn_k, R.string.sn_more_t, R.string.sn_more_b, glow = Indigo400),
+    )
+
+    /** The version code whose What's new this slideshow is. */
+    const val FOR_VERSION = 30
+
+    private const val PREFS = "split_tour"
+
+    fun due(context: Context): Boolean = !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("seen", false)
+
+    fun markSeen(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("seen", true).apply()
+}
+
+/**
  * The feature tour: one slide per feature with a real screenshot, what it does and where to find
  * it. On a big screen the shot sits beside the words; on a phone, above them.
  */
 @Composable
-fun FeatureTourScreen(onDone: () -> Unit, only: List<TourSlide>? = null) {
+fun FeatureTourScreen(onDone: () -> Unit, only: List<TourSlide>? = null, @StringRes doneLabel: Int = R.string.w_start) {
     val context = LocalContext.current
     val slides = remember(only) { only ?: FeatureTour.slidesFor(context) }
     val g = Glass
@@ -212,7 +238,7 @@ fun FeatureTourScreen(onDone: () -> Unit, only: List<TourSlide>? = null) {
                 ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr(R.string.onb_back), tint = g.textPrimary) }
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    tr(if (last) R.string.w_start else R.string.w_next),
+                    tr(if (last) doneLabel else R.string.w_next),
                     style = sans(16.sp, FontWeight.SemiBold), color = Color.White,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     modifier = Modifier.weight(1f).widthIn(max = 460.dp).clip(PillShape).background(g.accent)

@@ -172,6 +172,7 @@ class SettingsCodecTest {
             edition = LocalEdition("Seattle", "Washington", "US"), customTopics = listOf(topic), hiddenTopics = setOf("SPORTS"),
             customFeeds = feed, disabledSources = setOf("https://feeds.bbci.co.uk/news/rss.xml"), sortMode = SortMode.NEWEST,
             notificationsEnabled = true, notifyTopics = setOf("TOP"),
+            split = news.openwire.domain.layout.SplitPrefs(sideBySide = 1f / 3f, stacked = 2f / 3f, swapped = true, direction = news.openwire.domain.layout.SplitDirection.STACKED),
         )
         val all = TopicRegistry.buildTopics(settings.edition, settings.customTopics, settings.hiddenTopics, null)
         val text = SettingsCodec.export(settings, mapOf("wsj.com" to DomainRule("wsj.com", Strategy.WAYBACK, isCustom = true)), all, "2026-11-15T00:00:00Z")
@@ -183,6 +184,7 @@ class SettingsCodecTest {
         assertEquals(SortMode.NEWEST, back.settings.sortMode)
         assertEquals(setOf("TOP"), back.settings.notifyTopics)
         assertEquals(Strategy.WAYBACK, back.paywallRules["wsj.com"]?.strategy)
+        assertEquals(settings.split, back.settings.split)
     }
 
     @Test fun importsPwaBackupAndMigratesIds() {

@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 package news.openwire.ui.home
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
+import news.openwire.domain.layout.SplitLayout
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import news.openwire.i18n.tr
@@ -120,6 +124,7 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.SideEffect
 import news.openwire.OpenWireApp
 import news.openwire.R
 import news.openwire.data.repository.FeedResult
@@ -211,6 +216,12 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
     val themeMode by vm.themeMode.collectAsState()
     val settingsTarget by vm.settingsTarget.collectAsState()
     var whatsNew by remember { mutableStateOf(app.container.changelog.pendingWhatsNew()) }
+    // The 0.9.9 slideshow, on the first switch between split and Full view (when not seen yet).
+    var splitTour by remember { mutableStateOf(false) }
+    val tourCtx = LocalContext.current
+    val onLayoutSwitched: () -> Unit = {
+        if (news.openwire.guide.SplitTour.due(tourCtx)) scope.launch { kotlinx.coroutines.delay(700); splitTour = true }
+    }
 
     val briefing = rememberBriefingPlayer()
     val userSettings by vm.settings.collectAsState()
@@ -237,13 +248,20 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
     SharedTransitionLayout {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val expanded = maxWidth >= ExpandedBreakpoint
-            // 50/50 feed/reader split beside the 64dp rail (owner preference over the mock's 38/62).
-            val feedWidth = (maxWidth - 64.dp) / 2
             val category = categoryLabel(vm, tab, topicIndex)
+
+            // The layout of the previous frame, so each side knows when it has just taken over from
+            // the other (and animates in) rather than opening that way.
+            val lastLayout = remember { arrayOf(userSettings.unfoldedLayout) }
+            val switchedLayout = lastLayout[0] != userSettings.unfoldedLayout
+            SideEffect { lastLayout[0] = userSettings.unfoldedLayout }
 
             if (expanded && userSettings.unfoldedLayout == news.openwire.domain.model.UnfoldedLayout.FULL) {
                 // Full view: rail + wide magazine canvas; stories open as full pages.
                 val haze = rememberHazeState()
+                // Coming from the split: the canvas settles in from just under full size as it fades up.
+                val arrive = remember { androidx.compose.animation.core.Animatable(if (switchedLayout) 0f else 1f) }
+                LaunchedEffect(Unit) { arrive.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.85f, stiffness = 320f)) }
                 val openId = if (sheetOpen) selected?.id else null
                 val columns = if (maxWidth >= 1000.dp) 4 else 3
                 Box(Modifier.fillMaxSize().hazeSource(haze)) {
@@ -251,9 +269,17 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     Row(Modifier.fillMaxSize()) {
                         SideRail(
                             shownTab, onSelectTab, onToggleTheme = { vm.toggleTheme(it) }, onSettings = { vm.openSettings() },
-                            layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout() },
+                            layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout(); onLayoutSwitched() },
                         )
-                        Box(Modifier.weight(1f).fillMaxHeight()) {
+                        Box(
+                            Modifier.weight(1f).fillMaxHeight().graphicsLayer {
+                                val a = arrive.value
+                                alpha = 0.35f + 0.65f * a
+                                val sc = 0.965f + 0.035f * a
+                                scaleX = sc; scaleY = sc
+                                transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
+                            },
+                        ) {
                             CompositionLocalProvider(LocalImageTransition provides ImageTransition(this@SharedTransitionLayout, null, openId)) {
                                 TabFeed(
                                     pager = pager, vm = vm, tab = tab, compact = false, stateFor = stateFor,
@@ -271,6 +297,11 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 }
                 StatusBarGlass(haze, Modifier.align(Alignment.TopCenter))
                 BottomFadeGlass(haze, 24.dp, Modifier.align(Alignment.BottomCenter))
+                // Drag (or tap) the edge grip to go back to the split, where it was left.
+                if (!(sheetOpen && selected != null)) FullViewGrip(
+                    onBack = { vm.toggleUnfoldedLayout(); onLayoutSwitched() },
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                )
                 FullReaderHost(
                     visible = sheetOpen && selected != null,
                     article = selected,
@@ -283,37 +314,140 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 )
             } else if (expanded) {
                 val haze = rememberHazeState()
-                Box(Modifier.fillMaxSize().hazeSource(haze)) {
-                AmbientBackdrop()
-                Row(Modifier.fillMaxSize()) {
-                    SideRail(
-                        shownTab, onSelectTab, onToggleTheme = { vm.toggleTheme(it) }, onSettings = { vm.openSettings() },
-                        layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout() },
-                    )
-                    Box(Modifier.fillMaxHeight().then(if (tab == NavTab.LIVE) Modifier.weight(1f) else Modifier.width(feedWidth))) {
+                // The movable split (0.9.9): side by side or stacked, either pane first. The first
+                // pane's share moves live while dragging (read at layout, so the feed isn't
+                // recomposed every frame) and is saved, as the news's share, once it settles.
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val railPx = with(density) { 64.dp.toPx() }
+                val widthPx = with(density) { maxWidth.toPx() }
+                val heightPx = with(density) { maxHeight.toPx() }
+                val dir = SplitLayout.direction(maxWidth.value, maxHeight.value, userSettings.split.direction)
+                val stacked = dir == news.openwire.domain.layout.SplitDirection.STACKED
+                val newsFirst = !userSettings.split.swapped
+                val areaPx = if (stacked) heightPx else widthPx - railPx
+                val rtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+                val fold = rememberHinge()
+                val hinge = fold?.let { h ->
+                    when {
+                        stacked && !h.vertical -> SplitLayout.hingePosition(h.centerY, 0f, areaPx)
+                        !stacked && h.vertical -> SplitLayout.hingePosition(if (rtl) widthPx - h.centerX else h.centerX, railPx, areaPx)
+                        else -> null
+                    }
+                }
+                val newsShare = userSettings.split.position(dir)
+                val savedFirst = if (newsFirst) newsShare else 1f - newsShare
+                // The edge where the news fills the split area (Full view's side of the divider).
+                val newsEdge = if (newsFirst) 1f else 0f
+                // Back from Full view: the divider starts at that edge and springs out to where it was left.
+                val opening = switchedLayout
+                val drag = remember(dir, newsFirst) { SplitDrag(if (opening) newsEdge else savedFirst).also { it.opening = opening } }
+                // Follows the saved position when it changes elsewhere (settings loading, a restored backup).
+                LaunchedEffect(drag, savedFirst) {
+                    if (drag.dragging || kotlin.math.abs(drag.first.floatValue - savedFirst) <= 0.001f) return@LaunchedEffect
+                    if (drag.opening) {
+                        drag.opening = false
+                        androidx.compose.animation.core.animate(drag.first.floatValue, savedFirst, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.72f, stiffness = 260f)) { v, _ -> drag.first.floatValue = v }
+                    } else drag.first.floatValue = savedFirst
+                }
+                // To Full view: the news widens over the story (or, when the divider was dragged into an
+                // edge, it carries on to that edge), then the canvas takes over. Neither pane goes all the
+                // way to nothing: the feed's tab pager can't lay out at zero width.
+                val leaveSplit: () -> Unit = {
+                    if (!drag.leaving) {
+                        drag.leaving = true; drag.tray = false
+                        scope.launch {
+                            val at = drag.first.floatValue
+                            val to = (if (SplitLayout.inEdge(at)) (if (at < 0.5f) 0f else 1f) else newsEdge).coerceIn(0.015f, 0.985f)
+                            androidx.compose.animation.core.animate(drag.first.floatValue, to, animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 420f)) { v, _ -> drag.first.floatValue = v }
+                            vm.toggleUnfoldedLayout()
+                            onLayoutSwitched()
+                        }
+                    }
+                }
+                // Columns follow the width the divider settled at, not every frame of a drag.
+                val columns = SplitLayout.density(if (stacked) maxWidth.value - 64f else (maxWidth.value - 64f) * newsShare).columns
+                val live = tab == NavTab.LIVE
+                val firstSize = Modifier.layout { m, c ->
+                    val len = (areaPx * drag.first.floatValue).roundToInt()
+                    val p = if (stacked) m.measure(c.copy(minHeight = len.coerceAtMost(c.maxHeight), maxHeight = len.coerceAtMost(c.maxHeight)))
+                    else m.measure(c.copy(minWidth = len.coerceAtMost(c.maxWidth), maxWidth = len.coerceAtMost(c.maxWidth)))
+                    layout(p.width, p.height) { p.place(0, 0) }
+                }
+                val feedPane: @Composable (Modifier, Boolean, Boolean) -> Unit = { mod, top, bottom ->
+                    Box(mod) {
                         TabFeed(
                             pager = pager, vm = vm, tab = tab, compact = false, stateFor = stateFor,
                             ui = FeedUi(savedIds, liked, selected?.id),
                             onOpen = { vm.showInPane(it) },
-                            bottomPadding = 32.dp,
+                            bottomPadding = if (bottom) 32.dp else 16.dp,
                             onFirstArticle = { vm.ensureSelection(it) },
+                            columns = if (live) 2 else columns,
+                            insetTop = top, insetBottom = bottom,
                         )
-                        Box(Modifier.align(Alignment.CenterEnd).width(1.dp).fillMaxHeight().background(Glass.hairline))
                         PaneMiniPlayer(briefing, Modifier.align(Alignment.BottomCenter))
                         StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter))
                     }
-                    if (tab != NavTab.LIVE) ReaderPane(
+                }
+                val readerPane: @Composable (Modifier, Boolean, Boolean) -> Unit = { mod, top, bottom ->
+                    ReaderPane(
                         article = selected,
                         category = category,
                         saved = selected?.id in savedIds,
                         liked = selected?.id in liked,
                         actions = actions,
-                        modifier = Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding(),
+                        modifier = mod.then(if (top) Modifier.statusBarsPadding() else Modifier).then(if (bottom) Modifier.navigationBarsPadding() else Modifier),
                     )
+                }
+                Box(Modifier.fillMaxSize().hazeSource(haze)) {
+                AmbientBackdrop()
+                Row(Modifier.fillMaxSize()) {
+                    SideRail(
+                        shownTab, onSelectTab, onToggleTheme = { vm.toggleTheme(it) }, onSettings = { vm.openSettings() },
+                        layout = userSettings.unfoldedLayout, onToggleLayout = leaveSplit,
+                    )
+                    when {
+                        live -> feedPane(Modifier.weight(1f).fillMaxHeight(), true, true)
+                        stacked -> Column(Modifier.weight(1f).fillMaxHeight()) {
+                            if (newsFirst) {
+                                feedPane(firstSize.fillMaxWidth(), true, false)
+                                readerPane(Modifier.weight(1f).fillMaxWidth(), false, true)
+                            } else {
+                                readerPane(firstSize.fillMaxWidth(), true, false)
+                                feedPane(Modifier.weight(1f).fillMaxWidth(), false, true)
+                            }
+                        }
+                        newsFirst -> {
+                            feedPane(firstSize.fillMaxHeight(), true, true)
+                            readerPane(Modifier.weight(1f).fillMaxHeight(), true, true)
+                        }
+                        else -> {
+                            readerPane(firstSize.fillMaxHeight(), true, true)
+                            feedPane(Modifier.weight(1f).fillMaxHeight(), true, true)
+                        }
+                    }
                 }
                 }
                 StatusBarGlass(haze, Modifier.align(Alignment.TopCenter))
                 BottomFadeGlass(haze, 20.dp, Modifier.align(Alignment.BottomCenter))
+                if (!live) {
+                    val splitStart = if (stacked) 0f else railPx
+                    val splitCross = if (stacked) railPx.roundToInt() else 0
+                    val splitCrossPx = if (stacked) widthPx - railPx else heightPx
+                    SplitDragOverlay(
+                        drag = drag, haze = haze, vertical = stacked,
+                        start = splitStart, cross = splitCross, crossPx = splitCrossPx,
+                        areaPx = areaPx, hinge = hinge, newsFirst = newsFirst, headline = selected?.title,
+                    )
+                    SplitHandle(
+                        drag = drag, haze = haze, vertical = stacked,
+                        start = splitStart, cross = splitCross, crossPx = splitCrossPx,
+                        areaPx = areaPx, hinge = hinge,
+                        onSettle = { first -> vm.setSplitPosition(dir, if (newsFirst) first else 1f - first) },
+                        onFullView = leaveSplit,
+                        onSwap = { vm.swapSplit() },
+                        onDirection = { vm.setSplitDirection(it) },
+                    )
+                }
             } else {
                 val openId = if (sheetOpen) selected?.id else null
                 CompositionLocalProvider(LocalImageTransition provides ImageTransition(this@SharedTransitionLayout, null, openId)) {
@@ -356,8 +490,21 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 LinkDialog(onOpen = { vm.openLink(it) }, onDismiss = { vm.showLinkDialog(false) })
             }
             // Shown once after an update.
-            AnimatedVisibility(whatsNew != null, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
+            // Unfolded, 0.9.9's What's new is the split slideshow instead of the card.
+            val splitNews = expanded && whatsNew?.versionCode == news.openwire.guide.SplitTour.FOR_VERSION && news.openwire.guide.SplitTour.due(tourCtx)
+            AnimatedVisibility(whatsNew != null && !splitNews, enter = fadeIn(tween(240)), exit = fadeOut(tween(200))) {
                 whatsNew?.let { e -> news.openwire.update.WhatsNewDialog(e) { app.container.changelog.markSeen(); whatsNew = null } }
+            }
+            if ((splitNews || splitTour) && !news.openwire.guide.Guide.showing) {
+                news.openwire.guide.FeatureTourScreen(
+                    onDone = {
+                        news.openwire.guide.SplitTour.markSeen(tourCtx)
+                        splitTour = false
+                        if (splitNews) { app.container.changelog.markSeen(); whatsNew = null }
+                    },
+                    only = news.openwire.guide.SplitTour.slides,
+                    doneLabel = R.string.got_it,
+                )
             }
             // First run of every version (after the tour and What's new): can alerts reach the reader?
             val deliveryCtx = LocalContext.current
@@ -550,6 +697,9 @@ private fun TabFeed(
     columns: Int = 2,
     magazine: Boolean = false,
     horizontalPadding: Dp = 16.dp,
+    /** Clear of the status bar / navigation bar (false for a pane that doesn't touch that edge). */
+    insetTop: Boolean = true,
+    insetBottom: Boolean = true,
 ) {
     val topicIndex by vm.topicIndex.collectAsState()
     val feeds by vm.feeds.collectAsState()
@@ -568,8 +718,8 @@ private fun TabFeed(
     val padding = PaddingValues(
         start = horizontalPadding, end = horizontalPadding,
         // Clear of the top glass fade (status bar + 28dp) so the date sits in front of it.
-        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 38.dp,
-        bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + bottomPadding,
+        top = if (insetTop) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 38.dp else 14.dp,
+        bottom = (if (insetBottom) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp) + bottomPadding,
     )
 
     // Swipe left/right between the bottom-bar pages (pager hoisted so the nav can follow it).

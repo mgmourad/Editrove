@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- The 0.9.9 What's new slideshow (the movable split). -->
+<resources>
+    <string name="sn_k">Nouveau dans 0.9.9</string>
+    <string name="sn_split_t">Déplacez le séparateur</string>
+    <string name="sn_split_b">Déplié, l’écran se partage désormais comme vous le voulez entre les actualités et l’article. Une pastille de verre flotte entre les deux : faites-la glisser pour donner plus de place à l’un ou à l’autre.</string>
+    <string name="sn_split_w">Déplié · vue partagée</string>
+    <string name="sn_drag_t">Il se pose au bon endroit</string>
+    <string name="sn_drag_b">Relâchez-le et il se cale sur un tiers, moitié-moitié, deux tiers ou la charnière, chacun avec sa propre vibration. Les crans pulsent pendant le glissement ; celui où il va se poser s’illumine.</string>
+    <string name="sn_rows_t">Les actualités s’adaptent à leur largeur</string>
+    <string name="sn_rows_b">Étroites, les actualités deviennent des lignes de titres compactes avec une petite photo. Larges, elles s’étalent sur trois ou quatre colonnes.</string>
+    <string name="sn_tray_t">Touchez la pastille</string>
+    <string name="sn_tray_b">Un plateau de raccourcis s’en déploie : échanger les actualités et l’article, tourner la division, moitié-moitié ou vue complète.</string>
+    <string name="sn_tray_w">Touchez le séparateur une fois</string>
+    <string name="sn_stacked_t">Côte à côte ou superposés</string>
+    <string name="sn_stacked_b">Tournez la division depuis le plateau de la pastille : actualités en haut, article en bas. Chaque sens retient où vous avez laissé le séparateur.</string>
+    <string name="sn_stacked_w">Ou Réglages › Apparence › Sens du partage</string>
+    <string name="sn_edge_t">Glissez jusqu’au bord pour la vue complète</string>
+    <string name="sn_edge_b">Tirez le séparateur jusqu’à un côté et relâchez : les actualités prennent tout l’écran. Touchez ou faites glisser la poignée au bord de l’écran pour retrouver la vue partagée telle que vous l’aviez laissée.</string>
+    <string name="sn_more_t">Aussi dans cette mise à jour</string>
+    <string name="sn_more_b">Le passage entre la vue partagée et la vue complète est animé, le défilement suit les écrans à 120 Hz, et les alertes n’arrivent plus que dans les langues que vous lisez.</string>
+</resources>

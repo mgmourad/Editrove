@@ -58,13 +58,13 @@ object Jetstream {
     )
 
     /**
-     * Who to watch: the breaking-news outlets the reader picked, the wire services (they
-     * break most stories first), and the newsrooms writing in Editrove's language.
+     * Who to watch: the breaking-news outlets the reader picked, and every newsroom writing in
+     * a language the reader reads ([languages], see AlertLanguage.readerLanguages); the
+     * reader's picks first. A Spanish or German newsroom isn't watched for an English reader,
+     * so its headline can't lead an alert.
      */
-    fun watched(outletKeys: Set<String>, appLanguage: String): List<Newsroom> =
-        // Every newsroom: alerts aren't limited to the ones picked in Settings (those still
-        // shape the Google News check); a few dozen accounts is a light stream.
-        NEWSROOMS.sortedByDescending { it.key in outletKeys || it.language == appLanguage }
+    fun watched(outletKeys: Set<String>, languages: Set<String>): List<Newsroom> =
+        NEWSROOMS.filter { it.key in outletKeys || it.language in languages }.sortedByDescending { it.key in outletKeys }
 
     fun url(server: String, rooms: List<Newsroom>, cursorUs: Long? = null): String =
         "$server/subscribe?wantedCollections=app.bsky.feed.post" +

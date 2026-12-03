@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="split_handle">Divisor entre las noticias y la historia</string>
+    <string name="split_widen_feed">Ampliar las noticias</string>
+    <string name="split_widen_reader">Ampliar la historia</string>
+    <string name="split_reset">Volver a mitad y mitad</string>
+    <string name="split_full_view">Vista completa</string>
+    <string name="split_back">Volver a la vista dividida</string>
+    <string name="split_direction">Dirección de la división</string>
+    <string name="split_dir_auto">Automática</string>
+    <string name="split_dir_side">Lado a lado</string>
+    <string name="split_dir_stacked">Apilada</string>
+    <string name="split_swap">Intercambiar las noticias y la historia</string>
+    <string name="split_news">Noticias</string>
+    <string name="split_story">Historia</string>
+    <string name="split_hinge">Bisagra</string>
+    <string name="split_release_full">Suelta para la vista completa</string>
+    <string name="split_options">Opciones del divisor</string>
+    <string name="split_hint">Arrastra el control entre las noticias y la historia para cambiar su tamaño; llévalo a un borde para la vista completa. Tócalo para intercambiar los lados, girar la división, dividir mitad y mitad o abrir la vista completa.</string>
+</resources>

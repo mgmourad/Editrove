@@ -26,7 +26,6 @@ import news.openwire.EditroveActivity
 import news.openwire.OpenWireApp
 import news.openwire.R
 import news.openwire.domain.engine.FeedOrdering
-import news.openwire.domain.engine.Languages
 import news.openwire.domain.live.Jetstream
 import news.openwire.domain.live.Newsroom
 import news.openwire.domain.live.RealtimeBreaking
@@ -54,6 +53,8 @@ class RealtimeAlertService : Service() {
     private var socket: WebSocket? = null
     private var loop: Job? = null
     private var rooms: List<Newsroom> = emptyList()
+    /** The languages alerts may arrive in (see AlertLanguage). */
+    private var languages: Set<String> = setOf("en")
     private lateinit var detector: RealtimeBreaking
     private val container get() = (application as OpenWireApp).container
     private val prefs by lazy { getSharedPreferences("realtime", MODE_PRIVATE) }
@@ -82,13 +83,14 @@ class RealtimeAlertService : Service() {
     }
 
     private fun watchKey(s: UserSettings): String? =
-        if (!enabled(s)) null else Jetstream.watched(s.breakingOutlets, Languages.effective(s.language)).joinToString { it.key }
+        if (!enabled(s)) null else Jetstream.watched(s.breakingOutlets, news.openwire.domain.alerts.AlertLanguage.of(s)).joinToString { it.key }
 
     private fun restart() {
         loop?.cancel()
         socket?.cancel()
         val s = container.settingsRepository.settings.value
-        rooms = Jetstream.watched(s.breakingOutlets, Languages.effective(s.language))
+        languages = news.openwire.domain.alerts.AlertLanguage.of(s)
+        rooms = Jetstream.watched(s.breakingOutlets, languages)
         startInForeground(rooms.size)
         loop = scope.launch { connectLoop() }
     }
@@ -123,6 +125,8 @@ class RealtimeAlertService : Service() {
         if (now - lastCursorSave > 15_000) { prefs.edit().putLong(KEY_CURSOR, post.timeUs).apply(); lastCursorSave = now }
         val room = rooms.firstOrNull { it.did == post.did } ?: return
         val alert = detector.onPost(post, room) ?: return
+        // A newsroom watched because the reader picked it can still post in another language.
+        if (!news.openwire.domain.alerts.AlertLanguage.readable(alert.article.title, languages)) return
         // Old news replayed after a reconnect isn't breaking any more.
         if (now - (alert.article.publishedAt ?: now) > 25 * 60_000L) return
         val key = FeedOrdering.storyKey(alert.article)

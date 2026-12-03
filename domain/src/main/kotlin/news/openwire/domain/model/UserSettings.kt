@@ -47,6 +47,8 @@ data class UserSettings(
     val disabledServices: Set<Strategy> = emptySet(),
     /** Unfolded / tablet layout: list + reader side by side, or full-width pages. */
     val unfoldedLayout: UnfoldedLayout = UnfoldedLayout.SPLIT,
+    /** Where the split view's divider sits (per direction), which way it runs, and which side the reader is on. */
+    val split: news.openwire.domain.layout.SplitPrefs = news.openwire.domain.layout.SplitPrefs(),
     /** Check GitHub releases for a newer build whenever the app opens. */
     val autoCheckUpdates: Boolean = true,
     /** Download and install updates without asking (where Android allows it). */

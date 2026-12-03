@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="split_handle">Divider between the news and the story</string>
+    <string name="split_widen_feed">Widen the news</string>
+    <string name="split_widen_reader">Widen the story</string>
+    <string name="split_reset">Reset to half and half</string>
+    <string name="split_full_view">Full view</string>
+    <string name="split_back">Back to split view</string>
+    <string name="split_direction">Split direction</string>
+    <string name="split_dir_auto">Automatic</string>
+    <string name="split_dir_side">Side by side</string>
+    <string name="split_dir_stacked">Stacked</string>
+    <string name="split_swap">Swap the news and the story</string>
+    <string name="split_news">News</string>
+    <string name="split_story">Story</string>
+    <string name="split_hinge">Hinge</string>
+    <string name="split_release_full">Let go for Full view</string>
+    <string name="split_options">Divider options</string>
+    <string name="split_hint">Drag the pill between the news and the story to resize them; drag it to an edge for Full view. Tap it to swap sides, turn the split, go half and half or open Full view.</string>
+</resources>

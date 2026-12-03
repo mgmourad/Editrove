@@ -1094,17 +1094,19 @@ private fun KeyPointsCard(body: BodyState, content: news.openwire.data.remote.Ar
     LaunchedEffect(done) { if (done) onDone() }
     GlassCard(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), contentPadding = PaddingValues(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.reader_summary), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = g.accentSoft, modifier = Modifier.weight(1f))
+            // The label keeps its line in a narrow reader; the status text gives way (ellipsis).
+            Text(tr(R.string.reader_summary), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = g.accentSoft, maxLines = 1, softWrap = false)
+            Spacer(Modifier.width(8.dp).weight(1f))
             if (!done) {
                 OrbitLoader(running = true)
                 Spacer(Modifier.width(6.dp))
-                Text(tr(R.string.reader_points_working), style = sans(10.sp), color = g.textSecondary)
+                Text(tr(R.string.reader_points_working), style = sans(10.sp), color = g.textSecondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             } else {
                 val ms = (p as Points.Done).ms
                 val loc = androidx.compose.ui.platform.LocalConfiguration.current.locales[0]
                 Text(
                     if (ms < 1000) tr(R.string.reader_points_done_ms, ms.coerceAtLeast(1)) else tr(R.string.reader_points_done, String.format(loc, "%.1f", ms / 1000.0)),
-                    style = sans(10.sp), color = g.textSecondary,
+                    style = sans(10.sp), color = g.textSecondary, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                 )
             }
         }

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="split_handle">الفاصل بين الأخبار والقصة</string>
+    <string name="split_widen_feed">توسيع الأخبار</string>
+    <string name="split_widen_reader">توسيع القصة</string>
+    <string name="split_reset">إعادة إلى النصف</string>
+    <string name="split_full_view">عرض كامل</string>
+    <string name="split_back">العودة إلى العرض المقسّم</string>
+    <string name="split_direction">اتجاه التقسيم</string>
+    <string name="split_dir_auto">تلقائي</string>
+    <string name="split_dir_side">جنبًا إلى جنب</string>
+    <string name="split_dir_stacked">فوق بعض</string>
+    <string name="split_swap">تبديل مكان الأخبار والقصة</string>
+    <string name="split_news">الأخبار</string>
+    <string name="split_story">القصة</string>
+    <string name="split_hinge">المفصل</string>
+    <string name="split_release_full">اترك للعرض الكامل</string>
+    <string name="split_options">خيارات الفاصل</string>
+    <string name="split_hint">اسحب الزر بين الأخبار والقصة لتغيير حجمهما، واسحبه إلى الحافة للعرض الكامل. انقر عليه لتبديل الجانبين أو تغيير اتجاه التقسيم أو التقسيم مناصفةً أو فتح العرض الكامل.</string>
+</resources>

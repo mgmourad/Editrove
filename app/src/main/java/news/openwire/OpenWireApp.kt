@@ -84,6 +84,7 @@ class OpenWireApp : Application(), BackgroundRefresher.Provider {
                     // Breaking alerts read every visible topic, so each is kept fresh while they're on.
                     .filter { it.isVisible && (s.backgroundRefresh || it.id in s.notifyTopics || (s.breakingEnabled && s.notificationsEnabled)) }
                 val updates = mutableListOf<TopicUpdate>()
+                val readable = news.openwire.domain.alerts.AlertLanguage.of(s)
                 val now = System.currentTimeMillis()
                 for (topic in topics) {
                     // Already fresh from a recent visit (e.g. the app is open): only notify topics
@@ -94,8 +95,10 @@ class OpenWireApp : Application(), BackgroundRefresher.Provider {
                     val seen = container.feedState.seen(topic.id)
                     val fresh = FeedOrdering.newStories(articles, seen)
                     container.feedState.setSeen(topic.id, (articles.map(FeedOrdering::storyKey) + seen.orEmpty()).toSet())
-                    if (topic.id in s.notifyTopics && fresh.isNotEmpty()) {
-                        updates += TopicUpdate(topic.id, topic.label, fresh.take(8).map { NewHeadline(it.title, it.source, it.originalUrl, FeedOrdering.storyKey(it)) })
+                    // Only stories in a language the reader reads (a topic's sources can write in others).
+                    val legible = fresh.filter { news.openwire.domain.alerts.AlertLanguage.readable(it.title, readable) }
+                    if (topic.id in s.notifyTopics && legible.isNotEmpty()) {
+                        updates += TopicUpdate(topic.id, topic.label, legible.take(8).map { NewHeadline(it.title, it.source, it.originalUrl, FeedOrdering.storyKey(it)) })
                     }
                 }
                 runCatching { opinionUpdate(s) }.getOrNull()?.let { updates += it }
@@ -163,7 +166,9 @@ class OpenWireApp : Application(), BackgroundRefresher.Provider {
                 // three or more outlets carrying it within half an hour (no clickbait labels).
                 val watchedIds = watched.map { it.id }.toSet()
                 val now = System.currentTimeMillis()
+                val readable = news.openwire.domain.alerts.AlertLanguage.of(s)
                 val hits = BreakingNews.detect(items, now, norm, trusted = { it.id in watchedIds })
+                    .filter { news.openwire.domain.alerts.AlertLanguage.readable(it.title, readable) }
                 val seen = container.feedState.seen(BREAKING_ID).orEmpty()
                 val prefs = getSharedPreferences("breaking", MODE_PRIVATE)
                 val fresh = BreakingNews.throttle(

@@ -2047,11 +2047,25 @@ private fun AppearancePage(vm: SettingsViewModel, themeMode: ThemeMode, onTheme:
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 news.openwire.domain.model.UnfoldedLayout.entries.forEach { m -> Chip(m.text, selected = m == s.unfoldedLayout) { vm.setUnfoldedLayout(m) } }
             }
+            Spacer(Modifier.height(12.dp))
+            Label(tr(R.string.split_direction))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                news.openwire.domain.layout.SplitDirection.entries.forEach { d ->
+                    val text = tr(when (d) {
+                        news.openwire.domain.layout.SplitDirection.AUTO -> R.string.split_dir_auto
+                        news.openwire.domain.layout.SplitDirection.SIDE_BY_SIDE -> R.string.split_dir_side
+                        news.openwire.domain.layout.SplitDirection.STACKED -> R.string.split_dir_stacked
+                    })
+                    Chip(text, selected = d == s.split.direction) { vm.setSplitDirection(d) }
+                }
+            }
             Spacer(Modifier.height(8.dp))
             Text(
                 tr(R.string.layout_hint),
                 style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary,
             )
+            Spacer(Modifier.height(6.dp))
+            Text(tr(R.string.split_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
         }
         Section {
             Label(tr(R.string.feed_order))

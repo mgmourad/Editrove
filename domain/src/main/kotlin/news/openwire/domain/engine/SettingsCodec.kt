@@ -79,6 +79,10 @@ object SettingsCodec {
                 put("backgroundRefresh", settings.backgroundRefresh)
                 put("disabledServices", JsonArray(settings.disabledServices.map { JsonPrimitive(it.wireValue) }))
                 put("unfoldedLayout", settings.unfoldedLayout.name)
+                putJsonObject("split") {
+                    put("sideBySide", settings.split.sideBySide); put("stacked", settings.split.stacked)
+                    put("swapped", settings.split.swapped); put("direction", settings.split.direction.name)
+                }
                 put("autoCheckUpdates", settings.autoCheckUpdates)
                 put("autoInstallUpdates", settings.autoInstallUpdates)
                 put("personalize", settings.personalize)
@@ -183,6 +187,14 @@ object SettingsCodec {
             disabledServices = prefs?.get("disabledServices").strings().mapNotNull { Strategy.fromWire(it) }.toSet()
                 .takeIf { prefs?.get("disabledServices") != null } ?: defaults.disabledServices,
             unfoldedLayout = prefs?.get("unfoldedLayout").str()?.let { v -> news.openwire.domain.model.UnfoldedLayout.entries.firstOrNull { it.name == v } } ?: defaults.unfoldedLayout,
+            split = prefs?.get("split").obj()?.let { o ->
+                news.openwire.domain.layout.SplitPrefs(
+                    sideBySide = news.openwire.domain.layout.SplitLayout.sanitize((o["sideBySide"] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull()),
+                    stacked = news.openwire.domain.layout.SplitLayout.sanitize((o["stacked"] as? JsonPrimitive)?.contentOrNull?.toFloatOrNull()),
+                    swapped = o["swapped"].bool() ?: false,
+                    direction = news.openwire.domain.layout.SplitDirection.entries.firstOrNull { it.name == o["direction"].str() } ?: news.openwire.domain.layout.SplitDirection.AUTO,
+                )
+            } ?: defaults.split,
             autoCheckUpdates = prefs?.get("autoCheckUpdates").bool() ?: defaults.autoCheckUpdates,
             autoInstallUpdates = prefs?.get("autoInstallUpdates").bool() ?: defaults.autoInstallUpdates,
             personalize = prefs?.get("personalize").bool() ?: defaults.personalize,

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<resources>
+    <string name="split_handle">Trenner zwischen Nachrichten und Artikel</string>
+    <string name="split_widen_feed">Nachrichten verbreitern</string>
+    <string name="split_widen_reader">Artikel verbreitern</string>
+    <string name="split_reset">Auf halb und halb zurücksetzen</string>
+    <string name="split_full_view">Vollansicht</string>
+    <string name="split_back">Zurück zur geteilten Ansicht</string>
+    <string name="split_direction">Teilungsrichtung</string>
+    <string name="split_dir_auto">Automatisch</string>
+    <string name="split_dir_side">Nebeneinander</string>
+    <string name="split_dir_stacked">Übereinander</string>
+    <string name="split_swap">Nachrichten und Artikel tauschen</string>
+    <string name="split_news">Nachrichten</string>
+    <string name="split_story">Artikel</string>
+    <string name="split_hinge">Scharnier</string>
+    <string name="split_release_full">Loslassen für Vollansicht</string>
+    <string name="split_options">Trenner-Optionen</string>
+    <string name="split_hint">Ziehe den Griff zwischen Nachrichten und Artikel, um die Größe zu ändern; ziehe ihn an den Rand für die Vollansicht. Tippe darauf, um die Seiten zu tauschen, die Teilung zu drehen, halb und halb zu teilen oder die Vollansicht zu öffnen.</string>
+</resources>

@@ -39,7 +39,7 @@ class BriefingScriptTest {
         // Only the anchor and the friendly host greet; the correspondent is the shortest.
         assertFalse(all[Presenter.MODERN.ordinal].startsWith("Good"))
         assertFalse(all[Presenter.CORRESPONDENT.ordinal].startsWith("Good"))
-        assertEquals("Here are the latest developments. Top Stories: five stories, with the key details.", all[Presenter.CORRESPONDENT.ordinal])
+        assertEquals("Here are the latest developments. Top Stories: five stories and the key details.", all[Presenter.CORRESPONDENT.ordinal])
     }
 
     @Test fun openingIsTheSameForTheSameBriefing() {
@@ -207,7 +207,7 @@ class BriefingScriptTest {
     @Test fun aStoryInAnotherLanguageIsReadInItsOwn() {
         val ar = story.copy(title = "ارتفاع أسعار النفط", language = "ar")
         val segs = BriefingScript.story(1, 3, ar, BriefingDetail.HEADLINES, "en", transition = BriefingScript.Transition("Meanwhile,", true))
-        assertEquals("Meanwhile,", segs[0].text); assertEquals("en", segs[0].language)
+        assertEquals("Meanwhile.", segs[0].text); assertEquals("en", segs[0].language)
         assertEquals("ar", segs[1].language)
         assertEquals("ar", BriefingScript.storyLanguage("ارتفاع أسعار النفط", "en", "en"))
         assertEquals("en", BriefingScript.storyLanguage("Oil rises", "ar", "ar"))

@@ -227,25 +227,22 @@ class StoryNarrator(
             if (s != session) return@launch
             // Read in the article's language (its headline's script), with "From …" in that language too.
             val app = news.openwire.domain.engine.Languages.effective(null)
-            val lang = news.openwire.domain.engine.BriefingScript.storyLanguage(a.title, app, app)
+            // A shared link may arrive without a headline of its own: the page's is used.
+            val title = a.title.takeIf { it.isNotBlank() && !it.startsWith("http") } ?: c?.title.orEmpty()
+            val sample = listOf(title, c?.description.orEmpty(), c?.text?.take(400).orEmpty()).joinToString(" ")
+            val lang = news.openwire.domain.engine.BriefingScript.storyLanguage(sample, app, app)
             val segments = news.openwire.domain.audio.ArticleNarration.build(
-                title = a.title, source = a.source,
+                title = title, source = a.source,
                 via = c?.viaName?.takeIf { c.via == news.openwire.data.remote.TextSource.OTHER_OUTLETS },
                 deck = c?.description ?: a.summary, body = c?.text, partial = c?.partial == true,
                 lang = lang, mode = mode,
             )
-            // Each segment as one or more utterances (the engine caps an utterance's length).
+            // Utterances as the briefing makes them (the engine caps an utterance's length).
             val max = TextToSpeech.getMaxSpeechInputLength() - 200
-            val texts = ArrayList<String>(); val langs = ArrayList<String>(); val pauses = ArrayList<Long>()
-            segments.forEach { seg ->
-                val spoken = news.openwire.domain.audio.SpeechText.prepare(seg.text, seg.language)
-                val parts = if (spoken.length <= max) listOf(spoken) else news.openwire.domain.audio.SpeechText.sentences(spoken).fold(mutableListOf(StringBuilder())) { acc, part ->
-                    if (acc.last().isNotEmpty() && acc.last().length + part.length > max) acc.add(StringBuilder())
-                    acc.last().append(part).append(' ')
-                    acc
-                }.map { it.toString().trim() }
-                parts.filter { it.isNotBlank() }.forEachIndexed { i, t -> texts += t; langs += seg.language; pauses += if (i == parts.lastIndex) seg.pauseAfter.ms else 0L }
-            }
+            val utterances = news.openwire.domain.audio.Utterances.of(segments, max)
+            val texts = utterances.map { news.openwire.domain.audio.SpeechText.prepare(it.text, it.language) }
+            val langs = utterances.map { it.language }
+            val pauses = utterances.map { it.silenceMs }
             chunks = texts; chunkLang = langs; chunkPause = pauses
             offsets = IntArray(chunks.size).also { o -> var n = 0; chunks.forEachIndexed { i, c -> o[i] = n; n += c.length } }
             total = chunks.sumOf { it.length }.coerceAtLeast(1)

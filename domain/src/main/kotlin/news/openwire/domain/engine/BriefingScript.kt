@@ -142,7 +142,7 @@ object BriefingScript {
         },
         what = { detail, n -> when (detail) {
             BriefingDetail.HEADLINES -> if (n == 1) "the top headline" else "the top ${enCount(n)} headlines"
-            BriefingDetail.SUMMARIES -> if (n == 1) "one story, with the key details" else "${enCount(n)} stories, with the key details"
+            BriefingDetail.SUMMARIES -> if (n == 1) "one story and its key details" else "${enCount(n)} stories and the key details"
             BriefingDetail.FULL -> if (n == 1) "one story, read in full" else "${enCount(n)} stories, read in full"
         } },
         first = mapOf(
@@ -603,12 +603,23 @@ object BriefingScript {
         }
     }
 
-    /** The language to read a story in: Arabic for an Arabic headline, else the briefing's (or English, in an Arabic briefing). */
+    /**
+     * The language to read a story in: Arabic when its text ([title], or headline, deck and
+     * opening together) is mostly in Arabic script, else the briefing's (or English, in an
+     * Arabic briefing).
+     */
     fun storyLanguage(title: String, briefing: String, app: String): String = when {
-        RX_ARABIC.containsMatchIn(title) -> "ar"
+        mostlyArabic(title) -> "ar"
         briefing != "ar" -> briefing
         app != "ar" -> app
         else -> "en"
+    }
+
+    /** More Arabic letters than Latin ones (a Latin brand name inside an Arabic headline doesn't count against it). */
+    fun mostlyArabic(text: String): Boolean {
+        var ar = 0; var la = 0
+        for (c in text) { if (c in '\u0600'..'\u06FF') ar++ else if (c in 'A'..'Z' || c in 'a'..'z') la++ }
+        return ar > la
     }
 
     // ---- Opening ------------------------------------------------------------------------
@@ -743,11 +754,12 @@ object BriefingScript {
         // The lead-in and the headline in one breath when they're in the same language.
         if (transition != null && transition.joins && sl == briefingLang) add(SegmentType.HEADLINE, "${transition.text} $headline", sl)
         else {
-            if (transition != null) add(SegmentType.TRANSITION, transition.text, pause = Pause.SHORT)
+            // A lead-in that can't run into the headline (another language) ends as a sentence: «أولاً.»
+            if (transition != null) add(SegmentType.TRANSITION, if (transition.joins) transition.text.trimEnd(',', '،', ':', ' ') + "." else transition.text, pause = Pause.SHORT)
             add(SegmentType.HEADLINE, headline, sl)
         }
         if (story.developing) add(SegmentType.NOTICE, p.developing)
-        val credited = (story.via ?: story.source)?.trim()?.takeIf { it.isNotEmpty() }
+        val credited = (story.via ?: story.source)?.let(::outletName)?.takeIf { it.isNotEmpty() }
         val credit = credited?.let { if (story.via != null && !story.via.equals(story.source, true)) p.via(it) else p.attribution.getValue(presenter)(it) }
         val content = story.content
         when (detail) {
@@ -839,9 +851,15 @@ object BriefingScript {
     // ---- One article on its own (speaker button, Reader) ------------------------------------
 
     /** "From Reuters." in [lang] (the article's language, not the app's). */
-    fun from(source: String, lang: String) = phrases(lang).from(source)
+    fun from(source: String, lang: String) = phrases(lang).from(outletName(source))
     /** "As reported by CNN." in [lang]. */
-    fun via(outlet: String, lang: String) = phrases(lang).via(outlet)
+    fun via(outlet: String, lang: String) = phrases(lang).via(outletName(outlet))
+
+    /**
+     * An outlet's name as a presenter says it: a page title's tagline goes ("ABC News - Breaking
+     * News, Latest News and Videos" → "ABC News").
+     */
+    fun outletName(name: String): String = name.trim().split(RX_TAGLINE, limit = 2).first().trim().ifEmpty { name.trim() }
     fun excerptNotice(lang: String) = phrases(lang).excerpt
     fun excerptEnd(lang: String) = phrases(lang).excerptEnd
 
@@ -862,6 +880,7 @@ private val RX_2 = Regex("\\[[^]]{0,60}]")
 private val RX_3 = Regex("\\s*[|•]\\s*")
 private val RX_4 = Regex("\\s+")
 private val RX_PARAGRAPH = Regex("\\n\\s*\\n")
+private val RX_TAGLINE = Regex("\\s+[-–—|:]\\s+")
 private val RX_ARABIC = Regex("[\\u0600-\\u06FF]")
 private val RX_LATIN = Regex("[A-Za-z]")
 private val RX_LABEL = Regex("^\\s*(breaking( news)?|developing( story)?|update[ds]?|live|watch|en direct|última hora|eilmeldung|عاجل|خبر عاجل|مباشر)\\s*[:|\\-–—.]\\s*", RegexOption.IGNORE_CASE)

@@ -25,9 +25,16 @@ object SpeechText {
     }
 
     /** Splits text into sentences, respecting the abbreviations [prepare] has already merged. */
-    fun sentences(text: String): List<String> = text.split(RX_SENTENCE).map { it.trim() }.filter { it.isNotEmpty() }
+    fun sentences(text: String): List<String> {
+        val parts = text.split(RX_SENTENCE).map { it.trim() }.filter { it.isNotEmpty() }
+        // "… over Republican R. Brad Finstad": a lone initial doesn't end a sentence.
+        val out = ArrayList<String>(parts.size)
+        for (p in parts) if (out.isNotEmpty() && RX_ENDS_WITH_INITIAL.containsMatchIn(out.last())) out[out.lastIndex] = out.last() + " " + p else out += p
+        return out
+    }
 
     private fun common(text: String): String = text
+        .replace(RX_DATELINE, "")
         .replace(RX_URL, "")
         .replace(RX_EMAIL, "")
         .replace(RX_CREDIT, "")
@@ -44,9 +51,15 @@ object SpeechText {
         var t = text
         ABBREVIATIONS_EN.forEach { (from, to) -> t = t.replace(from, to) }
         t = t.replace(RX_INITIALS) { it.value.replace(".", "") }
+        // "3.05am" (British/Asian style) is a time, not three point oh five.
+        t = t.replace(RX_TIME_DOT) { "${it.groupValues[1]}:${it.groupValues[2]} ${it.groupValues[3].uppercase()}" }
         t = t.replace(RX_MONEY_EN) { m ->
             val sym = m.groupValues[1]; val num = m.groupValues[2]; val scale = m.groupValues[3].lowercase()
             val unit = CURRENCY_EN[sym] ?: return@replace m.value
+            // "$2.4 billion transit plan": the amount describes a noun ("dollar", not "dollars"),
+            // which the engine's own reading gets right; reorder only where it ends the phrase.
+            val next = RX_NEXT_WORD.find(t, m.range.last + 1)?.groupValues?.get(1)
+            if (next != null && next.first().isLowerCase() && next.lowercase() !in FUNCTION_WORDS_EN) return@replace m.value
             val plural = if (num == "1" && scale.isEmpty()) unit.first else unit.second
             listOf(num, scaleWord(scale), plural).filter { it.isNotEmpty() }.joinToString(" ")
         }
@@ -68,13 +81,26 @@ object SpeechText {
         // Money: "$2.4 billion", "2.4 مليار دولار", "$500".
         t = t.replace(RX_MONEY_EN) { m ->
             val noun = when (m.groupValues[1]) { "$", "US$" -> ArabicNumbers.DOLLAR; "€" -> ArabicNumbers.EURO; "£" -> ArabicNumbers.POUND; else -> return@replace m.value }
-            arabicAmount(m.groupValues[2], m.groupValues[3].lowercase(), noun)
+            arabicAmountAt(t, m.range.first, m.groupValues[2], m.groupValues[3].lowercase(), noun)
         }
-        t = t.replace(RX_PERCENT_AR) { ArabicNumbers.percent(it.groupValues[1]) }
+        t = t.replace(RX_PERCENT_AR) { m -> oblique(t, m.range.first, ArabicNumbers.percent(m.groupValues[1])) }
         // Decimals in Arabic text ("3.5 مليار") are read as «ثلاثة فاصل خمسة».
-        t = t.replace(RX_DECIMAL_AR) { ArabicNumbers.decimal(it.value) }
+        t = t.replace(RX_DECIMAL_AR) { m -> oblique(t, m.range.first, ArabicNumbers.decimal(m.value)) }
         return t
     }
+
+    /**
+     * A written-out number after a preposition or as the second term of an iḍāfa («بنسبة»،
+     * «بقيمة»، «إلى») is genitive: «بنسبة عشرين في المئة»، «بقيمة اثنين فاصل أربعة مليار».
+     * Elsewhere the nominative stays.
+     */
+    private fun oblique(text: String, at: Int, words: String): String {
+        val before = RX_LAST_WORD.find(text.substring(0, at).trimEnd())?.value ?: return words
+        if (before !in GENITIVE_BEFORE_AR) return words
+        return ArabicNumbers.genitive(words)
+    }
+
+    private fun arabicAmountAt(text: String, at: Int, number: String, scale: String, noun: ArabicNumbers.Noun) = oblique(text, at, arabicAmount(number, scale, noun))
 
     private fun arabicAmount(number: String, scale: String, noun: ArabicNumbers.Noun): String {
         val scaleNoun = when (scale) {
@@ -94,6 +120,13 @@ object SpeechText {
     /** Organisations and products Arabic newsrooms name in Arabic letters; the voices read the Latin spelling letter by letter. */
     private val NAMES_AR = listOf(
         "Editrove" to "إيديتروف",
+        // Outlets as Arabic newsrooms name them (longest first, so "BBC News" isn't left half-done).
+        "BBC News" to "بي بي سي نيوز", "Sky News" to "سكاي نيوز", "Fox News" to "فوكس نيوز", "CBS News" to "سي بي إس نيوز",
+        "NBC News" to "إن بي سي نيوز", "ABC News" to "إيه بي سي نيوز", "AP News" to "أسوشيتد برس", "Associated Press" to "أسوشيتد برس",
+        "Al Jazeera" to "الجزيرة", "The New York Times" to "نيويورك تايمز", "New York Times" to "نيويورك تايمز",
+        "The Washington Post" to "واشنطن بوست", "Washington Post" to "واشنطن بوست", "The Guardian" to "الغارديان",
+        "Financial Times" to "فايننشال تايمز", "The Wall Street Journal" to "وول ستريت جورنال", "Wall Street Journal" to "وول ستريت جورنال",
+        "Bloomberg" to "بلومبرغ", "CNBC" to "سي إن بي سي", "AFP" to "فرانس برس", "France 24" to "فرانس 24", "Axios" to "أكسيوس", "Politico" to "بوليتيكو",
         "NATO" to "الناتو",
         "OPEC" to "أوبك",
         "UNESCO" to "اليونسكو",
@@ -123,6 +156,17 @@ object SpeechText {
         "a.m." to "AM", "p.m." to "PM", "e.g." to "for example", "i.e." to "that is", "etc." to "etcetera",
     )
 
+    private val FUNCTION_WORDS_EN = setOf(
+        "in", "to", "for", "of", "and", "or", "on", "from", "by", "a", "an", "the", "this", "that", "last", "per", "after", "over", "with",
+        "at", "as", "is", "was", "were", "are", "will", "would", "has", "have", "had", "than", "into", "since", "but", "while", "a year", "each",
+    )
+
+    /** Words after which a number is genitive: prepositions and the nouns news copy puts before amounts. */
+    private val GENITIVE_BEFORE_AR = setOf(
+        "بنسبة", "نسبة", "بقيمة", "قيمة", "بمقدار", "مقدار", "بمعدل", "معدل", "بحوالي", "حوالي", "نحو", "قرابة", "بنحو", "إلى", "عند", "من", "عن",
+        "على", "حتى", "بأكثر", "أكثر", "أقل", "مستوى", "بواقع", "ب",
+    )
+
     private val CURRENCY_EN = mapOf("$" to ("dollar" to "dollars"), "US$" to ("dollar" to "dollars"), "€" to ("euro" to "euros"), "£" to ("pound" to "pounds"))
 }
 
@@ -141,4 +185,10 @@ private val RX_MONEY_EN = Regex("(US\\$|\\$|€|£)\\s?(\\d+(?:,\\d{3})*(?:\\.\\
 private val RX_PERCENT = Regex("(\\d+(?:\\.\\d+)?)\\s?%")
 private val RX_PERCENT_AR = Regex("([\\d٠-٩]+(?:[.٫][\\d٠-٩]+)?)\\s?[%٪]")
 private val RX_DECIMAL_AR = Regex("(?<![\\d٠-٩.٫])[\\d٠-٩]+[.٫][\\d٠-٩]+(?![\\d٠-٩.٫])")
+private val RX_NEXT_WORD = Regex("\\G\\s+([A-Za-z]+)")
+private val RX_LAST_WORD = Regex("[\\p{L}]+$")
+private val RX_ENDS_WITH_INITIAL = Regex("(^|\\s)[A-Z]\\.$")
+/** "SEOUL:", "WASHINGTON (Reuters) -" at the start of a report. */
+private val RX_DATELINE = Regex("(?m)^[A-Z][A-Z .,'’-]{2,40}(\\s*\\([^)]{2,30}\\))?\\s*[:—–-]\\s+(?=[A-Z\"“])")
+private val RX_TIME_DOT = Regex("\\b(\\d{1,2})\\.(\\d{2})\\s?(am|pm)\\b", RegexOption.IGNORE_CASE)
 private val RX_SENTENCE = Regex("(?<=[.!?؟][\"”’»)]?)\\s+")

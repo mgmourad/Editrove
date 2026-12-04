@@ -67,10 +67,12 @@ object ArticleNarration {
     }
 
     /** Lines a page carries around a story that are not the story: share prompts, sign-ups, credits, copyright. */
-    fun isChrome(p: String): Boolean = p.length < 160 && RX_CHROME.containsMatchIn(p)
+    fun isChrome(p: String): Boolean = p.length < 160 && (RX_CHROME.containsMatchIn(p) || RX_CREDIT_LINE.containsMatchIn(p))
 }
 
 private val RX_PARAGRAPH = Regex("\\n\\s*\\n")
+/** "Mulvihill reported from Haddonfield, New Jersey." / "Jane Doe contributed to this report." */
+private val RX_CREDIT_LINE = Regex("^[\\p{Lu}][\\p{L}.’'-]+( [\\p{Lu}][\\p{L}.’'-]+)*(,? and [\\p{Lu}][\\p{L}.’'-]+( [\\p{Lu}][\\p{L}.’'-]+)*)? (reported (from|in)|contributed( reporting)?( to this (report|story))?)\\b[^.]{0,50}\\.?$")
 private val RX_CHROME = Regex(
     "^(advertisement|sponsored|share( this)?( article| story)?|sign up|subscribe|follow us|read more|related( stories| articles)?:?|" +
         "most read|recommended|copyright|©|all rights reserved|click here|listen to this article|accept (all )?cookies|we use cookies|" +

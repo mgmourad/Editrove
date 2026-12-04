@@ -65,6 +65,8 @@ object AudioSummary {
             if (picked.size >= max) break
             val s = finish(raw) ?: continue
             if (isTeaser(s)) continue
+            // A quotation on its own, with nobody named as saying it, is no summary.
+            if (s.first() in "“\"‘«") continue
             if (FeedWeaver.calculateTitleSimilarity(s, title) >= 0.6) continue
             if (picked.any { FeedWeaver.calculateTitleSimilarity(it, s) >= 0.5 || it.contains(s) || s.contains(it) }) continue
             val w = s.split(' ').size

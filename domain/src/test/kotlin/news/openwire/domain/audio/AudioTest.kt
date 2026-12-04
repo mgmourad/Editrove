@@ -86,8 +86,9 @@ class SpeechTextTest {
         assertEquals("صفقة بقيمة ثلاثة مليارات دولار.", SpeechText.prepare("صفقة بقيمة $3 billion.", "ar"))
         assertEquals("صفقة بقيمة خمسمئة دولار.", SpeechText.prepare("صفقة بقيمة $500.", "ar"))
         assertEquals("بحسب رويترز وحلف الناتو.", SpeechText.prepare("بحسب Reuters وحلف NATO.", "ar"))
+        assertEquals("من بي بي سي نيوز.", SpeechText.prepare("من BBC News.", "ar"))
         assertEquals("من إيديتروف", SpeechText.prepare("من Editrove", "ar"))
-        assertEquals("نسبة خمسة وعشرون في المئة", SpeechText.prepare("نسبة ٢٥٪", "ar"))
+        assertEquals("نسبة خمسة وعشرين في المئة", SpeechText.prepare("نسبة ٢٥٪", "ar"))
     }
 
     @Test fun arabicSentencesSplitOnArabicQuestionMarks() {
@@ -202,5 +203,84 @@ class AudioScriptTest {
         assertTrue(Pause.PARAGRAPH.ms in 400..550)
         assertTrue(Pause.STORY.ms in 550..800)
         assertTrue(Pause.SECTION.ms in 650..1000)
+    }
+}
+
+class SpeechCaseTest {
+    @Test fun arabicNumbersAfterPrepositionsAreGenitive() {
+        assertEquals("تحسن بنسبة عشرين في المئة", SpeechText.prepare("تحسن بنسبة 20%", "ar"))
+        assertEquals("خطة بقيمة اثنين فاصل أربعة مليار دولار", SpeechText.prepare("خطة بقيمة $2.4 billion", "ar"))
+        assertEquals("ارتفع إلى ثلاثة فاصل خمسة في المئة", SpeechText.prepare("ارتفع إلى 3.5%", "ar"))
+        assertEquals("التضخم خمسة وعشرون في المئة", SpeechText.prepare("التضخم 25%", "ar"))
+        assertEquals("بنسبة خمسة وعشرين في المئة", SpeechText.prepare("بنسبة 25%", "ar"))
+    }
+
+    @Test fun englishMoneyAsAnAdjectiveIsLeftToTheEngine() {
+        assertEquals("Council approves $2.4 billion transit plan.", SpeechText.prepare("Council approves $2.4 billion transit plan.", "en"))
+        assertEquals("A deal worth 2.4 billion dollars in cash.", SpeechText.prepare("A deal worth $2.4 billion in cash.", "en"))
+    }
+}
+
+class DeviceFindingsTest {
+    @Test fun initialsDontEndSentences() {
+        assertEquals(1, SpeechText.sentences("He beat Republican R. Brad Finstad by 317 votes.").size)
+    }
+
+    @Test fun datelinesGo() {
+        assertEquals("North Korean leader Kim Jong Un returned home.", SpeechText.prepare("SEOUL: North Korean leader Kim Jong Un returned home.", "en"))
+        assertEquals("Officials said on Monday.", SpeechText.prepare("WASHINGTON (Reuters) - Officials said on Monday.", "en"))
+    }
+
+    @Test fun outletTaglinesGo() {
+        assertEquals("ABC News", news.openwire.domain.engine.BriefingScript.outletName("ABC News - Breaking News, Latest News and Videos"))
+        assertEquals("Reuters", news.openwire.domain.engine.BriefingScript.outletName("Reuters"))
+    }
+
+    @Test fun bareQuotesAreNotSummaryPoints() {
+        val pts = listOf("“It is so that girls can compete with and against girls that we have girls sports teams.”", "The measure passed with 56 percent of the vote in November.")
+        assertEquals(listOf("The measure passed with 56 percent of the vote in November."), AudioSummary.of("q1", "Judge halts ban", null, "z".repeat(900), pts, ContentClass.FULL_ARTICLE, "en"))
+    }
+}
+
+class UtterancesTest {
+    private fun seg(t: String, lang: String = "en", p: Pause = Pause.SENTENCE) = SpeechSegment(SegmentType.SUMMARY, t, lang, p)
+
+    @Test fun shortLinesRunTogetherAndPausesAllowForTheEngine() {
+        val u = Utterances.of(listOf(seg("Headline."), seg("Reuters reports."), seg("A detail.", p = Pause.STORY), seg("Next headline.")), 320)
+        assertEquals(listOf("Headline. Reuters reports. A detail.", "Next headline."), u.map { it.text })
+        assertEquals(Pause.STORY.ms - Utterances.ENGINE_GAP_MS, u[0].silenceMs)
+    }
+
+    @Test fun languageChangesAndParagraphsBreakUtterances() {
+        val u = Utterances.of(listOf(seg("Meanwhile,", p = Pause.SHORT), seg("خبر.", "ar"), seg("Para one.", p = Pause.PARAGRAPH), seg("Para two.")), 320)
+        assertEquals(listOf("Meanwhile,", "خبر.", "Para one.", "Para two."), u.map { it.text })
+    }
+
+    @Test fun longPassagesAreCutAtSentences() {
+        val long = List(20) { "Sentence number $it is here." }.joinToString(" ")
+        val u = Utterances.of(listOf(seg(long, p = Pause.PARAGRAPH)), 120)
+        assertTrue(u.size > 3 && u.all { it.text.length <= 120 })
+        assertEquals(long, u.joinToString(" ") { it.text })
+        assertTrue(u.dropLast(1).all { it.silenceMs == 0L })
+    }
+}
+
+class CreditLineTest {
+    @Test fun reportingCreditsAreNotRead() {
+        assertTrue(ArticleNarration.isChrome("Mulvihill reported from Haddonfield, New Jersey."))
+        assertTrue(ArticleNarration.isChrome("Jane Doe and John Roe contributed to this report."))
+        assertFalse(ArticleNarration.isChrome("Officials reported from the scene that three people were hurt in the blast on Monday evening."))
+    }
+}
+
+class LanguageDetectionTest {
+    @Test fun articleLanguageComesFromItsText() {
+        assertEquals("ar", news.openwire.domain.engine.BriefingScript.storyLanguage("BBC News تجددت احتجاجات مناصري حزب الله في بيروت", "en", "en"))
+        assertEquals("en", news.openwire.domain.engine.BriefingScript.storyLanguage("Apple unveils its new chips for laptops", "en", "en"))
+        assertTrue(news.openwire.domain.engine.BriefingScript.mostlyArabic("آبل تكشف عن رقائق M5 جديدة"))
+    }
+
+    @Test fun dottedTimesAreTimes() {
+        assertEquals("It was alerted at about 3:05 AM on Thursday.", SpeechText.prepare("It was alerted at about 3.05am on Thursday.", "en"))
     }
 }

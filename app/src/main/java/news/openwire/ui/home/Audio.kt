@@ -682,28 +682,14 @@ class BriefingPlayer(
         if (start >= chunks.size) advance()
     }
 
-    /**
-     * A segment list as utterances. Long passages (article paragraphs) are cut into groups of
-     * sentences, so seeking moves by roughly a sentence or two; those cuts get no extra pause.
-     */
-    private fun linesOf(seg: Seg.Speech): List<Line> = seg.segments.flatMap { sp ->
-        val text = sp.text.trim()
-        if (text.isEmpty()) emptyList()
-        else if (text.length <= 320) listOf(Line(text, sp.language, sp.pauseAfter.ms))
-        else {
-            val groups = mutableListOf(StringBuilder())
-            news.openwire.domain.audio.SpeechText.sentences(text).forEach { sentence ->
-                if (groups.last().isNotEmpty() && groups.last().length + sentence.length > 280) groups.add(StringBuilder())
-                groups.last().append(sentence).append(' ')
-            }
-            groups.mapIndexed { i, g -> Line(g.toString().trim(), sp.language, if (i == groups.lastIndex) sp.pauseAfter.ms else 0L) }
-        }
-    }.filter { it.text.isNotBlank() }
+    /** A segment list as utterances (shared with the story narrator): short and seekable, with only the silence the engine doesn't leave. */
+    private fun linesOf(seg: Seg.Speech): List<Line> =
+        news.openwire.domain.audio.Utterances.of(seg.segments, 320).map { Line(it.text, it.language, it.silenceMs) }
 
     // ---- Timeline (for the widget's scrubber, ±15 s and elapsed / remaining) ---------------
 
     private fun wordsPerSecond() = 2.55f * prefs().speed.coerceIn(0.5f, 2.5f)
-    private fun lineSeconds(line: Line) = line.text.split(' ').count { it.isNotBlank() } / wordsPerSecond() + line.pauseMs / 1000f + 0.1f
+    private fun lineSeconds(line: Line) = line.text.split(' ').count { it.isNotBlank() } / wordsPerSecond() + (line.pauseMs + news.openwire.domain.audio.Utterances.ENGINE_GAP_MS) / 1000f
 
     /** Estimated length of segment [i] in seconds; stories not written yet use a typical length. */
     private fun segmentSeconds(i: Int): Float = when (val seg = segs.getOrNull(i)) {

@@ -150,6 +150,22 @@ object ArabicNumbers {
         }
     }
 
+    /**
+     * The genitive/accusative of written-out numbers: the sound plural and dual endings change
+     * (عشرون → عشرين، اثنان → اثنين، اثنا عشر → اثني عشر); every other word stays.
+     */
+    fun genitive(words: String): String = words.split(' ').joinToString(" ") { w ->
+        val pre = if (w.startsWith("و") && w.length > 2 && w.drop(1) in OBLIQUE) "و" else ""
+        val core = w.removePrefix(pre)
+        pre + (OBLIQUE[core] ?: core)
+    }
+
+    private val OBLIQUE: Map<String, String> = buildMap {
+        TENS.drop(2).forEach { put(it, it.dropLast(2) + "ين") }
+        put("اثنان", "اثنين"); put("اثنتان", "اثنتين"); put("اثنا", "اثني"); put("اثنتا", "اثنتي")
+        put("مئتان", "مئتين"); put("ألفان", "ألفين"); put("مليونان", "مليونين"); put("ملياران", "مليارين")
+    }
+
     /** Eastern Arabic (٠–٩) and Persian (۰–۹) digits as ASCII digits. */
     fun toAsciiDigits(s: String): String = buildString(s.length) {
         for (c in s) append(

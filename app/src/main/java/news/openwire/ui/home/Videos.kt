@@ -78,6 +78,13 @@ import news.openwire.domain.engine.NewsProcessor
 import news.openwire.domain.video.ShortVideo
 import news.openwire.i18n.tr
 import news.openwire.ui.theme.Glass
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 
 /** Opens the video player on a list at a position (provided by the home screen). */
 val LocalPlayVideo = compositionLocalOf<(List<ShortVideo>, Int) -> Unit> { { _, _ -> } }
@@ -110,13 +117,35 @@ fun VideoMoments(videos: List<ShortVideo>, compact: Boolean) {
                         .clickable { play(videos, i) },
                 ) {
                     AsyncImage(v.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Transparent, 1f to Color.Black.copy(alpha = .82f))))
+                    // A frosted caption panel behind the title: the same picture, blurred and darkened
+                    // from just above the title down, so subtitles burned into the video can't tangle
+                    // with Editrove's title. It fades in over a short band, never a hard edge.
+                    var panelTop by remember { androidx.compose.runtime.mutableFloatStateOf(Float.MAX_VALUE) }
+                    if (android.os.Build.VERSION.SDK_INT >= 31) AsyncImage(
+                        v.thumbnail, contentDescription = null, contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                            .drawWithContent { if (panelTop < size.height) clipRect(top = panelTop) { this@drawWithContent.drawContent() } }
+                            .blur(18.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
+                    )
+                    Box(
+                        Modifier.fillMaxSize().drawBehind {
+                            if (panelTop >= size.height) return@drawBehind
+                            val fade = 28.dp.toPx()
+                            val dark = Color.Black.copy(alpha = if (android.os.Build.VERSION.SDK_INT >= 31) .58f else .78f)
+                            drawRect(Brush.verticalGradient(listOf(Color.Transparent, dark), startY = panelTop - fade, endY = panelTop), topLeft = Offset(0f, panelTop - fade), size = Size(size.width, fade))
+                            drawRect(dark, topLeft = Offset(0f, panelTop), size = Size(size.width, size.height - panelTop))
+                        },
+                    )
                     // An Arabic video reads from the right: its title, and the channel row under it.
                     ArabicAware(v.title) {
-                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp)) {
+                    Column(
+                        Modifier.align(Alignment.BottomStart).fillMaxWidth()
+                            .onGloballyPositioned { panelTop = (it.positionInParent().y).coerceAtLeast(0f) }
+                            .padding(12.dp),
+                    ) {
                         Text(
                             v.title, maxLines = 4, overflow = TextOverflow.Ellipsis,
-                            style = sans(14.sp, FontWeight.Bold, lineHeight = 18.sp).reading().copy(shadow = Shadow(Color.Black.copy(alpha = .6f), blurRadius = 6f)),
+                            style = sans(14.sp, FontWeight.Bold, lineHeight = 18.sp).reading().copy(shadow = Shadow(Color.Black.copy(alpha = .75f), blurRadius = 4f)),
                             color = Color.White, modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))

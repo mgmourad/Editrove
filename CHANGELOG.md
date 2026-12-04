@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Newspaper photos:** stories without a photo in their feed (every Google News result) now get their page's own photo, as in the Editrove theme; when a site turns every reader app away, the outlet's logo is set on newsprint instead of leaving a gap.
 - **Articles read from the right story:** on pages that carry several whole stories one after another (Asharq Al-Awsat), the reader takes the text under the page's own headline, not the longest story on the page. Features whose opening doesn't repeat the headline are no longer turned away as "off-topic".
 - **Video Moments:** Arabic titles sit on the right with the channel under them, and a source like CNN بالعربية no longer brings in English CNN's videos (an Arabic tab keeps to Arabic channels).
+- **Video Moments titles stay readable:** a frosted panel (the thumbnail blurred and darkened) sits behind each title and channel, so subtitles burned into the video no longer tangle with them.
 - **Live bar:** an all-Arabic tab gets its own Arabic live bar, drifting to the right; a tab that mixes Arabic and English keeps the English bar, drifting left.
 - **Side rail:** the split/Full view button is always lit, and every glyph has its own motion when chosen or toggled: a page turning (Today), a searching sweep (Discover), beats (Audio), a TV switching on (Live), a dropping quote mark (Opinion), a falling ribbon (Saved), the layout turning, the gear turning, the theme spinning in.
 

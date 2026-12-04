@@ -15,8 +15,6 @@ import androidx.compose.ui.layout.positionInWindow
 import news.openwire.i18n.tr
 import news.openwire.R
 import android.content.Context
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -101,7 +99,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import news.openwire.data.remote.ArticleContent
 import news.openwire.data.remote.ArticleTextExtractor
@@ -746,21 +743,19 @@ private val WaveHeights = listOf(35, 65, 90, 50, 80, 100, 60, 40, 85, 70, 95, 45
 @Composable
 private fun AudioBriefingCard(article: Article, content: ArticleContent?) {
     val g = Glass
-    val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val narrator = rememberNarrator(context)
-    var playing by remember(article.id) { mutableStateOf(false) }
-    LaunchedEffect(article.id) { narrator.stop() }
-    DisposableEffect(narrator) { narrator.onDone = { playing = false }; onDispose { narrator.onDone = null } }
+    // The app-wide story narrator (the speaker buttons' own): pause and resume, background play,
+    // lock-screen controls, and the same voice, delivery and pauses as everywhere else.
+    val narrator = rememberStoryNarrator()
+    val playing = narrator.current?.id == article.id && narrator.playing
 
     GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.glowShadow(g.accent, 14.dp).size(40.dp).clip(CircleShape).background(g.accent)
-                    .clickable(enabled = narrator.ready) {
+                    .clickable {
                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                        if (playing) narrator.stop() else narrator.speak(buildNarration(article, content))
-                        playing = !playing
+                        narrator.toggleReader(article, content)
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -789,13 +784,6 @@ private fun AudioBriefingCard(article: Article, content: ArticleContent?) {
             }
         }
     }
-}
-
-private fun buildNarration(article: Article, content: ArticleContent?): String = buildString {
-    append(article.title).append(". ")
-    article.source?.let { append(tr(R.string.narration_from, it)).append(" ") }
-    content?.description?.let { append(it).append(" ") }
-    content?.text?.let { append(it) }
 }
 
 /** `wavePulse`: bars breathe between 35% and 100% height, staggered 70ms apart. */
@@ -827,57 +815,7 @@ internal fun Waveform(playing: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Thin wrapper over Android TextToSpeech that chunks long text (engine input is capped). */
-internal class Narrator(context: Context) {
-    private val appContext = context.applicationContext
-    var ready by mutableStateOf(false)
-        private set
-    var onDone: (() -> Unit)? = null
-    private var lastId: String? = null
-    // Same engine choice as the briefing: Google's, else Editrove's own voice, else the phone's.
-    private val tts: TextToSpeech = TextToSpeech(context.applicationContext, { status ->
-        ready = status == TextToSpeech.SUCCESS
-    }, news.openwire.i18n.VoiceSetup.engine(context.applicationContext)).apply {
-        setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) {}
-            override fun onDone(utteranceId: String?) { if (utteranceId == lastId) onDone?.invoke() }
-            @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) { onDone?.invoke() }
-        })
-    }
-
-    fun speak(text: String) {
-        val prefs = (appContext as? news.openwire.OpenWireApp)?.container?.settingsRepository?.settings?.value?.briefing
-        val voice = prefs?.voice?.let { name -> runCatching { tts.voices?.firstOrNull { it.name == name } }.getOrNull() }
-        if (voice != null) tts.voice = voice
-        else tts.language = Locale.getDefault().takeIf { tts.isLanguageAvailable(it) >= 0 } ?: Locale.US
-        tts.setSpeechRate(prefs?.speed ?: 1f)
-        val max = TextToSpeech.getMaxSpeechInputLength() - 100
-        val chunks = text.split(RX_1).fold(mutableListOf(StringBuilder())) { acc, s ->
-            if (acc.last().length + s.length > max) acc.add(StringBuilder())
-            acc.last().append(s).append(' ')
-            acc
-        }
-        chunks.forEachIndexed { i, c ->
-            val id = "openwire-$i"
-            lastId = id
-            tts.speak(c.toString(), if (i == 0) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id)
-        }
-    }
-
-    fun stop() { tts.stop() }
-    fun shutdown() { tts.stop(); tts.shutdown() }
-}
-
-@Composable
-internal fun rememberNarrator(context: Context): Narrator {
-    val narrator = remember { Narrator(context) }
-    DisposableEffect(narrator) { onDispose { narrator.shutdown() } }
-    return narrator
-}
-
 // Compiled once: Android compiles regexes natively (ICU), so building them per call is costly.
-private val RX_1 = Regex("(?<=[.!?])\\s+")
 
 private val RX_RTL = Regex("[\\u0590-\\u08FF]")
 

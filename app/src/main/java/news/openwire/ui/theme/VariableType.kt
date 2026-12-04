@@ -29,10 +29,13 @@ object VariableType {
     fun headline(weight: Int, opsz: Int? = null): FontFamily = build(AppFonts.primary, weight, opsz)
 
     private fun build(font: PrimaryFont, weight: Int, opsz: Int?): FontFamily {
-        if (font.minWeight == font.maxWeight) return font.family
+        // A single-weight face comes back as it is (paired with the Arabic headline font when it's the reader's own).
+        if (font.minWeight == font.maxWeight) return if (font == AppFonts.primary) AppFonts.headline else font.family
         val w = (weight + AppFonts.boost).coerceIn(font.minWeight, font.maxWeight)
         val o = font.opsz?.let { r -> opsz?.coerceIn(r.first, r.last) }
         val key = font.ordinal * 1_000_000 + w * 1000 + (o ?: 0) // w already includes the bold boost
+        // With an Arabic headline font chosen, the same point on the axes paired with it.
+        AppFonts.pairedHeadlineAt(font, w, o)?.let { return it }
         return synchronized(cache) {
             cache.getOrPut(key) {
                 val axes = if (o == null) FontVariation.Settings(FontVariation.weight(w))

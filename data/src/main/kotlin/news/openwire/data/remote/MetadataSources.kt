@@ -121,9 +121,12 @@ class ImageResolver(
     private val misses = ConcurrentHashMap<String, Long>()
     private val permits = Semaphore(3)
 
+    /** Each lookup's outcome in the log (diagnostics; on device: adb logcat -s EditroveImages). */
+    private fun log(msg: String) { runCatching { android.util.Log.i("EditroveImages", msg) } }
+
     suspend fun resolve(link: String?): String? {
         if (link.isNullOrBlank()) return null
-        val articleUrl = if (link.contains("news.google.com")) resolveLink(link) ?: return null else link
+        val articleUrl = if (link.contains("news.google.com")) resolveLink(link) ?: run { log("UNRESOLVED ${link.take(80)}"); return null } else link
         cache[link]?.let { return it }
         cache[articleUrl]?.let { return it }
         misses[articleUrl]?.let { if (System.currentTimeMillis() - it < 10 * 60_000L) return null }
@@ -138,7 +141,10 @@ class ImageResolver(
                 }.getOrNull()
             }
             // Refused (403 / bot wall)? Read the page as a browser renders it.
-            ImageExtractor.fromHtml(html ?: runCatching { renderPage(articleUrl) }.getOrNull(), articleUrl)
+            val rendered = if (html == null) runCatching { renderPage(articleUrl) }.getOrNull() else null
+            ImageExtractor.fromHtml(html ?: rendered, articleUrl).also {
+                log("${if (it != null) "found" else "none"} via=${if (html != null) "http" else if (rendered != null) "render" else "failed"} ${articleUrl.take(90)}")
+            }
         }.also { if (it != null) cache[articleUrl] = it else misses[articleUrl] = System.currentTimeMillis() }
     }
 }

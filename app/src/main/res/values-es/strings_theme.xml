@@ -9,7 +9,7 @@
     <string name="theme_paper_light">Periódico claro</string>
     <string name="theme_mode">Modo</string>
     <string name="theme_hint">Periódico compone cada página como las de Análisis y opinión: recuadros con filetes, esquinas rectas, colores de papel prensa.</string>
-    <string name="fonts">Fuentes</string>
+    <string name="fonts">Fuentes en inglés/LTR</string>
     <string name="font_primary">Fuente principal</string>
     <string name="font_primary_hint">Titulares</string>
     <string name="font_secondary">Fuente secundaria</string>
@@ -28,7 +28,6 @@
     <string name="audio_stop">Dejar de leer</string>
     <string name="audio_open">Abrir artículo</string>
     <string name="audio_now_reading">Leyendo ahora</string>
-    <string name="narration_via">Según informa %1$s.</string>
     <string name="ag_tap_t">Toca una historia para escucharla</string>
     <string name="ag_tap_b">Cada historia de Noticias en audio se puede leer en voz alta. Tócala: un signo de reproducción parpadea y se lee con la voz y la velocidad de tu resumen.</string>
     <string name="ag_load_t">Obteniendo la historia</string>
@@ -51,4 +50,13 @@
     <string name="icon_cream">Crema</string>
     <string name="icon_auto">Auto</string>
     <string name="app_icon_hint">«Auto» muestra Negro en modo oscuro y Crema en modo claro. El nuevo icono aparece al salir de Editrove. Después, algunos lanzadores lo quitan de la pantalla de inicio; sigue en el cajón de apps.</string>
+    <string name="fonts_arabic">Fuentes en árabe/RTL</string>
+    <string name="font_ar_headline">Titulares</string>
+    <string name="font_ar_headline_hint">Las letras árabes de los titulares. Las latinas mantienen la fuente de titulares de arriba.</string>
+    <string name="font_ar_body">Texto de los artículos</string>
+    <string name="font_ar_body_hint">Las letras árabes de las noticias y del resto de la app.</string>
+    <string name="font_ar_phone">Fuente árabe del teléfono</string>
+    <string name="font_ar_reset">Usar la fuente árabe del teléfono</string>
+    <string name="font_ar_note">Todas las fuentes están ajustadas para verse del mismo tamaño: un mismo tamaño se ve igual en cualquiera, en inglés o en árabe.</string>
+    <string name="font_ar_unsupported">Las fuentes árabes necesitan Android 10 o posterior. El texto árabe usa la fuente árabe del teléfono.</string>
 </resources>

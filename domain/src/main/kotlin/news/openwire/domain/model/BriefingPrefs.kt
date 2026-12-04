@@ -23,7 +23,18 @@ data class BriefingPrefs(
     val engine: String? = null,
     /** How the narrator presents the briefing (its words, not its voice). */
     val presenter: Presenter = Presenter.ANCHOR,
+    /**
+     * The voice chosen for each language ("en" → "en-us-x-iom-local", "ar" → …), so an English
+     * and an Arabic voice can both be kept. [voice] is the last one chosen (older settings had only it).
+     */
+    val voices: Map<String, String> = emptyMap(),
+    /** The language briefings are read in; null = automatic (Editrove's, or Arabic when most stories are). */
+    val language: String? = null,
 ) {
+    /** The voice chosen for [lang], if any: its own choice, else the older single choice (used only if it is a voice in [lang]). */
+    fun voiceFor(lang: String): String? = voices[lang] ?: voice
+
+
     companion object {
         val SPEEDS = listOf(0.8f, 0.9f, 1.0f, 1.1f, 1.25f, 1.5f, 1.75f, 2.0f)
         val COUNTS = listOf(3, 5, 8, 10, 12, 15, 20)

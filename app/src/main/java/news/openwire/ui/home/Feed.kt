@@ -758,7 +758,25 @@ object TickerFeed {
      * The newest stories from every topic shown: live coverage and breaking stories first, then
      * by time, one story per headline, topics interleaved so no single one fills the bar.
      */
-    fun build(topics: List<Pair<news.openwire.domain.model.Topic, List<Article>>>, now: Long = System.currentTimeMillis(), max: Int = 24): List<TickerItem> {
+    /** True when every headline in [articles] is Arabic (a tab all of whose sources write in Arabic). */
+    fun allArabic(articles: List<Article>): Boolean = articles.isNotEmpty() && articles.all { RX_AR.containsMatchIn(it.title) }
+
+    /**
+     * The live bar for a tab. An all-Arabic tab gets an Arabic bar (its own stories first, then
+     * the other all-Arabic tabs'), which drifts to the right; any other tab, the bar of every topic.
+     */
+    fun forTab(
+        tab: news.openwire.domain.model.Topic,
+        topics: List<Pair<news.openwire.domain.model.Topic, List<Article>>>,
+        now: Long = System.currentTimeMillis(),
+    ): List<TickerItem> {
+        val own = topics.firstOrNull { it.first.id == tab.id }?.second.orEmpty()
+        if (!allArabic(own)) return build(topics, now)
+        val arabic = listOf(tab to own) + topics.filter { (t, list) -> t.id != tab.id && allArabic(list) }
+        return build(arabic, now, perTopicMax = 12).ifEmpty { own.take(12).map { TickerItem(it, tab.id, tab.label) } }
+    }
+
+    fun build(topics: List<Pair<news.openwire.domain.model.Topic, List<Article>>>, now: Long = System.currentTimeMillis(), max: Int = 24, perTopicMax: Int = 4): List<TickerItem> {
         val seen = HashSet<String>()
         val all = topics.flatMap { (t, list) -> list.take(15).map { TickerItem(it, t.id, t.label) } }
             .filter { (it.article.publishedAt ?: 0L) > now - 36 * 3_600_000L || it.article.publishedAt == null }
@@ -771,7 +789,7 @@ object TickerFeed {
             val key = it.article.title.lowercase().take(60)
             if (!seen.add(key)) continue
             val n = perTopic[it.topicId] ?: 0
-            if (n >= 4 && it !in live) continue
+            if (n >= perTopicMax && it !in live) continue
             perTopic[it.topicId] = n + 1
             out += it
             if (out.size >= max) break
@@ -787,7 +805,7 @@ private fun tintFor(topicId: String) =
     if (news.openwire.ui.theme.UiStyle.newspaper) null else TopicTint[Math.floorMod(topicId.hashCode(), TopicTint.size)]
 
 /**
- * The live bar: the latest across your topics, drifting continuously (Arabic headlines drift the
+ * The live bar: the latest across your topics, drifting continuously (an all-Arabic bar drifts the
  * other way); swipe it back and forth, and it carries on a moment after you let go.
  */
 @Composable
@@ -798,7 +816,8 @@ fun LiveTicker(items: List<TickerItem>, onOpen: (Article) -> Unit) {
     val loop = remember(items) { List(LOOPS) { r -> items.mapIndexed { i, it -> Triple(r * items.size + i, it, i) } }.flatten() }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = items.size * (LOOPS / 2))
     val dragged by listState.interactionSource.collectIsDraggedAsState()
-    val arabic = remember(items) { items.count { RX_AR.containsMatchIn(it.article.title) } * 2 > items.size }
+    // Right-moving only when every headline on it is Arabic; a mix keeps the English drift.
+    val arabic = remember(items) { items.all { RX_AR.containsMatchIn(it.article.title) } }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val speed = with(density) { TICKER_DP_PER_SEC.dp.toPx() }
     LaunchedEffect(items, dragged) {

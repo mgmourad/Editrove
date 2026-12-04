@@ -9,7 +9,7 @@
     <string name="theme_paper_light">Journal clair</string>
     <string name="theme_mode">Mode</string>
     <string name="theme_hint">Journal met en page chaque écran comme les pages Analyses et opinions : cadres filetés, angles droits, couleurs de papier journal.</string>
-    <string name="fonts">Polices</string>
+    <string name="fonts">Polices anglaises/LTR</string>
     <string name="font_primary">Police principale</string>
     <string name="font_primary_hint">Titres</string>
     <string name="font_secondary">Police secondaire</string>
@@ -28,7 +28,6 @@
     <string name="audio_stop">Arrêter la lecture</string>
     <string name="audio_open">Ouvrir l\'article</string>
     <string name="audio_now_reading">En lecture</string>
-    <string name="narration_via">Selon %1$s.</string>
     <string name="ag_tap_t">Touchez un article pour l\'écouter</string>
     <string name="ag_tap_b">Chaque article des Infos audio peut être lu à voix haute. Touchez-en un : un signe lecture clignote et il est lu avec la voix et la vitesse de votre briefing.</string>
     <string name="ag_load_t">Récupération de l\'article</string>
@@ -51,4 +50,13 @@
     <string name="icon_cream">Crème</string>
     <string name="icon_auto">Auto</string>
     <string name="app_icon_hint">« Auto » affiche Noire en mode sombre et Crème en mode clair. La nouvelle icône apparaît quand vous quittez Editrove. Certains lanceurs la retirent de l\'écran d\'accueil ; elle reste dans le tiroir d\'applications.</string>
+    <string name="fonts_arabic">Polices arabes/RTL</string>
+    <string name="font_ar_headline">Titres</string>
+    <string name="font_ar_headline_hint">Les lettres arabes des titres. Les lettres latines gardent la police des titres ci-dessus.</string>
+    <string name="font_ar_body">Texte des articles</string>
+    <string name="font_ar_body_hint">Les lettres arabes des articles et du reste de l’app.</string>
+    <string name="font_ar_phone">Police arabe du téléphone</string>
+    <string name="font_ar_reset">Utiliser la police arabe du téléphone</string>
+    <string name="font_ar_note">Toutes les polices sont calibrées pour paraître de même taille : une même taille se lit pareil dans chacune, anglaise ou arabe.</string>
+    <string name="font_ar_unsupported">Les polices arabes demandent Android 10 ou plus récent. Le texte arabe utilise la police arabe du téléphone.</string>
 </resources>

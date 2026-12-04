@@ -108,8 +108,7 @@
     <string name="reader_continue">المتابعة على %1$s</string>
     <string name="reader_publisher_site">موقع الناشر</string>
     <string name="cd_pause_briefing">إيقاف الموجز مؤقتاً</string>
-    <string name="reader_listen">استمع إلى الموجز المقروء</string>
-    <string name="narration_from">من %1$s.</string>
+    <string name="reader_listen">استمع إلى المقال</string>
     <string name="markets">الأسواق</string>
     <string name="markets_loading">جارٍ تحميل متابعة الأسواق…</string>
     <string name="markets_unavailable">بيانات الأسواق غير متاحة — اضغط لفتح Yahoo Finance</string>
@@ -615,4 +614,7 @@
     <string name="rename_topic_title">إعادة تسمية الموضوع</string>
     <string name="action_save">حفظ</string>
     <string name="swipe_hint_topics">اسحب الموضوع لخيارات أكثر: إعادة التسمية، تعديل الكلمات والمصادر، الحذف.</string>
+    <string name="briefing_language">لغة النشرة</string>
+    <string name="briefing_language_auto">تلقائي</string>
+    <string name="briefing_language_hint">في الوضع التلقائي تُقرأ النشرة بلغة التطبيق، أو بالعربية إذا كانت معظم الأخبار بالعربية. وتُقرأ الأخبار المكتوبة بلغة أخرى بصوت تلك اللغة.</string>
 </resources>

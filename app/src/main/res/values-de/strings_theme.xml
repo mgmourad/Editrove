@@ -9,7 +9,7 @@
     <string name="theme_paper_light">Zeitung Hell</string>
     <string name="theme_mode">Modus</string>
     <string name="theme_hint">Zeitung gestaltet jede Seite wie die Seiten Analyse &amp; Meinung: linierte Kästen, eckige Kanten, Zeitungsfarben.</string>
-    <string name="fonts">Schriften</string>
+    <string name="fonts">Englische/LTR-Schriften</string>
     <string name="font_primary">Hauptschrift</string>
     <string name="font_primary_hint">Schlagzeilen</string>
     <string name="font_secondary">Zweitschrift</string>
@@ -28,7 +28,6 @@
     <string name="audio_stop">Vorlesen beenden</string>
     <string name="audio_open">Artikel öffnen</string>
     <string name="audio_now_reading">Wird vorgelesen</string>
-    <string name="narration_via">Wie %1$s berichtet.</string>
     <string name="ag_tap_t">Tippe auf eine Geschichte</string>
     <string name="ag_tap_b">Jede Geschichte in Audio-Nachrichten kann vorgelesen werden. Tippe sie an: Ein Play-Zeichen blinkt auf, und sie wird mit Stimme und Tempo deines Briefings vorgelesen.</string>
     <string name="ag_load_t">Die Geschichte wird geholt</string>
@@ -51,4 +50,13 @@
     <string name="icon_cream">Creme</string>
     <string name="icon_auto">Auto</string>
     <string name="app_icon_hint">„Auto“ zeigt im dunklen Modus Schwarz und im hellen Creme. Das neue Symbol erscheint, wenn du Editrove verlässt. Danach nehmen manche Launcher es vom Startbildschirm; in der App-Übersicht bleibt es.</string>
+    <string name="fonts_arabic">Arabische/RTL-Schriften</string>
+    <string name="font_ar_headline">Schlagzeilen</string>
+    <string name="font_ar_headline_hint">Arabische Buchstaben in Schlagzeilen. Lateinische behalten die Schlagzeilen-Schrift oben.</string>
+    <string name="font_ar_body">Artikeltext</string>
+    <string name="font_ar_body_hint">Arabische Buchstaben in Artikeln und im Rest der App.</string>
+    <string name="font_ar_phone">Arabische Schrift des Telefons</string>
+    <string name="font_ar_reset">Arabische Schrift des Telefons verwenden</string>
+    <string name="font_ar_note">Alle Schriften sind so bemessen, dass sie gleich groß wirken: Dieselbe Größe sieht in jeder Schrift gleich aus, ob Englisch oder Arabisch.</string>
+    <string name="font_ar_unsupported">Arabische Schriften brauchen Android 10 oder neuer. Arabischer Text nutzt die arabische Schrift des Telefons.</string>
 </resources>

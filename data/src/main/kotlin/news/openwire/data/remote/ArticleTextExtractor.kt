@@ -409,7 +409,20 @@ class ArticleTextExtractor(
         val t = title?.takeIf { it.isNotBlank() } ?: c.title.takeIf { it.isNotBlank() } ?: return true
         // The body itself must be about the headline: a deck alone can't vouch for a reprint notice.
         val opening = c.paragraphs.take(6).joinToString(" ").ifBlank { return false }
-        return aboutTitle(opening, t.substringBeforeLast(" - ").substringBeforeLast(" | "))
+        val head = t.substringBeforeLast(" - ").substringBeforeLast(" | ")
+        // A feature's opening needn't repeat its headline ("A funny thing happens when you write
+        // about sports…"): a page whose own headline is this one vouches for the text under it.
+        return aboutTitle(opening, head) || (c.paragraphs.size >= 3 && sameHeadline(c.title, head))
+    }
+
+    /** True when [pageTitle] is [title] (most of its significant words, two at least). */
+    internal fun sameHeadline(pageTitle: String, title: String): Boolean {
+        fun words(t: String) = RX_WORDS.findAll(t.lowercase()).map { it.value }.filter { it.length >= 4 && it !in STOP_WORDS }.toSet()
+        val head = words(title)
+        if (head.size < 2) return false
+        val page = words(pageTitle)
+        val shared = head.count { it in page }
+        return shared >= 2 && shared >= head.size * 0.6
     }
 
     private suspend fun extractFrom(url: String): ArticleContent? = withContext(Dispatchers.IO) {
@@ -579,7 +592,9 @@ class ArticleTextExtractor(
         // layout wrappers are often named "has-sidebar", "share-layout"… and contain the story.
         fun pText(e: org.jsoup.nodes.Element) = e.select("p").sumOf { p -> p.text().length.takeIf { it > 40 } ?: 0 }
         val total = pText(doc.body() ?: doc).coerceAtLeast(1)
-        doc.select(CHROME).filter { pText(it) < total * 0.25 }.forEach { it.remove() }
+        // On a several-story page, the page's own story is found first and its blocks kept.
+        ownStory(doc)?.forEach { it.attr(OWN_MARK, "1") }
+        doc.select(CHROME).filter { pText(it) < total * 0.25 && it.selectFirst("p[$OWN_MARK]") == null }.forEach { it.remove() }
         val siteName = doc.meta("og:site_name")
         // Reader-mode scoring: each paragraph credits its parent fully and its grandparent by
         // half, so stories split across many small blocks still find their common container.
@@ -608,7 +623,15 @@ class ArticleTextExtractor(
             return out
         }
         val inBest = best?.let(::firstStory).orEmpty()
-        val source = if (inBest.size >= 3 && pText(best!!) >= total * 0.4) inBest else firstStory(doc.body() ?: doc)
+        // Endless-scroll pages that carry several whole stories, each under its own headline
+        // (Asharq Al-Awsat): the story is the text under the page's own headline, however much
+        // longer the next one is.
+        val own = doc.select("p[$OWN_MARK]").toList().takeIf { it.isNotEmpty() }
+        val source = when {
+            own != null -> own
+            inBest.size >= 3 && pText(best!!) >= total * 0.4 -> inBest
+            else -> firstStory(doc.body() ?: doc)
+        }
         val fromParagraphs = source.map { it.text().trim() }
             .map { stripBanner(it, siteName) }
             .filter { it.length > 40 && !isBoilerplate(it) }
@@ -616,7 +639,43 @@ class ArticleTextExtractor(
             .take(40)
         // Many publishers also put the full text in their structured data (JSON-LD articleBody).
         val fromJsonLd = jsonLdBody(doc)
-        return if (fromJsonLd.sumOf { it.length } > fromParagraphs.sumOf { it.length } * 1.3) fromJsonLd else fromParagraphs
+        // On a several-story page the structured data may be another story's: it has to share this one's opening.
+        val jsonLdOk = own == null || fromParagraphs.firstOrNull()?.take(30)?.let { lead -> fromJsonLd.joinToString(" ").contains(lead) } == true
+        return if (jsonLdOk && fromJsonLd.sumOf { it.length } > fromParagraphs.sumOf { it.length } * 1.3) fromJsonLd else fromParagraphs
+    }
+
+    /**
+     * On a page holding more than one story (two or more different `h1` headlines), the
+     * paragraphs under the page's own headline (the one matching og:title) up to the next
+     * story's headline; null on an ordinary one-story page, or when the headline has fewer
+     * than two paragraphs under it.
+     */
+    internal fun ownStory(doc: Document): List<org.jsoup.nodes.Element>? {
+        fun norm(t: String) = t.lowercase().replace(RX_1, " ").trim()
+        val heads = doc.select("h1").filter { it.text().isNotBlank() }
+        if (heads.map { norm(it.text()) }.distinct().size < 2) return null
+        val ogTitle = doc.meta("og:title")?.let(::norm).orEmpty()
+        fun isOwn(t: String) = ogTitle.isNotEmpty() && (t == ogTitle || (t.length >= 20 && ogTitle.contains(t)) || (ogTitle.length >= 20 && t.contains(ogTitle)))
+        val ownText = heads.map { norm(it.text()) }.firstOrNull(::isOwn) ?: return null
+        val out = ArrayList<org.jsoup.nodes.Element>()
+        var inOwn = false
+        for (e in doc.select("h1, p")) {
+            if (e.tagName() == "h1") {
+                val t = norm(e.text())
+                if (t.isEmpty()) continue
+                if (t == ownText) inOwn = true
+                else if (inOwn && out.isNotEmpty()) break
+                else inOwn = false
+                continue
+            }
+            if (inOwn) out += e
+        }
+        // Only the block holding most of that text: teasers for other stories and the headline
+        // repeated in a share bar sit in blocks of their own.
+        val main = out.filter { it.text().length > 40 }.groupBy { it.parent() }
+            .maxByOrNull { (_, ps) -> ps.sumOf { it.text().length } }?.key ?: return null
+        val story = out.filter { p -> p.parents().contains(main) }
+        return story.takeIf { list -> list.count { it.text().length > 40 && !isBoilerplate(it.text()) } >= 2 }
     }
 
     /** The article text from JSON-LD `articleBody`, split into paragraphs. */
@@ -675,6 +734,9 @@ class ArticleTextExtractor(
 
 // Compiled once: Android compiles regexes natively (ICU), so building them per call is costly.
 private val RX_1 = Regex("\\s+")
+
+/** Marks the paragraphs of a several-story page's own story while it is read. */
+private const val OWN_MARK = "data-ew-own"
 private val RX_2 = Regex("\"closest\"\\s*:\\s*\\{[^}]*\"url\"\\s*:\\s*\"([^\"]+)\"")
 private val RX_3 = Regex("/web/(\\d+)/")
 private const val CHROME = "nav, header, footer, aside, form, script, style, noscript, figcaption, [role=navigation], [role=banner], " +

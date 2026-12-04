@@ -24,6 +24,10 @@ interface Appearance {
     val primaryFont: StateFlow<String>
     val secondaryFont: StateFlow<String>
     fun setFonts(primary: String, secondary: String)
+    /** Arabic (right-to-left) font ids for headlines and article text; "" = the phone's own Arabic font. */
+    val arabicHeadlineFont: StateFlow<String>
+    val arabicBodyFont: StateFlow<String>
+    fun setArabicFonts(headline: String, body: String)
     /** Bolder text: 0 = off, 1–3 = how much heavier every font is set (both fonts alike). */
     val boldLevel: StateFlow<Int>
     fun setBoldLevel(level: Int)
@@ -44,6 +48,11 @@ class InMemoryAppearance(initial: ThemeMode = ThemeMode.SYSTEM) : Appearance {
     override val primaryFont: StateFlow<String> = _primary.asStateFlow()
     override val secondaryFont: StateFlow<String> = _secondary.asStateFlow()
     override fun setFonts(primary: String, secondary: String) { _primary.value = primary; _secondary.value = secondary }
+    private val _arHead = MutableStateFlow("")
+    private val _arBody = MutableStateFlow("")
+    override val arabicHeadlineFont: StateFlow<String> = _arHead.asStateFlow()
+    override val arabicBodyFont: StateFlow<String> = _arBody.asStateFlow()
+    override fun setArabicFonts(headline: String, body: String) { _arHead.value = headline; _arBody.value = body }
     private val _bold = MutableStateFlow(0)
     override val boldLevel: StateFlow<Int> = _bold.asStateFlow()
     override fun setBoldLevel(level: Int) { _bold.value = level.coerceIn(0, 3) }
@@ -86,6 +95,16 @@ class AppearanceStore(context: Context) : Appearance {
         prefs.edit().putString(KEY_PRIMARY, primary).putString(KEY_SECONDARY, secondary).apply()
     }
 
+    private val _arHead = MutableStateFlow(prefs.getString(KEY_AR_HEAD, null).orEmpty())
+    private val _arBody = MutableStateFlow(prefs.getString(KEY_AR_BODY, null).orEmpty())
+    override val arabicHeadlineFont: StateFlow<String> = _arHead.asStateFlow()
+    override val arabicBodyFont: StateFlow<String> = _arBody.asStateFlow()
+
+    override fun setArabicFonts(headline: String, body: String) {
+        _arHead.value = headline; _arBody.value = body
+        prefs.edit().putString(KEY_AR_HEAD, headline).putString(KEY_AR_BODY, body).apply()
+    }
+
     private val _bold = MutableStateFlow(prefs.getInt(KEY_BOLD, 0).coerceIn(0, 3))
     override val boldLevel: StateFlow<Int> = _bold.asStateFlow()
 
@@ -109,5 +128,7 @@ class AppearanceStore(context: Context) : Appearance {
         const val KEY_STYLE = "theme_style"
         const val KEY_PRIMARY = "font_primary"
         const val KEY_SECONDARY = "font_secondary"
+        const val KEY_AR_HEAD = "font_arabic_headline"
+        const val KEY_AR_BODY = "font_arabic_body"
     }
 }

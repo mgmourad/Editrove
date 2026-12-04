@@ -125,6 +125,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.mutableIntStateOf
 import news.openwire.OpenWireApp
 import news.openwire.R
 import news.openwire.data.repository.FeedResult
@@ -146,6 +147,17 @@ private val NavTab.icon: ImageVector
         NavTab.LIVE -> Icons.Outlined.LiveTv
         NavTab.OPINION -> Icons.Outlined.FormatQuote
         NavTab.SAVED -> Icons.Outlined.BookmarkBorder
+    }
+
+/** Each tab's motion on the side rail. */
+private val NavTab.glyph: RailGlyph
+    get() = when (this) {
+        NavTab.TODAY -> RailGlyph.TODAY
+        NavTab.DISCOVER -> RailGlyph.DISCOVER
+        NavTab.AUDIO -> RailGlyph.AUDIO
+        NavTab.LIVE -> RailGlyph.LIVE
+        NavTab.OPINION -> RailGlyph.OPINION
+        NavTab.SAVED -> RailGlyph.SAVED
     }
 
 /** Feed-side state shared by both postures. */
@@ -269,7 +281,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     Row(Modifier.fillMaxSize()) {
                         SideRail(
                             shownTab, onSelectTab, onToggleTheme = { vm.toggleTheme(it) }, onSettings = { vm.openSettings() },
-                            layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout(); onLayoutSwitched() },
+                            layout = userSettings.unfoldedLayout, onToggleLayout = { vm.toggleUnfoldedLayout(); onLayoutSwitched() }, layoutJustSwitched = switchedLayout,
                         )
                         Box(
                             Modifier.weight(1f).fillMaxHeight().graphicsLayer {
@@ -403,7 +415,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 Row(Modifier.fillMaxSize()) {
                     SideRail(
                         shownTab, onSelectTab, onToggleTheme = { vm.toggleTheme(it) }, onSettings = { vm.openSettings() },
-                        layout = userSettings.unfoldedLayout, onToggleLayout = leaveSplit,
+                        layout = userSettings.unfoldedLayout, onToggleLayout = leaveSplit, layoutJustSwitched = switchedLayout,
                     )
                     when {
                         live -> feedPane(Modifier.weight(1f).fillMaxHeight(), true, true)
@@ -838,8 +850,9 @@ private fun TabFeed(
                 }
                 Masthead(userSettings.edition.city, onEdition = { vm.openSettings() }, onSettings = { vm.openSettings() }, title = title, slogan = slogan)
             }
-            // The live bar: the latest from every topic shown, live coverage and breaking stories first.
-            val tickerItems = news.openwire.ui.home.TickerFeed.build(topicsList.filter { it.isVisible }.map { tp ->
+            // The live bar: the latest from every topic shown, live coverage and breaking stories first
+            // (an all-Arabic tab gets its own Arabic bar, drifting right).
+            val tickerItems = news.openwire.ui.home.TickerFeed.forTab(topic, topicsList.filter { it.isVisible }.map { tp ->
                 tp to ((feeds[tp.id] as? FeedResult.Success)?.articles.orEmpty())
             })
             fun feed(articles: List<Article>, category: String, ticker: Boolean, title: String) = feedItems(
@@ -872,7 +885,7 @@ private fun TabFeed(
                                 )
                             }
                             val ordered = news.openwire.domain.engine.FeedOrdering.apply(r.articles, userSettings.sortMode)
-                            if (t == NavTab.AUDIO) fullRow("briefing-${topic.id}") { HeadlineBriefingCard(topic.label, ordered, userSettings.briefing, onSettings = { vm.openSettingsAt("briefing") }, fresh = { force -> vm.freshStories(topic, force) }) }
+                            if (t == NavTab.AUDIO) fullRow("briefing-${topic.id}") { HeadlineBriefingCard(topic.label, ordered, userSettings.briefing, topicId = topic.id, onSettings = { vm.openSettingsAt("briefing") }, fresh = { force -> vm.freshStories(topic, force) }) }
                             feed(ordered, topic.label, ticker = t == NavTab.TODAY, title = if (t == NavTab.AUDIO) tr(R.string.feed_listen_next) else tr(R.string.feed_bento))
                         }
                         is FeedResult.Error -> fullRow("err-${topic.id}") {
@@ -946,6 +959,7 @@ private fun HeadlineBriefingCard(
     topicLabel: String,
     articles: List<Article>,
     prefs: news.openwire.domain.model.BriefingPrefs,
+    topicId: String? = null,
     onSettings: () -> Unit,
     fresh: suspend (force: Boolean) -> List<Article>,
 ) {
@@ -1037,7 +1051,7 @@ private fun HeadlineBriefingCard(
                             updating = true
                             val latest = refreshed?.also { refreshed = null } ?: runCatching { fresh(false) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: articles
                             updating = false
-                            player.play(topicLabel, latest)
+                            player.play(topicLabel, latest, topicId)
                         }
                     }
                     .padding(horizontal = 16.dp, vertical = 10.dp)
@@ -1172,6 +1186,8 @@ private fun SideRail(
     onSettings: () -> Unit,
     layout: news.openwire.domain.model.UnfoldedLayout,
     onToggleLayout: () -> Unit,
+    /** The screen has just switched layout (this rail is the new layout's): its glyph turns in. */
+    layoutJustSwitched: Boolean = false,
 ) {
     val g = Glass
     val systemDark = isSystemInDarkTheme()
@@ -1206,16 +1222,17 @@ private fun SideRail(
                             .clickable { onSelectTab(tab) },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(20.dp))
+                        Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(20.dp).railMotion(tab.glyph, active, enabled = active))
                     }
                 }
             }
             Spacer(Modifier.weight(1f))
-            // Split view ↔ Full view.
+            // Split view ↔ Full view: always lit, like the chosen tab, in either layout.
             val full = layout == news.openwire.domain.model.UnfoldedLayout.FULL
             Box(
                 Modifier.size(40.dp).clip(Corner(16.dp))
-                    .background(if (full) g.accent.copy(alpha = 0.15f) else Color.Transparent)
+                    .background(if (g.paper) g.accent else g.accent.copy(alpha = 0.15f))
+                    .border(1.dp, if (g.paper) Color.Transparent else g.accent.copy(alpha = 0.30f), Corner(16.dp))
                     .clickable(onClick = onToggleLayout),
                 contentAlignment = Alignment.Center,
             ) {
@@ -1223,16 +1240,21 @@ private fun SideRail(
                     Icon(
                         if (f) androidx.compose.material.icons.Icons.Outlined.VerticalSplit else androidx.compose.material.icons.Icons.Outlined.ViewDay,
                         contentDescription = tr(if (f) R.string.cd_split_view else R.string.cd_full_view),
-                        tint = if (f) g.accentSoft else g.textPrimary.copy(alpha = 0.6f), modifier = Modifier.size(20.dp),
+                        tint = if (g.paper) g.onAccent else g.accentSoft,
+                        modifier = Modifier.size(20.dp).railMotion(RailGlyph.LAYOUT, layout, playOnStart = layoutJustSwitched),
                     )
                 }
             }
             Spacer(Modifier.height(12.dp))
+            var gearTurns by remember { mutableIntStateOf(0) }
             Box(
-                Modifier.size(40.dp).clip(Corner(16.dp)).clickable(onClick = onSettings),
+                Modifier.size(40.dp).clip(Corner(16.dp)).clickable { gearTurns++; onSettings() },
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(androidx.compose.material.icons.Icons.Outlined.Settings, contentDescription = tr(R.string.settings), tint = g.textPrimary.copy(alpha = 0.6f), modifier = Modifier.size(20.dp))
+                Icon(
+                    androidx.compose.material.icons.Icons.Outlined.Settings, contentDescription = tr(R.string.settings), tint = g.textPrimary.copy(alpha = 0.6f),
+                    modifier = Modifier.size(20.dp).railMotion(RailGlyph.SETTINGS, gearTurns),
+                )
             }
             Spacer(Modifier.height(16.dp))
             // Where the prototype shows a profile photo: Editrove has no accounts, so this
@@ -1251,7 +1273,7 @@ private fun SideRail(
                         if (dark) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
                         contentDescription = tr(if (dark) R.string.cd_to_paper else R.string.cd_to_glass),
                         tint = if (dark) g.indigo else Amber400,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(18.dp).railMotion(RailGlyph.THEME, g.isDark),
                     )
                 }
             }

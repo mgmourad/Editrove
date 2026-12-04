@@ -2021,6 +2021,59 @@ private fun AppearancePage(vm: SettingsViewModel, themeMode: ThemeMode, onTheme:
             }
         }
         Section {
+            // Arabic (right-to-left) fonts: Arabic letters in headlines and in article text. Latin
+            // letters keep the fonts above, glyph by glyph (Android 10 and later).
+            Label(tr(R.string.fonts_arabic))
+            val arHead by look.arabicHeadlineFont.collectAsState()
+            val arBody by look.arabicBodyFont.collectAsState()
+            val h = news.openwire.ui.theme.ArabicHeadlineFont.of(arHead)
+            val b = news.openwire.ui.theme.ArabicBodyFont.of(arBody)
+            if (android.os.Build.VERSION.SDK_INT < 29) {
+                Text(tr(R.string.font_ar_unsupported), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+            } else {
+                Text(tr(R.string.font_ar_headline), style = sans(14.sp, FontWeight.SemiBold), color = Glass.textPrimary)
+                Text(tr(R.string.font_ar_headline_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    news.openwire.ui.theme.ArabicHeadlineFont.entries.forEach { f ->
+                        ArabicFontChip(f.label, f.cut(400, 0), f == h) { if (f != h) look.setArabicFonts(f.id, b.id) }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Text(tr(R.string.font_ar_body), style = sans(14.sp, FontWeight.SemiBold), color = Glass.textPrimary)
+                Text(tr(R.string.font_ar_body_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    news.openwire.ui.theme.ArabicBodyFont.entries.forEach { f ->
+                        ArabicFontChip(f.label, f.cut(400, 0), f == b) { if (f != b) look.setArabicFonts(h.id, f.id) }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                // A sample in the fonts in use now (a new choice applies as the screen is rebuilt).
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                    Column(Modifier.fillMaxWidth().clip(Corner(14.dp)).background(Glass.chipFill).padding(14.dp)) {
+                        Text(
+                            tr(R.string.font_ar_sample_headline),
+                            style = androidx.compose.ui.text.TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.headline, fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 32.sp, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                            color = Glass.textPrimary, modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            tr(R.string.font_ar_sample_body),
+                            style = androidx.compose.ui.text.TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.body, fontSize = 14.sp, lineHeight = 24.sp, textDirection = androidx.compose.ui.text.style.TextDirection.Content),
+                            color = Glass.textSecondary, modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(tr(R.string.font_ar_note), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+                if (arHead.isNotEmpty() || arBody.isNotEmpty()) {
+                    Spacer(Modifier.height(12.dp))
+                    OutlineButton(tr(R.string.font_ar_reset), compact = true) { look.setArabicFonts("", "") }
+                }
+            }
+        }
+        Section {
             Label(tr(R.string.text_size))
             androidx.compose.runtime.CompositionLocalProvider(news.openwire.ui.home.LocalTextScale provides s.textScale) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2251,13 +2304,47 @@ private fun FontChip(label: String, family: androidx.compose.ui.text.font.FontFa
     val g = Glass
     val bg by animateColorAsState(if (selected) g.accent else g.chipFill, springTween(260), label = "fontChip")
     Box(
-        Modifier.clip(PillShape).background(bg).border(1.dp, if (selected) Color.Transparent else g.hairline, PillShape)
-            .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
+        // One height for every chip, whatever each font's line spacing.
+        Modifier.height(40.dp).clip(PillShape).background(bg).border(1.dp, if (selected) Color.Transparent else g.hairline, PillShape)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             label, style = androidx.compose.ui.text.TextStyle(fontFamily = family, fontSize = 15.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal),
             color = if (selected) g.onAccent else g.textPrimary,
         )
+    }
+}
+
+/**
+ * An Arabic font to pick: its name, then a word set in it ("" label: the phone's own Arabic font).
+ * The Arabic files hold only Arabic letters, so the name is set in the interface font.
+ */
+@Composable
+private fun ArabicFontChip(label: String, cut: news.openwire.ui.theme.Cut?, selected: Boolean, onClick: () -> Unit) {
+    val g = Glass
+    val bg by animateColorAsState(if (selected) g.accent else g.chipFill, springTween(260), label = "arFontChip")
+    val sample = androidx.compose.runtime.remember(cut) {
+        cut?.let { c ->
+            androidx.compose.ui.text.font.FontFamily(
+                androidx.compose.ui.text.font.Font(
+                    c.res, FontWeight.Normal,
+                    variationSettings = c.wght?.let { androidx.compose.ui.text.font.FontVariation.Settings(androidx.compose.ui.text.font.FontVariation.weight(it)) }
+                        ?: androidx.compose.ui.text.font.FontVariation.Settings(),
+                ),
+            )
+        }
+    }
+    val fg = if (selected) g.onAccent else g.textPrimary
+    Row(
+        // One height for every chip, whatever each font's line spacing.
+        Modifier.height(40.dp).clip(PillShape).background(bg).border(1.dp, if (selected) Color.Transparent else g.hairline, PillShape)
+            .clickable(onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(label.ifEmpty { tr(R.string.font_ar_phone) }, style = sans(13.sp, if (selected) FontWeight.SemiBold else FontWeight.Medium), color = fg)
+        Spacer(Modifier.width(8.dp))
+        Text("خبر", style = androidx.compose.ui.text.TextStyle(fontFamily = sample, fontSize = 17.sp), color = fg)
     }
 }
 

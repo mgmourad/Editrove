@@ -678,9 +678,48 @@ private val Newsprint = androidx.compose.ui.graphics.ColorFilter.colorMatrix(and
  * often carry a ~140 px signed thumbnail) the publisher page's own full-size photo, swapped in
  * when found. Small thumbnails ([large] = false) skip the page lookup.
  */
+/**
+ * The story's photo address: the feed's own, else the publisher page's (Google News results,
+ * which lead most custom topics, carry no photo at all). Lookups are cached by the resolver.
+ */
+@Composable
+private fun storyImage(a: Article): String? = storyImageState(a).first
+
+/** The photo address, and whether the lookup is over (so a missing photo can be told from a late one). */
+@Composable
+private fun storyImageState(a: Article): Pair<String?, Boolean> {
+    val own = a.imageUrl?.takeIf { it.startsWith("http") }
+    val resolver = news.openwire.ui.home.LocalImageResolver.current
+    val found by produceState<Pair<String?, Boolean>>(null to (own != null || resolver == null), own, a.originalUrl) {
+        value = if (own == null && resolver != null) runCatching { resolver.resolve(a.originalUrl ?: a.targetUrl) }.getOrNull()?.takeIf { it.startsWith("http") } to true else null to true
+    }
+    return (own ?: found.first) to (own != null || found.second)
+}
+
+/**
+ * When a big photo slot finds no photo (some sites turn every reader app away, Ahram's among
+ * them): the outlet's own logo set on newsprint, as the Editrove theme shows it, so the page
+ * keeps its picture.
+ */
+@Composable
+private fun PublisherPlate(c: OpEdPalette, a: Article, modifier: Modifier) {
+    val logos = news.openwire.ui.home.LocalLogoResolver.current
+    val logo by produceState<String?>(null, a.domain) { value = logos?.logo(a.domain) ?: news.openwire.ui.home.faviconUrl(a.domain, 256) }
+    Box(modifier.background(c.surface).border(1.dp, c.rule), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            logo?.let {
+                coil.compose.AsyncImage(it, null, contentScale = ContentScale.Fit, colorFilter = Newsprint, modifier = Modifier.size(72.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp)))
+                Spacer(Modifier.height(10.dp))
+            }
+            Text((a.source ?: a.domain).orEmpty().uppercase(), style = mono(10.sp, FontWeight.Bold, 0.18.em), color = c.dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 @Composable
 private fun Photo(c: OpEdPalette, a: Article, modifier: Modifier, large: Boolean = true) {
-    val feed = a.imageUrl?.takeIf { it.startsWith("http") } ?: return
+    val (found, settled) = storyImageState(a)
+    val feed = found ?: run { if (large && settled) PublisherPlate(c, a, modifier); return }
     val upgraded = remember(feed) { news.openwire.domain.engine.ImageExtractor.highRes(feed) ?: feed }
     val resolver = news.openwire.ui.home.LocalImageResolver.current
     val page by produceState<String?>(null, feed, large) {
@@ -733,7 +772,7 @@ private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: O
                 a.title, style = if (big) serif(21.sp, FontWeight.Bold, lineHeight = 27.sp) else serif(17.sp, FontWeight.Bold, lineHeight = 22.sp),
                 color = c.text, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
-            if (photo && roomy && a.imageUrl != null) { Spacer(Modifier.width(12.dp)); Photo(c, a, Modifier.size(if (big) 96.dp else 64.dp), large = big) }
+            if (photo && roomy && storyImage(a) != null) { Spacer(Modifier.width(12.dp)); Photo(c, a, Modifier.size(if (big) 96.dp else 64.dp), large = big) }
         }
         a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
             Spacer(Modifier.height(6.dp))
@@ -781,7 +820,7 @@ private fun StoryFeature(c: OpEdPalette, a: Article, followed: Boolean, actions:
             SmallByline(c, a, followed, actions)
         }
     }
-    if (sideBySide && a.imageUrl != null) {
+    if (sideBySide && storyImage(a) != null) {
         Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min).storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
             Photo(c, a, Modifier.weight(1f).fillMaxHeight().heightIn(min = 200.dp))
             Spacer(Modifier.width(16.dp))
@@ -995,7 +1034,7 @@ private fun ColumnCard(c: OpEdPalette, a: Article, followed: Boolean, actions: O
                 Spacer(Modifier.height(4.dp))
                 Text(a.title, style = serif(19.sp, FontWeight.Bold, lineHeight = 24.sp), color = c.text, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
-            if (a.imageUrl != null) {
+            if (storyImage(a) != null) {
                 Spacer(Modifier.width(12.dp))
                 Photo(c, a, Modifier.padding(top = 2.dp).size(78.dp), large = false)
             }

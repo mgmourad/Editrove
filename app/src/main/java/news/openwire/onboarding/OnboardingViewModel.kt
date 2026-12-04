@@ -173,8 +173,10 @@ class OnboardingViewModel(
         val top = Languages.topicName("TOP", lang) ?: "Top Stories"
         val p = st.choices.presenter
         val now = java.time.LocalDateTime.now()
-        return BriefingScript.intro(top, s.briefing.count, s.briefing.detail, now, lang, p, seed = st.choices.seed) + " " +
-            BriefingScript.lead(0, s.briefing.count, s.briefing.detail, lang, p, seed = st.choices.seed)
+        // The opening and the first lead-in, as the briefing would say them (no headline to join a lead-in to).
+        val first = BriefingScript.transitions(listOf(BriefingScript.Story("", null)), lang, p, st.choices.seed).firstOrNull()?.takeIf { !it.joins }
+        return BriefingScript.intro(BriefingScript.spokenTopic("TOP", top, lang) ?: top, s.briefing.count, s.briefing.detail, now, lang, p, st.choices.seed) +
+            (first?.let { " " + it.text } ?: "")
     }
 
     // ---- Finishing ----

@@ -9,7 +9,7 @@
     <string name="theme_paper_light">صحيفة فاتحة</string>
     <string name="theme_mode">الوضع</string>
     <string name="theme_hint">يعرض نمط الصحيفة كل الصفحات مثل صفحات التحليل والرأي: مربعات مسطّرة وزوايا حادة وألوان ورق الجرائد.</string>
-    <string name="fonts">الخطوط</string>
+    <string name="fonts">الخطوط الإنجليزية (من اليسار إلى اليمين)</string>
     <string name="font_primary">الخط الأساسي</string>
     <string name="font_primary_hint">العناوين</string>
     <string name="font_secondary">الخط الثانوي</string>
@@ -28,7 +28,6 @@
     <string name="audio_stop">إيقاف القراءة</string>
     <string name="audio_open">فتح المقال</string>
     <string name="audio_now_reading">تُقرأ الآن</string>
-    <string name="narration_via">كما نقلت %1$s.</string>
     <string name="ag_tap_t">انقر على قصة لتسمعها</string>
     <string name="ag_tap_b">يمكن قراءة كل قصة في الأخبار المسموعة بصوت عالٍ. انقر على قصة: تومض علامة التشغيل عليها وتُقرأ بصوت الموجز وسرعته.</string>
     <string name="ag_load_t">جلب القصة</string>
@@ -51,4 +50,13 @@
     <string name="icon_cream">كريمي</string>
     <string name="icon_auto">تلقائي</string>
     <string name="app_icon_hint">تعرض «تلقائي» الأيقونة السوداء في الوضع الداكن والكريمية في الوضع الفاتح. تظهر الأيقونة الجديدة عند مغادرة Editrove، وقد تزيلها بعض الواجهات من الشاشة الرئيسية، وتبقى في درج التطبيقات.</string>
+    <string name="fonts_arabic">الخطوط العربية (من اليمين إلى اليسار)</string>
+    <string name="font_ar_headline">العناوين</string>
+    <string name="font_ar_headline_hint">الحروف العربية في العناوين. وتبقى الحروف اللاتينية بخط العناوين أعلاه.</string>
+    <string name="font_ar_body">نص المقال</string>
+    <string name="font_ar_body_hint">الحروف العربية في الأخبار وفي بقية التطبيق.</string>
+    <string name="font_ar_phone">خط الهاتف العربي</string>
+    <string name="font_ar_reset">استخدام خط الهاتف العربي</string>
+    <string name="font_ar_note">ضُبطت أحجام الخطوط كلها لتبدو متماثلة: الحجم نفسه يبدو بالحجم نفسه في أي خط، عربياً كان أو إنجليزياً.</string>
+    <string name="font_ar_unsupported">تتطلب الخطوط العربية Android 10 أو أحدث. يُعرض النص العربي بخط الهاتف العربي.</string>
 </resources>

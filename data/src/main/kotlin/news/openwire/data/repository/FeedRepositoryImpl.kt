@@ -286,8 +286,11 @@ class FeedRepositoryImpl(
             // and still serve their last items (CNN's rss.cnn.com, frozen since 2023).
             val cutoff = clock() - STALE_MS
             list = list.filter { a -> (a.publishedAt ?: Long.MAX_VALUE) >= cutoff || (topic.isCustom && topic.keywords.isEmpty()) }
-            // An Arabic topic keeps to Arabic headlines (a source added for an English topic doesn't leak in).
-            if (feedLang == "ar" && !r.source.isPrimary) list = list.filter { RX_ARABIC.containsMatchIn(it.title) }
+            // An Arabic topic keeps to Arabic headlines: a source added for an English topic doesn't
+            // leak in, nor does the odd English story in an Arabic Google News search.
+            if (feedLang == "ar") list = list.filter { RX_ARABIC.containsMatchIn(it.title) }
+            // A custom topic's search isn't left to one outlet (one named like the topic, above all).
+            if (topic.isCustom && r.source.isPrimary) list = news.openwire.domain.engine.SearchBalance.balance(list, topic.keywords.ifEmpty { listOf(topic.label) })
             r.copy(articles = list)
         }
         // Google unavailable (or switched off): the published front page leads instead.
@@ -295,9 +298,16 @@ class FeedRepositoryImpl(
             if (published.isEmpty() && snapshotOk) published = loadPublished()
             published
         }
-        val groups = prepared.filter { !it.source.isPrimary && !it.articles.isNullOrEmpty() }.map { FeedWeaver.Group(it.source, it.articles!!) }
+        // A custom topic's own sources are why it exists: each gets more room, and they alternate
+        // one for one with the search instead of one for every two.
+        val groups = prepared.filter { !it.source.isPrimary && !it.articles.isNullOrEmpty() }.map {
+            FeedWeaver.Group(if (topic.isCustom) it.source.copy(maxArticles = maxOf(it.source.maxArticles, CUSTOM_SOURCE_QUOTA)) else it.source, it.articles!!)
+        }
         val isLatest = topic.id == "LATEST"
-        var woven = FeedWeaver.weave(primary, groups, norm, FeedWeaver.Options(leadAnchorCount = if (isLatest) 0 else 2))
+        var woven = FeedWeaver.weave(
+            primary, groups, norm,
+            FeedWeaver.Options(leadAnchorCount = if (isLatest) 0 else 2, cadenceInterval = if (topic.isCustom) 1 else 2),
+        )
 
         // Carry images/excerpts over from the previous copy of the same stories.
         if (cached.isNotEmpty()) woven = woven.map { a ->
@@ -350,4 +360,7 @@ class FeedRepositoryImpl(
 }
 
 private const val STALE_MS = 7L * 24 * 60 * 60 * 1000
+
+/** Stories each of a custom topic's own sources may add to it. */
+private const val CUSTOM_SOURCE_QUOTA = 14
 private val RX_ARABIC = Regex("[\\u0600-\\u06FF]")

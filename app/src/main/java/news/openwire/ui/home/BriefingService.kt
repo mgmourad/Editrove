@@ -113,7 +113,7 @@ class BriefingService : Service() {
             p.awaitReady()
             preparing = false
             if (stories.isNotEmpty()) {
-                p.play(label, stories)
+                p.play(label, stories, topicId)
                 if (index >= 0) p.jumpToStory(index)
             }
             update()

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.9.1
+
+**Audio that sounds like a bulletin, fonts that read alike, and Arabic done properly.**
+
+- **Audio v2:** the briefing reads the same way every time (no phrase changes with the clock; a replay within three hours reuses the same script), with transitions that follow how stories connect (breaking, related, a new section, local or international, the last story) and often just a pause. The four presenters now differ in their openings, credits, sign-offs and pace. Arabic is written as Arabic, not translated, with counts spoken in words and correct grammar («اثنا عشر عنواناً»). A new Briefing language setting (Automatic keeps the old behaviour); each story is read in its own language's voice, with separate English and Arabic voices. The speaker button and the reader's card ("Listen to this article", with pause, resume and background play) share one narrator, and say "As reported by …" when the text came from another outlet.
+- **Custom topics read their sources fairly:** Google News matches a search against outlets' names, so a topic called «الشرق الأوسط» came back 91 of 100 stories from the newspaper of that name. A search no longer counts an outlet just for its name, no outlet fills more than a fifth of it, and the topic's own sources get more room, alternating one for one with the search. An Arabic topic keeps to Arabic headlines from the search too.
+- **Newspaper photos:** stories without a photo in their feed (every Google News result) now get their page's own photo, as in the Editrove theme; when a site turns every reader app away, the outlet's logo is set on newsprint instead of leaving a gap.
+- **Articles read from the right story:** on pages that carry several whole stories one after another (Asharq Al-Awsat), the reader takes the text under the page's own headline, not the longest story on the page. Features whose opening doesn't repeat the headline are no longer turned away as "off-topic".
+- **Video Moments:** Arabic titles sit on the right with the channel under them, and a source like CNN بالعربية no longer brings in English CNN's videos (an Arabic tab keeps to Arabic channels).
+- **Video Moments titles stay readable:** a frosted panel (the thumbnail blurred and darkened) sits behind each title and channel, so subtitles burned into the video no longer tangle with them.
+- **Live bar:** an all-Arabic tab gets its own Arabic live bar, drifting to the right; a tab that mixes Arabic and English keeps the English bar, drifting left.
+- **Fonts read at the same size:** a font's size number says little about how big it looks (one font's 12 can look like another's 20). Every font in the app is now set to the same optical size, as the usual type rule (matching x-heights) asks: headline fonts to Newsreader's, text fonts to Inter's, Arabic fonts to one body height. Playfair Display and Instrument Serif read smaller than before, EB Garamond, Lato, Literata and Aleo larger; Editrove's own fonts are unchanged.
+- **Arabic/RTL Fonts** (Settings › Appearance; the font section above is now English/LTR Fonts): headlines in Alexandria, Cairo, Amiri, Readex Pro, Lalezar or Aref Ruqaa; article text in IBM Plex Sans Arabic, Lateef, Markazi Text, Rubik or Noto Naskh Arabic. Arabic letters take the Arabic font and Latin letters the English one, glyph by glyph, even inside one headline. The phone's own Arabic font stays the default (Android 10 or later needed for the others).
+- **Side rail:** the split/Full view button is always lit, and every glyph has its own motion when chosen or toggled: a page turning (Today), a searching sweep (Discover), beats (Audio), a TV switching on (Live), a dropping quote mark (Opinion), a falling ribbon (Saved), the layout turning, the gear turning, the theme spinning in.
+
 ### 0.9.9
 
 **The movable split.** Unfolded, the divider between the news and the story can be dragged to give either more room (the most-asked-for change after launch).

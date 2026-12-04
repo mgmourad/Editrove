@@ -5,20 +5,31 @@ import java.time.DayOfWeek
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import news.openwire.domain.audio.ArabicNumbers
+import news.openwire.domain.audio.AudioSummary
+import news.openwire.domain.audio.ContentClass
+import news.openwire.domain.audio.Pause
+import news.openwire.domain.audio.SegmentType
+import news.openwire.domain.audio.SpeechSegment
 import news.openwire.domain.model.BriefingDetail
 import news.openwire.domain.model.Presenter
 
 /**
- * Writes the words of an audio briefing the way a news presenter would say them: an opening
- * that fits the hour, the length and any breaking news; a hand-off into every story that
- * follows what is actually true of it (related to the one before, local or overseas, a new
- * section); attribution; and a sign-off. Four presenter personalities, five languages.
+ * The editorial layer of the audio briefing: what the presenter says, as [SpeechSegment]s.
  *
- * Editorial safeguards: "breaking" and "developing" are said only when a newsroom labelled
- * the story so; "related" only when two stories share their subject; regional and section
- * hand-offs only when the story sits in that edition's local, national, international or
- * section feed. Clauses that would assert things the article may not say ("officials say",
- * "critics argue") are never used.
+ * - **Openings and sign-offs** are written per presenter and per language (Arabic is written
+ *   as Arabic, not translated), short, and never repeat themselves.
+ * - **Transitions** come from what is true of a story and the one before it (breaking,
+ *   related, a new section, a move between local and international news, the last story).
+ *   When nothing in particular links two stories there is often no transition at all: a pause
+ *   and the next headline. Within one of those kinds, the wording is chosen by the briefing's
+ *   own identity ([variant]) and how often that kind has already been used, so the same
+ *   briefing always reads the same and a phrase isn't used twice running. Nothing is random
+ *   and nothing depends on the clock.
+ * - **Stories** say only what the material supports: "breaking" and "developing" only when a
+ *   newsroom labelled the story so; "related" only when the stories share a subject and
+ *   section; a summary from the article's own sentences; a partial text is called an excerpt;
+ *   a feed description is never presented as the article.
  */
 object BriefingScript {
 
@@ -28,17 +39,30 @@ object BriefingScript {
     /** The section a story belongs to. */
     enum class Category { POLITICS, BUSINESS, ECONOMY, TECHNOLOGY, SCIENCE, HEALTH, SPORTS, ENTERTAINMENT, ENVIRONMENT, WORLD }
 
-    /** Part of the day (and the weekend), for openings and sign-offs that fit the moment. */
+    /** Part of the day (and the weekend), for greetings and farewells that fit the moment. */
     enum class Slot { MORNING, AFTERNOON, EVENING, NIGHT, WEEKEND }
+
+    /** How a story connects to the one before it. */
+    enum class Relation { FIRST_STORY, BREAKING_NEWS, RELATED_UPDATE, SAME_TOPIC, NEW_SECTION, NEW_GEOGRAPHY, FINAL_STORY, DEFAULT }
+
+    /**
+     * The words into a story. [joins]: a lead-in ("Meanwhile,") said in one breath with the
+     * headline; otherwise a sentence of its own ("We begin with breaking news.").
+     */
+    data class Transition(val text: String, val joins: Boolean = false)
 
     /**
      * One story as the narrator will read it.
      *
      * @param subtitle the publisher's standfirst (the deck under the headline).
      * @param keyPoints the on-device summary — the same key points the reader's Summary box shows.
-     * @param summary a public excerpt, used when there's no subtitle or article text.
+     * @param summary the feed's description, used when there's no subtitle or article text.
+     * @param body the article text, paragraphs separated by blank lines.
+     * @param partial the body is only part of the article (a teaser, a cut page).
+     * @param via the outlet whose report is read when the publisher's own page couldn't be.
      * @param relatedToPrevious it continues the subject of the story before it.
      * @param alsoReportedBy other outlets carrying the same story (merged, not read twice).
+     * @param language the language its headline and text are in (null = the briefing's).
      */
     data class Story(
         val title: String,
@@ -53,461 +77,479 @@ object BriefingScript {
         val developing: Boolean = false,
         val relatedToPrevious: Boolean = false,
         val alsoReportedBy: List<String> = emptyList(),
-    )
+        val partial: Boolean = false,
+        val via: String? = null,
+        val id: String? = null,
+        val language: String? = null,
+    ) {
+        val content: ContentClass get() = ContentClass.of(body, partial, subtitle ?: summary)
+    }
 
-    /** How the presenter speaks in one language. */
     private class Phrases(
-        val greeting: (Int) -> String,
-        val dayPattern: String,
-        val timeLine: Map<Slot, String>,
+        val greeting: (Slot) -> String,
+        val date: (LocalDateTime) -> String,
         val opens: Map<Presenter, List<String>>,
-        val programme: (day: String, topic: String, what: String) -> String,
-        val brief: (topic: String, what: String) -> String,
-        val concise: (topic: String, what: String) -> String,
+        /** The programme line, given the spoken topic (null = none) and what the briefing holds. */
+        val programme: (Presenter, String?, String) -> String,
+        /** What the briefing holds: "the top eight headlines". */
         val what: (BriefingDetail, Int) -> String,
-        val first: Map<Presenter, List<String>>,
-        val next: Map<Presenter, List<String>>,
-        val related: List<String>,
-        val scope: Map<Scope, List<String>>,
-        val category: Map<Category, String>,
-        val final: List<String>,
-        val breakingOpen: String,
-        val breakingStory: String,
+        val first: Map<Presenter, Transition?>,
+        /** The first story's section, for the friendly host ("Let's start with business news."). */
+        val firstSection: Map<Category, String>,
+        val breakingFirst: Map<Presenter, Transition>,
+        val breakingLater: Transition,
+        val related: List<Transition>,
+        val scope: Map<Scope, Transition>,
+        val category: Map<Category, Transition>,
+        val next: Map<Presenter, List<Transition>>,
+        val final: Map<Presenter, Transition>,
         val developing: String,
-        val intoSummary: List<String>,
-        val attribution: List<(String) -> String>,
-        val alsoReported: (String) -> String,
-        val and: String,
+        val attribution: Map<Presenter, (String) -> String>,
+        val via: (String) -> String,
         val reports: (String) -> String,
         val thatReport: (String) -> String,
-        val outros: Map<Presenter, List<(String) -> String>>,
-        val timeOutro: Map<Slot, String>,
-        val breakingOutro: String,
+        val excerpt: String,
+        val excerptEnd: String,
+        val summaryOnly: String,
+        val alsoReported: (String) -> String,
+        val and: String,
+        val outro: Map<Presenter, (String?, Slot) -> String>,
+        val farewell: Map<Presenter, Map<Slot, String>>,
+        val breakingOutro: (Int) -> String,
+        val from: (String) -> String,
     )
+
+    // ---- English ------------------------------------------------------------------------
+
+    private val EN_COUNT = listOf("no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty")
+    private fun enCount(n: Int) = EN_COUNT.getOrNull(n) ?: "$n"
 
     private val EN = Phrases(
-        greeting = { h -> when (h) { in 4..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" } },
-        dayPattern = "EEEE, MMMM d",
-        timeLine = mapOf(
-            Slot.MORNING to "Here's what you need to know as the day begins.",
-            Slot.AFTERNOON to "Here's what's making headlines today.",
-            Slot.EVENING to "Here's a look at today's major developments.",
-            Slot.NIGHT to "Here's your late-night news briefing.",
-            Slot.WEEKEND to "Here's your weekend news update.",
-        ),
+        greeting = { s -> when (s) { Slot.MORNING -> "Good morning"; Slot.AFTERNOON -> "Good afternoon"; Slot.WEEKEND -> "Hello"; else -> "Good evening" } },
+        date = { d -> "It's " + d.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.ENGLISH)) },
         opens = mapOf(
-            Presenter.ANCHOR to listOf(
-                "Here are the latest headlines.", "Here's your latest news briefing.", "Let's take a look at today's top stories.",
-                "Welcome to your latest news update.", "Here's a look at the stories making headlines today.", "Let's get you up to speed on the latest developments.",
-            ),
-            Presenter.MODERN to listOf(
-                "Here's what's happening right now.", "Let's get you caught up on the latest.", "It's time for your latest news briefing.",
-                "Let's bring you up to speed.", "Let's dive into today's biggest stories.", "Here's a quick look at what's making news.",
-            ),
-            Presenter.CORRESPONDENT to listOf(
-                "Here are today's top headlines.", "Let's get straight to the news.", "Here's what you need to know.",
-                "These are today's key developments.", "Here's the latest.", "Today's news, starting now.",
-            ),
-            Presenter.CONVERSATIONAL to listOf(
-                "There's a lot happening today. Let's get you up to speed.", "Let's take a moment to catch up on the latest.",
-                "From major developments to the stories making waves, here's your update.", "We've gathered the latest stories to help you stay informed.",
-                "Let's walk through the biggest developments making news today.",
-            ),
+            Presenter.ANCHOR to listOf("Here are the stories making headlines today."),
+            Presenter.MODERN to listOf("Here's what's happening today.", "Here's what you need to know right now.", "Here's the latest."),
+            Presenter.CORRESPONDENT to listOf("Here are the latest developments.", "Here are today's key developments.", "Here's where things stand."),
+            Presenter.CONVERSATIONAL to listOf("There's plenty happening today. Let's take a look.", "Let's catch up on what's been happening.", "Here's a look at what's making news."),
         ),
-        programme = { d, t, w -> "It's $d, and this is your $t briefing from Editrove, with $w." },
-        brief = { t, w -> "This is your $t briefing from Editrove, with $w." },
-        concise = { t, w -> "Your $t briefing: $w." },
+        programme = { p, t, w ->
+            when (p) {
+                Presenter.ANCHOR -> if (t != null) "and this is your $t briefing from Editrove. Here are $w." else "and this is your Editrove news briefing. Here are $w."
+                Presenter.MODERN, Presenter.CONVERSATIONAL -> if (t != null) "This is your $t briefing from Editrove, with $w." else "You're listening to Editrove, with $w."
+                Presenter.CORRESPONDENT -> if (t != null) "$t: ${w.replaceFirstChar { it }}." else "${w.replaceFirstChar { it.uppercase() }}."
+            }
+        },
         what = { detail, n -> when (detail) {
-            BriefingDetail.HEADLINES -> if (n <= 3) "a quick look at the top $n headlines" else "the top $n headlines"
-            BriefingDetail.SUMMARIES -> "$n stories and the key details on each"
-            BriefingDetail.FULL -> "$n stories, read in full"
+            BriefingDetail.HEADLINES -> if (n == 1) "the top headline" else "the top ${enCount(n)} headlines"
+            BriefingDetail.SUMMARIES -> if (n == 1) "one story and its key details" else "${enCount(n)} stories and the key details"
+            BriefingDetail.FULL -> if (n == 1) "one story, read in full" else "${enCount(n)} stories, read in full"
         } },
         first = mapOf(
-            Presenter.ANCHOR to listOf("Our top story.", "We begin with our lead story.", "Leading today's headlines."),
-            Presenter.MODERN to listOf("First up.", "Let's start here.", "Up first."),
-            Presenter.CORRESPONDENT to listOf("The top story.", "First, the biggest story.", "We begin here."),
-            Presenter.CONVERSATIONAL to listOf("Let's start with the biggest story.", "First up.", "Here's where we'll begin."),
+            Presenter.ANCHOR to Transition("We begin with our top story."),
+            Presenter.MODERN to Transition("First up,", joins = true),
+            Presenter.CORRESPONDENT to null,
+            Presenter.CONVERSATIONAL to Transition("Let's start with the biggest story."),
         ),
-        next = mapOf(
-            Presenter.ANCHOR to listOf("In other news.", "Elsewhere today.", "Meanwhile.", "Turning to another major development.", "Also making news today.", "Now to another important story.", "In a separate development."),
-            Presenter.MODERN to listOf("Next up.", "Also making headlines.", "Moving on.", "Here's another story we're watching.", "Meanwhile.", "Now to our next story."),
-            Presenter.CORRESPONDENT to listOf("Next.", "Also today.", "Separately.", "In other developments.", "Elsewhere.", "Another story."),
-            Presenter.CONVERSATIONAL to listOf("Let's move on.", "Here's another one worth knowing about.", "Now, to our next story.", "Shifting our focus.", "Also making news.", "Let's turn to something else."),
+        firstSection = mapOf(
+            Category.POLITICS to "Let's start with politics.", Category.BUSINESS to "Let's start with business news.", Category.ECONOMY to "Let's start with the economy.",
+            Category.TECHNOLOGY to "Let's start with technology.", Category.SCIENCE to "Let's start with science.", Category.HEALTH to "Let's start with health.",
+            Category.SPORTS to "Let's start with sports.", Category.ENTERTAINMENT to "Let's start with entertainment.", Category.ENVIRONMENT to "Let's start with the environment.",
+            Category.WORLD to "Let's start with world news.",
         ),
-        related = listOf("In a related development.", "On a related note.", "Staying with that story.", "Also on this subject."),
+        breakingFirst = mapOf(
+            Presenter.ANCHOR to Transition("We begin with breaking news."),
+            Presenter.MODERN to Transition("First, breaking news."),
+            Presenter.CORRESPONDENT to Transition("Breaking news."),
+            Presenter.CONVERSATIONAL to Transition("We'll start with some breaking news."),
+        ),
+        breakingLater = Transition("And now, breaking news."),
+        related = listOf(Transition("In a related development,", true), Transition("Also on this story,", true)),
         scope = mapOf(
-            Scope.LOCAL to listOf("Closer to home.", "Now to local news.", "Turning to local news."),
-            Scope.NATIONAL to listOf("Across the country.", "Now to national news.", "On the national stage."),
-            Scope.INTERNATIONAL to listOf("Turning now to developments overseas.", "On the international front.", "Elsewhere around the world.", "Now to developments around the world."),
+            Scope.LOCAL to Transition("Closer to home,", true),
+            Scope.NATIONAL to Transition("Across the country,", true),
+            Scope.INTERNATIONAL to Transition("Turning to international news,", true),
         ),
         category = mapOf(
-            Category.POLITICS to "Turning to the latest in politics.", Category.BUSINESS to "In business news.", Category.ECONOMY to "Turning to the economy.",
-            Category.TECHNOLOGY to "Over in technology.", Category.SCIENCE to "In science and research.", Category.HEALTH to "In health news.",
-            Category.SPORTS to "Now, let's turn to sports.", Category.ENTERTAINMENT to "In entertainment news.", Category.ENVIRONMENT to "Turning to the environment.",
-            Category.WORLD to "Now to developments around the world.",
+            Category.POLITICS to Transition("In politics,", true), Category.BUSINESS to Transition("In business news,", true), Category.ECONOMY to Transition("Turning to the economy,", true),
+            Category.TECHNOLOGY to Transition("In technology,", true), Category.SCIENCE to Transition("In science,", true), Category.HEALTH to Transition("In health news,", true),
+            Category.SPORTS to Transition("In sports,", true), Category.ENTERTAINMENT to Transition("In entertainment news,", true), Category.ENVIRONMENT to Transition("On the environment,", true),
+            Category.WORLD to Transition("Turning to international news,", true),
         ),
-        final = listOf("And finally.", "One last story before we go.", "Finally today."),
-        breakingOpen = "We begin with breaking news.",
-        breakingStory = "And now, breaking news.",
+        next = mapOf(
+            Presenter.ANCHOR to listOf(Transition("In other news,", true), Transition("Meanwhile,", true), Transition("Elsewhere,", true)),
+            Presenter.MODERN to listOf(Transition("Next,", true), Transition("Also today,", true)),
+            Presenter.CORRESPONDENT to emptyList(),
+            Presenter.CONVERSATIONAL to listOf(Transition("Meanwhile,", true), Transition("Here's another one worth knowing about.")),
+        ),
+        final = mapOf(
+            Presenter.ANCHOR to Transition("And finally,", true),
+            Presenter.MODERN to Transition("And finally,", true),
+            Presenter.CORRESPONDENT to Transition("Finally,", true),
+            Presenter.CONVERSATIONAL to Transition("And one last story.", false),
+        ),
         developing = "This is a developing story.",
-        intoSummary = listOf("Here's what we know.", "The details.", "Here's the latest."),
-        attribution = listOf({ s -> "$s reports." }, { s -> "According to $s." }, { s -> "From $s." }, { s -> "$s has the story." }),
-        alsoReported = { "The story is also being covered by $it." },
-        and = " and ",
+        attribution = mapOf(
+            Presenter.ANCHOR to { s -> "$s reports." },
+            Presenter.MODERN to { s -> "That's from $s." },
+            Presenter.CORRESPONDENT to { s -> "According to $s." },
+            Presenter.CONVERSATIONAL to { s -> "$s has the story." },
+        ),
+        via = { "As reported by $it." },
         reports = { "$it reports." },
         thatReport = { "That report from $it." },
-        outros = mapOf(
-            Presenter.ANCHOR to listOf({ t -> "And that's your $t briefing. Those are the latest headlines for now." }, { t -> "That brings us to the end of your $t briefing." }, { _ -> "And those are the stories making headlines today." }),
-            Presenter.MODERN to listOf({ t -> "And that's your $t briefing. You're all caught up." }, { _ -> "That's everything you need to know for now." }, { _ -> "You've caught up on the latest. Thanks for listening to Editrove." }),
-            Presenter.CORRESPONDENT to listOf({ _ -> "That's the latest at this hour." }, { _ -> "For now, those are the latest developments." }, { t -> "And that's your $t briefing." }),
-            Presenter.CONVERSATIONAL to listOf({ _ -> "That's all for now. Thanks for listening." }, { _ -> "Thanks for making Editrove part of your day." }, { _ -> "Until next time, stay informed." }),
+        excerpt = "This is an excerpt; the full article wasn't available.",
+        excerptEnd = "That's the end of the available text.",
+        summaryOnly = "Only a short summary of this story is available.",
+        alsoReported = { "Other outlets, including $it, are also reporting this." },
+        and = " and ",
+        outro = mapOf(
+            Presenter.ANCHOR to { t, _ -> if (t != null) "That's your $t briefing from Editrove. Thank you for listening." else "That's your Editrove news briefing. Thank you for listening." },
+            Presenter.MODERN to { _, _ -> "That's the latest. You're all caught up." },
+            Presenter.CORRESPONDENT to { _, _ -> "Those are the latest developments at this hour." },
+            Presenter.CONVERSATIONAL to { _, _ -> "And that's your update for now. Thanks for spending a few minutes with us." },
         ),
-        timeOutro = mapOf(
-            Slot.MORNING to "Have a great day, and stay informed.", Slot.AFTERNOON to "Enjoy the rest of your day.",
-            Slot.EVENING to "Have a pleasant evening, and thanks for listening.", Slot.NIGHT to "That's all for tonight. Thanks for listening.",
-            Slot.WEEKEND to "Enjoy your weekend, and stay informed.",
+        farewell = mapOf(
+            Presenter.ANCHOR to mapOf(Slot.MORNING to "Have a good day.", Slot.NIGHT to "Good night."),
+            Presenter.CONVERSATIONAL to mapOf(Slot.MORNING to "Have a great day.", Slot.EVENING to "Enjoy your evening.", Slot.NIGHT to "Good night.", Slot.WEEKEND to "Enjoy the rest of your weekend."),
         ),
-        breakingOutro = "For the latest on this story, check back in Editrove.",
+        breakingOutro = { n -> if (n > 1) "For updates on the breaking stories, check back with Editrove." else "For updates on the breaking story, check back with Editrove." },
+        from = { "From $it." },
     )
+
+    // ---- Arabic: written for Arabic broadcast, not translated ------------------------------
+
+    private fun arWhat(detail: BriefingDetail, n: Int): String = when (detail) {
+        BriefingDetail.HEADLINES -> ArabicNumbers.counted(n.toLong(), ArabicNumbers.HEADLINE)
+        BriefingDetail.SUMMARIES -> ArabicNumbers.counted(n.toLong(), ArabicNumbers.NEWS) + " مع أبرز " + when (n) { 1 -> "تفاصيله"; 2 -> "تفاصيلهما"; else -> "تفاصيلها" }
+        BriefingDetail.FULL -> ArabicNumbers.counted(n.toLong(), ArabicNumbers.NEWS) + when (n) { 1 -> " نقرؤه كاملاً"; 2 -> " نقرؤهما كاملين"; else -> " نقرؤها كاملة" }
+    }
+
+    private fun arDate(d: LocalDateTime): String {
+        val loc = Locale("ar")
+        val day = d.format(DateTimeFormatter.ofPattern("EEEE", loc))
+        val month = d.format(DateTimeFormatter.ofPattern("MMMM", loc))
+        return "اليوم $day، ${ArabicNumbers.ordinal(d.dayOfMonth)} من $month"
+    }
+
+    /** «موجز الصباح» … for the anchor's close. */
+    private fun arSlotName(s: Slot) = when (s) { Slot.MORNING -> "موجز الصباح"; Slot.AFTERNOON, Slot.WEEKEND -> "موجز اليوم"; Slot.EVENING -> "موجز المساء"; Slot.NIGHT -> "موجز الليلة" }
 
     private val AR = Phrases(
-        greeting = { h -> if (h in 4..11) "صباح الخير" else "مساء الخير" },
-        dayPattern = "EEEE d MMMM",
-        timeLine = mapOf(
-            Slot.MORNING to "إليكم ما تحتاجون إلى معرفته مع بداية اليوم.",
-            Slot.AFTERNOON to "إليكم أبرز عناوين اليوم.",
-            Slot.EVENING to "إليكم نظرة على أهم تطورات اليوم.",
-            Slot.NIGHT to "إليكم نشرة أخبار آخر الليل.",
-            Slot.WEEKEND to "إليكم نشرة أخبار عطلة نهاية الأسبوع.",
-        ),
+        // Arabic has one evening greeting from noon; the weekend falls on different days by country, so it isn't named.
+        greeting = { s -> if (s == Slot.MORNING) "صباح الخير" else "مساء الخير" },
+        date = ::arDate,
         opens = mapOf(
-            Presenter.ANCHOR to listOf(
-                "إليكم آخر العناوين.", "إليكم أحدث نشرة إخبارية.", "لنلقِ نظرة على أبرز أخبار اليوم.",
-                "أهلاً بكم في آخر المستجدات الإخبارية.", "إليكم الأخبار التي تتصدر العناوين اليوم.", "نضعكم في صورة آخر التطورات.",
-            ),
-            Presenter.MODERN to listOf(
-                "إليكم ما يحدث الآن.", "لنطّلع معاً على آخر المستجدات.", "حان وقت نشرتكم الإخبارية.",
-                "نضعكم في الصورة.", "لنبدأ بأبرز قصص اليوم.", "نظرة سريعة على ما يتصدر الأخبار.",
-            ),
-            Presenter.CORRESPONDENT to listOf(
-                "إليكم أبرز عناوين اليوم.", "مباشرة إلى الأخبار.", "إليكم ما تحتاجون إلى معرفته.",
-                "هذه أهم تطورات اليوم.", "إليكم آخر الأخبار.", "أخبار اليوم، تبدأ الآن.",
-            ),
-            Presenter.CONVERSATIONAL to listOf(
-                "الكثير يحدث اليوم، فلنضعكم في الصورة.", "لنأخذ لحظة للاطلاع على آخر الأخبار.",
-                "من التطورات الكبرى إلى القصص التي تشغل الناس، إليكم آخر المستجدات.", "جمعنا لكم آخر الأخبار لتبقوا على اطلاع.",
-                "لنستعرض معاً أبرز تطورات اليوم.",
-            ),
+            Presenter.ANCHOR to listOf("إليكم أبرز الأخبار اليوم."),
+            Presenter.MODERN to listOf("إليكم أبرز ما يحدث اليوم.", "إليكم ما تحتاجون إلى معرفته الآن.", "إليكم آخر المستجدات."),
+            Presenter.CORRESPONDENT to listOf("إليكم آخر التطورات.", "إليكم أبرز تطورات اليوم.", "إليكم آخر الأخبار."),
+            Presenter.CONVERSATIONAL to listOf("هناك الكثير مما يحدث اليوم. فلنلقِ نظرة.", "لنتعرّف معاً على آخر الأخبار.", "إليكم جولة على أبرز أخبار اليوم."),
         ),
-        programme = { d, t, w -> "اليوم $d، وهذه نشرة $t من Editrove، وفيها $w." },
-        brief = { t, w -> "هذه نشرة $t من Editrove، وفيها $w." },
-        concise = { t, w -> "نشرة $t: $w." },
-        what = { detail, n -> when (detail) {
-            BriefingDetail.HEADLINES -> if (n <= 3) "نظرة سريعة على أهم $n عناوين" else "أهم $n عناوين"
-            BriefingDetail.SUMMARIES -> "$n أخبار مع أبرز تفاصيل كل منها"
-            BriefingDetail.FULL -> "$n أخبار كاملة"
-        } },
+        programme = { p, t, w ->
+            val name = if (t != null) "نشرة $t" else "نشرة الأخبار"
+            when (p) {
+                Presenter.ANCHOR -> "وهذه $name من Editrove، وفيها $w."
+                Presenter.MODERN, Presenter.CONVERSATIONAL -> "هذه $name من Editrove، وفيها $w."
+                Presenter.CORRESPONDENT -> "$name، وفيها $w."
+            }
+        },
+        what = ::arWhat,
         first = mapOf(
-            Presenter.ANCHOR to listOf("خبرنا الأول.", "نبدأ بالخبر الأبرز.", "في صدارة عناوين اليوم."),
-            Presenter.MODERN to listOf("أولاً.", "لنبدأ من هنا.", "البداية مع هذا الخبر."),
-            Presenter.CORRESPONDENT to listOf("الخبر الأبرز.", "أولاً، أهم الأخبار.", "نبدأ من هنا."),
-            Presenter.CONVERSATIONAL to listOf("لنبدأ بأهم خبر.", "أولاً.", "من هنا نبدأ."),
+            Presenter.ANCHOR to Transition("نبدأ بالخبر الأبرز."),
+            Presenter.MODERN to Transition("أولاً،", joins = true),
+            Presenter.CORRESPONDENT to null,
+            Presenter.CONVERSATIONAL to Transition("لنبدأ بأهم خبر."),
         ),
-        next = mapOf(
-            Presenter.ANCHOR to listOf("وفي خبر آخر.", "وفي مكان آخر اليوم.", "في الأثناء.", "ننتقل إلى تطور بارز آخر.", "ومن الأخبار أيضاً اليوم.", "والآن إلى خبر مهم آخر.", "وفي تطور منفصل."),
-            Presenter.MODERN to listOf("التالي.", "ومن العناوين أيضاً.", "نواصل.", "وإليكم خبراً آخر نتابعه.", "في الأثناء.", "والآن إلى خبرنا التالي."),
-            Presenter.CORRESPONDENT to listOf("التالي.", "وأيضاً اليوم.", "وبشكل منفصل.", "ومن التطورات الأخرى.", "وفي مكان آخر.", "خبر آخر."),
-            Presenter.CONVERSATIONAL to listOf("لننتقل إلى خبر آخر.", "وهذا خبر يستحق المعرفة.", "والآن إلى خبرنا التالي.", "ننقل تركيزنا.", "ومن الأخبار أيضاً.", "لننتقل إلى موضوع آخر."),
+        firstSection = mapOf(
+            Category.POLITICS to "لنبدأ بالسياسة.", Category.BUSINESS to "لنبدأ بأخبار الأعمال.", Category.ECONOMY to "لنبدأ بالاقتصاد.",
+            Category.TECHNOLOGY to "لنبدأ بالتكنولوجيا.", Category.SCIENCE to "لنبدأ بالعلوم.", Category.HEALTH to "لنبدأ بالصحة.",
+            Category.SPORTS to "لنبدأ بالرياضة.", Category.ENTERTAINMENT to "لنبدأ بالفن والترفيه.", Category.ENVIRONMENT to "لنبدأ بالبيئة.",
+            Category.WORLD to "لنبدأ بالأخبار الدولية.",
         ),
-        related = listOf("وفي تطور ذي صلة.", "وفي سياق متصل.", "وبالبقاء مع هذا الخبر.", "وفي الشأن ذاته."),
+        breakingFirst = mapOf(
+            Presenter.ANCHOR to Transition("نبدأ بخبر عاجل."),
+            Presenter.MODERN to Transition("أولاً، خبر عاجل."),
+            Presenter.CORRESPONDENT to Transition("خبر عاجل."),
+            Presenter.CONVERSATIONAL to Transition("نبدأ بخبر عاجل."),
+        ),
+        breakingLater = Transition("والآن، خبر عاجل."),
+        related = listOf(Transition("وفي سياق متصل،", true), Transition("وفي تطور ذي صلة،", true)),
         scope = mapOf(
-            Scope.LOCAL to listOf("أقرب إلينا.", "والآن إلى الأخبار المحلية.", "ننتقل إلى الشأن المحلي."),
-            Scope.NATIONAL to listOf("على المستوى الوطني.", "والآن إلى أخبار البلاد.", "وفي الشأن الوطني."),
-            Scope.INTERNATIONAL to listOf("ننتقل الآن إلى التطورات في الخارج.", "على الصعيد الدولي.", "وحول العالم.", "والآن إلى تطورات من حول العالم."),
+            Scope.LOCAL to Transition("ومحلياً،", true),
+            Scope.NATIONAL to Transition("وعلى المستوى الوطني،", true),
+            Scope.INTERNATIONAL to Transition("ننتقل إلى الأخبار الدولية."),
         ),
         category = mapOf(
-            Category.POLITICS to "ننتقل إلى آخر المستجدات السياسية.", Category.BUSINESS to "وفي أخبار الأعمال.", Category.ECONOMY to "ننتقل إلى الاقتصاد.",
-            Category.TECHNOLOGY to "وفي عالم التكنولوجيا.", Category.SCIENCE to "وفي العلوم والأبحاث.", Category.HEALTH to "وفي الأخبار الصحية.",
-            Category.SPORTS to "والآن إلى الرياضة.", Category.ENTERTAINMENT to "وفي أخبار الفن والترفيه.", Category.ENVIRONMENT to "ننتقل إلى شؤون البيئة.",
-            Category.WORLD to "والآن إلى تطورات من حول العالم.",
+            Category.POLITICS to Transition("وفي الشأن السياسي،", true), Category.BUSINESS to Transition("وفي أخبار الأعمال،", true), Category.ECONOMY to Transition("وفي الشأن الاقتصادي،", true),
+            Category.TECHNOLOGY to Transition("وفي عالم التكنولوجيا،", true), Category.SCIENCE to Transition("وفي أخبار العلوم،", true), Category.HEALTH to Transition("وفي الشأن الصحي،", true),
+            Category.SPORTS to Transition("وفي الرياضة،", true), Category.ENTERTAINMENT to Transition("وفي أخبار الفن والترفيه،", true), Category.ENVIRONMENT to Transition("وفي شؤون البيئة،", true),
+            Category.WORLD to Transition("ننتقل إلى الأخبار الدولية."),
         ),
-        final = listOf("وأخيراً.", "خبر أخير قبل أن نختم.", "وختاماً لهذا اليوم."),
-        breakingOpen = "نبدأ بخبر عاجل.",
-        breakingStory = "والآن، خبر عاجل.",
+        next = mapOf(
+            Presenter.ANCHOR to listOf(Transition("وفي خبر آخر،", true), Transition("وفي الأثناء،", true), Transition("ومن جهة أخرى،", true)),
+            Presenter.MODERN to listOf(Transition("وأيضاً اليوم،", true), Transition("وفي خبر آخر،", true)),
+            Presenter.CORRESPONDENT to emptyList(),
+            Presenter.CONVERSATIONAL to listOf(Transition("وفي الأثناء،", true), Transition("وإليكم خبراً آخر.")),
+        ),
+        final = mapOf(
+            Presenter.ANCHOR to Transition("وأخيراً،", true),
+            Presenter.MODERN to Transition("وأخيراً،", true),
+            Presenter.CORRESPONDENT to Transition("وأخيراً،", true),
+            Presenter.CONVERSATIONAL to Transition("وخبرنا الأخير."),
+        ),
         developing = "هذا خبر قيد التطور.",
-        intoSummary = listOf("إليكم ما نعرفه.", "التفاصيل.", "وإليكم آخر المستجدات."),
-        attribution = listOf({ s -> "بحسب $s." }, { s -> "نقلاً عن $s." }, { s -> "من $s." }, { s -> "والتفاصيل لدى $s." }),
-        alsoReported = { "ويتناول الخبر أيضاً $it." },
-        and = " و",
+        // Prepositions, not verbs: an outlet's name doesn't say whether it's «أفاد» or «أفادت».
+        attribution = mapOf(
+            Presenter.ANCHOR to { s -> "بحسب $s." },
+            Presenter.MODERN to { s -> "المصدر: $s." },
+            Presenter.CORRESPONDENT to { s -> "نقلاً عن $s." },
+            Presenter.CONVERSATIONAL to { s -> "والخبر من $s." },
+        ),
+        via = { "نقلاً عن $it." },
         reports = { "بحسب $it." },
         thatReport = { "كان ذلك تقرير $it." },
-        outros = mapOf(
-            Presenter.ANCHOR to listOf({ t -> "وبهذا نختتم نشرة $t. هذه آخر العناوين حتى الآن." }, { t -> "وبهذا نصل إلى ختام نشرة $t." }, { _ -> "كانت هذه أبرز الأخبار التي تصدرت العناوين اليوم." }),
-            Presenter.MODERN to listOf({ t -> "وبهذا تنتهي نشرة $t. أصبحتم على اطلاع بكل جديد." }, { _ -> "هذا كل ما تحتاجون إلى معرفته الآن." }, { _ -> "أصبحتم على اطلاع بآخر الأخبار. شكراً لاستماعكم إلى Editrove." }),
-            Presenter.CORRESPONDENT to listOf({ _ -> "هذه آخر الأخبار في هذه الساعة." }, { _ -> "تلك هي آخر التطورات حتى الآن." }, { t -> "وبهذا تنتهي نشرة $t." }),
-            Presenter.CONVERSATIONAL to listOf({ _ -> "هذا كل شيء الآن. شكراً لاستماعكم." }, { _ -> "شكراً لأنكم جعلتم Editrove جزءاً من يومكم." }, { _ -> "إلى اللقاء، وابقوا على اطلاع." }),
+        excerpt = "هذا مقتطف من المقال، إذ لم يتوفر النص الكامل.",
+        excerptEnd = "هنا ينتهي النص المتاح.",
+        summaryOnly = "لا يتوفر لهذا الخبر سوى ملخص قصير.",
+        alsoReported = { "وتتناول الخبر أيضاً وسائل إعلام أخرى، منها $it." },
+        and = " و",
+        outro = mapOf(
+            Presenter.ANCHOR to { _, s -> "بهذا نصل إلى ختام ${arSlotName(s)}. شكراً لحسن استماعكم." },
+            Presenter.MODERN to { _, _ -> "هذه آخر المستجدات. أصبحتم الآن على اطلاع." },
+            Presenter.CORRESPONDENT to { _, _ -> "هذه آخر التطورات حتى هذه الساعة." },
+            Presenter.CONVERSATIONAL to { _, _ -> "وهذا كل ما لدينا الآن. شكراً لأنكم أمضيتم معنا بضع دقائق." },
         ),
-        timeOutro = mapOf(
-            Slot.MORNING to "نتمنى لكم يوماً سعيداً.", Slot.AFTERNOON to "نتمنى لكم بقية يوم طيبة.",
-            Slot.EVENING to "نتمنى لكم أمسية هانئة، وشكراً لاستماعكم.", Slot.NIGHT to "هذا كل شيء الليلة. شكراً لاستماعكم.",
-            Slot.WEEKEND to "نتمنى لكم عطلة نهاية أسبوع سعيدة.",
+        farewell = mapOf(
+            Presenter.ANCHOR to mapOf(Slot.MORNING to "نتمنى لكم يوماً طيباً.", Slot.NIGHT to "تصبحون على خير."),
+            Presenter.CONVERSATIONAL to mapOf(Slot.MORNING to "نتمنى لكم يوماً سعيداً.", Slot.EVENING to "نتمنى لكم أمسية طيبة.", Slot.NIGHT to "تصبحون على خير."),
         ),
-        breakingOutro = "لمتابعة آخر مستجدات هذا الخبر، عودوا إلى Editrove.",
+        breakingOutro = { n -> if (n > 1) "لمتابعة مستجدات الأخبار العاجلة، عودوا إلى Editrove." else "لمتابعة مستجدات الخبر العاجل، عودوا إلى Editrove." },
+        from = { "من $it." },
     )
 
+    // ---- French -------------------------------------------------------------------------
+
     private val FR = Phrases(
-        greeting = { h -> when (h) { in 4..11 -> "Bonjour"; in 12..16 -> "Bon après-midi"; else -> "Bonsoir" } },
-        dayPattern = "EEEE d MMMM",
-        timeLine = mapOf(
-            Slot.MORNING to "Voici ce qu’il faut savoir pour bien commencer la journée.",
-            Slot.AFTERNOON to "Voici ce qui fait l’actualité aujourd’hui.",
-            Slot.EVENING to "Voici les grands faits de la journée.",
-            Slot.NIGHT to "Voici votre point d’actualité de fin de soirée.",
-            Slot.WEEKEND to "Voici votre point d’actualité du week-end.",
-        ),
+        greeting = { s -> when (s) { Slot.MORNING -> "Bonjour"; Slot.AFTERNOON, Slot.WEEKEND -> "Bonjour"; else -> "Bonsoir" } },
+        date = { d -> "Nous sommes le " + d.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.FRENCH)) },
         opens = mapOf(
-            Presenter.ANCHOR to listOf(
-                "Voici les derniers titres.", "Voici votre dernier point d’actualité.", "Faisons le tour des grands titres du jour.",
-                "Bienvenue dans votre point d’actualité.", "Voici les sujets qui font la une aujourd’hui.", "Faisons le point sur les derniers développements.",
-            ),
-            Presenter.MODERN to listOf(
-                "Voici ce qui se passe en ce moment.", "Faisons le point sur l’actualité.", "C’est l’heure de votre point d’actualité.",
-                "On vous met à jour.", "Plongeons dans les grands sujets du jour.", "Un rapide tour de l’actualité.",
-            ),
-            Presenter.CORRESPONDENT to listOf(
-                "Voici les titres du jour.", "Place à l’actualité.", "Voici l’essentiel.",
-                "Voici les faits marquants du jour.", "Voici les dernières informations.", "L’actualité du jour, c’est maintenant.",
-            ),
-            Presenter.CONVERSATIONAL to listOf(
-                "Il se passe beaucoup de choses aujourd’hui. On fait le point ensemble.", "Prenons un moment pour rattraper l’actualité.",
-                "Des grands événements aux sujets qui font parler, voici votre point.", "Nous avons rassemblé l’actualité pour vous tenir informé.",
-                "Passons en revue les grands faits du jour.",
-            ),
+            Presenter.ANCHOR to listOf("Voici les titres de l’actualité."),
+            Presenter.MODERN to listOf("Voici ce qui se passe aujourd’hui.", "Voici l’essentiel du moment."),
+            Presenter.CORRESPONDENT to listOf("Voici les derniers développements.", "Voici les faits marquants du jour."),
+            Presenter.CONVERSATIONAL to listOf("Il se passe beaucoup de choses aujourd’hui. Faisons le point.", "Prenons un moment pour rattraper l’actualité."),
         ),
-        programme = { d, t, w -> "Nous sommes le $d, et voici votre point $t d’Editrove, avec $w." },
-        brief = { t, w -> "Voici votre point $t d’Editrove, avec $w." },
-        concise = { t, w -> "Point $t : $w." },
+        programme = { p, t, w ->
+            when (p) {
+                Presenter.ANCHOR -> if (t != null) "et voici votre point $t d’Editrove, avec $w." else "et voici votre point d’actualité d’Editrove, avec $w."
+                Presenter.MODERN, Presenter.CONVERSATIONAL -> if (t != null) "Voici votre point $t d’Editrove, avec $w." else "Vous écoutez Editrove, avec $w."
+                Presenter.CORRESPONDENT -> if (t != null) "$t : $w." else "${w.replaceFirstChar { it.uppercase() }}."
+            }
+        },
         what = { detail, n -> when (detail) {
-            BriefingDetail.HEADLINES -> if (n <= 3) "un tour rapide des $n principaux titres" else "les $n principaux titres"
+            BriefingDetail.HEADLINES -> "les $n principaux titres"
             BriefingDetail.SUMMARIES -> "$n sujets, avec l’essentiel de chacun"
             BriefingDetail.FULL -> "$n articles, lus en entier"
         } },
         first = mapOf(
-            Presenter.ANCHOR to listOf("Notre titre principal.", "Nous commençons par notre sujet phare.", "En tête de l’actualité."),
-            Presenter.MODERN to listOf("Pour commencer.", "On commence ici.", "D’abord."),
-            Presenter.CORRESPONDENT to listOf("Le titre principal.", "D’abord, le sujet majeur.", "Nous commençons ici."),
-            Presenter.CONVERSATIONAL to listOf("Commençons par le sujet le plus important.", "Pour commencer.", "On commence par ceci."),
+            Presenter.ANCHOR to Transition("Nous commençons par notre titre principal."),
+            Presenter.MODERN to Transition("D’abord,", true),
+            Presenter.CORRESPONDENT to null,
+            Presenter.CONVERSATIONAL to Transition("Commençons par le sujet le plus important."),
         ),
-        next = mapOf(
-            Presenter.ANCHOR to listOf("Dans le reste de l’actualité.", "Ailleurs aujourd’hui.", "Pendant ce temps.", "Passons à un autre fait marquant.", "Également à la une aujourd’hui.", "Place maintenant à un autre sujet important.", "Dans une autre affaire."),
-            Presenter.MODERN to listOf("Ensuite.", "Également à la une.", "On continue.", "Un autre sujet que nous suivons.", "Pendant ce temps.", "Place à notre sujet suivant."),
-            Presenter.CORRESPONDENT to listOf("Ensuite.", "Également aujourd’hui.", "Par ailleurs.", "Autres faits du jour.", "Ailleurs.", "Autre sujet."),
-            Presenter.CONVERSATIONAL to listOf("Passons à la suite.", "Voici un autre sujet à connaître.", "Place à notre sujet suivant.", "Changeons de sujet.", "Également dans l’actualité.", "Passons à autre chose."),
-        ),
-        related = listOf("Dans un développement lié.", "Sur le même sujet.", "Toujours sur ce sujet.", "Dans le même registre."),
+        firstSection = emptyMap(),
+        breakingFirst = Presenter.entries.associateWith { Transition("Nous commençons par une information de dernière minute.") },
+        breakingLater = Transition("Et maintenant, une information de dernière minute."),
+        related = listOf(Transition("Sur le même sujet,", true), Transition("Dans un développement lié,", true)),
         scope = mapOf(
-            Scope.LOCAL to listOf("Plus près de chez nous.", "Place à l’actualité locale.", "Passons à l’actualité locale."),
-            Scope.NATIONAL to listOf("Dans le pays.", "Place à l’actualité nationale.", "Sur la scène nationale."),
-            Scope.INTERNATIONAL to listOf("Passons maintenant à l’étranger.", "Sur la scène internationale.", "Ailleurs dans le monde.", "Place à l’actualité internationale."),
+            Scope.LOCAL to Transition("Plus près de chez nous,", true),
+            Scope.NATIONAL to Transition("Dans le pays,", true),
+            Scope.INTERNATIONAL to Transition("À l’international,", true),
         ),
         category = mapOf(
-            Category.POLITICS to "Passons à l’actualité politique.", Category.BUSINESS to "Côté entreprises.", Category.ECONOMY to "Passons à l’économie.",
-            Category.TECHNOLOGY to "Côté technologie.", Category.SCIENCE to "En sciences et recherche.", Category.HEALTH to "Côté santé.",
-            Category.SPORTS to "Place au sport.", Category.ENTERTAINMENT to "Côté culture et divertissement.", Category.ENVIRONMENT to "Passons à l’environnement.",
-            Category.WORLD to "Place à l’actualité internationale.",
+            Category.POLITICS to Transition("En politique,", true), Category.BUSINESS to Transition("Côté entreprises,", true), Category.ECONOMY to Transition("Côté économie,", true),
+            Category.TECHNOLOGY to Transition("Côté technologie,", true), Category.SCIENCE to Transition("En sciences,", true), Category.HEALTH to Transition("Côté santé,", true),
+            Category.SPORTS to Transition("En sport,", true), Category.ENTERTAINMENT to Transition("Côté culture,", true), Category.ENVIRONMENT to Transition("Côté environnement,", true),
+            Category.WORLD to Transition("À l’international,", true),
         ),
-        final = listOf("Et pour finir.", "Un dernier sujet avant de nous quitter.", "Enfin aujourd’hui."),
-        breakingOpen = "Nous commençons par une information de dernière minute.",
-        breakingStory = "Et maintenant, une information de dernière minute.",
+        next = mapOf(
+            Presenter.ANCHOR to listOf(Transition("Dans le reste de l’actualité,", true), Transition("Pendant ce temps,", true)),
+            Presenter.MODERN to listOf(Transition("Ensuite,", true)),
+            Presenter.CORRESPONDENT to emptyList(),
+            Presenter.CONVERSATIONAL to listOf(Transition("Pendant ce temps,", true)),
+        ),
+        final = Presenter.entries.associateWith { Transition("Et pour finir,", true) },
         developing = "C’est une information en cours d’évolution.",
-        intoSummary = listOf("Voici ce que l’on sait.", "Les détails.", "Voici les dernières informations."),
-        attribution = listOf({ s -> "Selon $s." }, { s -> "D’après $s." }, { s -> "Source : $s." }, { s -> "$s rapporte l’information." }),
-        alsoReported = { "Le sujet est également couvert par $it." },
-        and = " et ",
+        attribution = Presenter.entries.associateWith { { s: String -> "Selon $s." } },
+        via = { "D’après $it." },
         reports = { "Selon $it." },
         thatReport = { "C’était un article de $it." },
-        outros = mapOf(
-            Presenter.ANCHOR to listOf({ t -> "C’était votre point $t. Ce sont les derniers titres pour le moment." }, { t -> "Ainsi s’achève votre point $t." }, { _ -> "Voilà les sujets qui font la une aujourd’hui." }),
-            Presenter.MODERN to listOf({ t -> "C’était votre point $t. Vous êtes à jour." }, { _ -> "Voilà l’essentiel pour le moment." }, { _ -> "Vous êtes à jour. Merci d’avoir écouté Editrove." }),
-            Presenter.CORRESPONDENT to listOf({ _ -> "C’est l’essentiel de l’actualité à cette heure." }, { _ -> "Voilà les derniers développements pour l’instant." }, { t -> "C’était votre point $t." }),
-            Presenter.CONVERSATIONAL to listOf({ _ -> "C’est tout pour le moment. Merci de votre écoute." }, { _ -> "Merci de faire d’Editrove un moment de votre journée." }, { _ -> "À la prochaine, et restez informé." }),
+        excerpt = "Ceci est un extrait ; l’article complet n’était pas disponible.",
+        excerptEnd = "Fin du texte disponible.",
+        summaryOnly = "Seul un court résumé de cet article est disponible.",
+        alsoReported = { "D’autres médias, dont $it, en parlent également." },
+        and = " et ",
+        outro = mapOf(
+            Presenter.ANCHOR to { t, _ -> if (t != null) "C’était votre point $t d’Editrove. Merci de votre écoute." else "C’était votre point d’actualité d’Editrove. Merci de votre écoute." },
+            Presenter.MODERN to { _, _ -> "Voilà l’essentiel. Vous êtes à jour." },
+            Presenter.CORRESPONDENT to { _, _ -> "Ce sont les derniers développements à cette heure." },
+            Presenter.CONVERSATIONAL to { _, _ -> "C’est tout pour le moment. Merci d’avoir passé ces quelques minutes avec nous." },
         ),
-        timeOutro = mapOf(
-            Slot.MORNING to "Excellente journée à vous.", Slot.AFTERNOON to "Bonne fin de journée.",
-            Slot.EVENING to "Bonne soirée, et merci de votre écoute.", Slot.NIGHT to "C’est tout pour ce soir. Merci de votre écoute.",
-            Slot.WEEKEND to "Bon week-end.",
+        farewell = mapOf(
+            Presenter.ANCHOR to mapOf(Slot.MORNING to "Excellente journée.", Slot.NIGHT to "Bonne nuit."),
+            Presenter.CONVERSATIONAL to mapOf(Slot.MORNING to "Excellente journée.", Slot.EVENING to "Bonne soirée.", Slot.NIGHT to "Bonne nuit.", Slot.WEEKEND to "Bon week-end."),
         ),
-        breakingOutro = "Pour suivre ce sujet, revenez sur Editrove.",
+        breakingOutro = { "Pour suivre l’actualité de dernière minute, revenez sur Editrove." },
+        from = { "De $it." },
     )
 
+    // ---- Spanish ------------------------------------------------------------------------
+
     private val ES = Phrases(
-        greeting = { h -> when (h) { in 4..11 -> "Buenos días"; in 12..19 -> "Buenas tardes"; else -> "Buenas noches" } },
-        dayPattern = "EEEE d 'de' MMMM",
-        timeLine = mapOf(
-            Slot.MORNING to "Esto es lo que necesitas saber para empezar el día.",
-            Slot.AFTERNOON to "Esto es lo que está en los titulares hoy.",
-            Slot.EVENING to "Estos son los principales acontecimientos del día.",
-            Slot.NIGHT to "Este es tu resumen informativo de la noche.",
-            Slot.WEEKEND to "Este es tu resumen informativo del fin de semana.",
-        ),
+        greeting = { s -> when (s) { Slot.MORNING -> "Buenos días"; Slot.AFTERNOON, Slot.WEEKEND -> "Buenas tardes"; else -> "Buenas noches" } },
+        date = { d -> "Hoy es " + d.format(DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", Locale("es"))) },
         opens = mapOf(
-            Presenter.ANCHOR to listOf(
-                "Estos son los últimos titulares.", "Este es tu último resumen informativo.", "Repasemos las principales noticias del día.",
-                "Te damos la bienvenida a tu actualización informativa.", "Estas son las noticias que marcan el día.", "Te ponemos al día con los últimos acontecimientos.",
-            ),
-            Presenter.MODERN to listOf(
-                "Esto es lo que está pasando ahora mismo.", "Vamos a ponerte al día.", "Es hora de tu resumen informativo.",
-                "Te ponemos al día.", "Repasemos las noticias más importantes del día.", "Un vistazo rápido a lo que es noticia.",
-            ),
-            Presenter.CORRESPONDENT to listOf(
-                "Estos son los titulares de hoy.", "Vamos directo a las noticias.", "Esto es lo que necesitas saber.",
-                "Estos son los hechos clave del día.", "Esto es lo último.", "Las noticias del día, empiezan ahora.",
-            ),
-            Presenter.CONVERSATIONAL to listOf(
-                "Hoy están pasando muchas cosas. Vamos a ponerte al día.", "Tomemos un momento para ponernos al día.",
-                "De los grandes acontecimientos a las historias que dan que hablar, aquí tienes tu resumen.", "Reunimos las últimas noticias para que estés al tanto.",
-                "Repasemos juntos los principales acontecimientos de hoy.",
-            ),
+            Presenter.ANCHOR to listOf("Estas son las noticias del día."),
+            Presenter.MODERN to listOf("Esto es lo que está pasando hoy.", "Esto es lo último."),
+            Presenter.CORRESPONDENT to listOf("Estos son los últimos acontecimientos.", "Estos son los hechos clave del día."),
+            Presenter.CONVERSATIONAL to listOf("Hoy están pasando muchas cosas. Echemos un vistazo.", "Pongámonos al día."),
         ),
-        programme = { d, t, w -> "Hoy es $d, y este es tu resumen de $t de Editrove, con $w." },
-        brief = { t, w -> "Este es tu resumen de $t de Editrove, con $w." },
-        concise = { t, w -> "Resumen de $t: $w." },
+        programme = { p, t, w ->
+            when (p) {
+                Presenter.ANCHOR -> if (t != null) "y este es tu resumen de $t de Editrove, con $w." else "y este es tu resumen informativo de Editrove, con $w."
+                Presenter.MODERN, Presenter.CONVERSATIONAL -> if (t != null) "Este es tu resumen de $t de Editrove, con $w." else "Estás escuchando Editrove, con $w."
+                Presenter.CORRESPONDENT -> if (t != null) "$t: $w." else "${w.replaceFirstChar { it.uppercase() }}."
+            }
+        },
         what = { detail, n -> when (detail) {
-            BriefingDetail.HEADLINES -> if (n <= 3) "un vistazo rápido a los $n titulares principales" else "los $n titulares principales"
+            BriefingDetail.HEADLINES -> "los $n titulares principales"
             BriefingDetail.SUMMARIES -> "$n noticias, con los datos clave de cada una"
             BriefingDetail.FULL -> "$n noticias, leídas completas"
         } },
         first = mapOf(
-            Presenter.ANCHOR to listOf("Nuestra noticia principal.", "Comenzamos con nuestra noticia destacada.", "Encabezando los titulares de hoy."),
-            Presenter.MODERN to listOf("Primero.", "Empezamos aquí.", "Para empezar."),
-            Presenter.CORRESPONDENT to listOf("La noticia principal.", "Primero, lo más importante.", "Comenzamos aquí."),
-            Presenter.CONVERSATIONAL to listOf("Empecemos con la noticia más importante.", "Para empezar.", "Por aquí empezamos."),
+            Presenter.ANCHOR to Transition("Comenzamos con nuestra noticia principal."),
+            Presenter.MODERN to Transition("Primero,", true),
+            Presenter.CORRESPONDENT to null,
+            Presenter.CONVERSATIONAL to Transition("Empecemos con la noticia más importante."),
         ),
-        next = mapOf(
-            Presenter.ANCHOR to listOf("En otras noticias.", "En otro orden de cosas hoy.", "Mientras tanto.", "Pasamos a otro acontecimiento importante.", "También es noticia hoy.", "Ahora, otra noticia importante.", "En un hecho aparte."),
-            Presenter.MODERN to listOf("A continuación.", "También en los titulares.", "Seguimos.", "Otra noticia que seguimos.", "Mientras tanto.", "Ahora, nuestra siguiente noticia."),
-            Presenter.CORRESPONDENT to listOf("Siguiente.", "También hoy.", "Por separado.", "En otros acontecimientos.", "En otro orden.", "Otra noticia."),
-            Presenter.CONVERSATIONAL to listOf("Sigamos.", "Aquí va otra que vale la pena conocer.", "Ahora, nuestra siguiente noticia.", "Cambiamos de tema.", "También es noticia.", "Pasemos a otra cosa."),
-        ),
-        related = listOf("En un hecho relacionado.", "En la misma línea.", "Siguiendo con esta noticia.", "Sobre el mismo tema."),
+        firstSection = emptyMap(),
+        breakingFirst = Presenter.entries.associateWith { Transition("Comenzamos con una noticia de última hora.") },
+        breakingLater = Transition("Y ahora, última hora."),
+        related = listOf(Transition("En relación con esto,", true), Transition("Sobre el mismo tema,", true)),
         scope = mapOf(
-            Scope.LOCAL to listOf("Más cerca de casa.", "Ahora, las noticias locales.", "Pasamos a la actualidad local."),
-            Scope.NATIONAL to listOf("En el país.", "Ahora, las noticias nacionales.", "En el ámbito nacional."),
-            Scope.INTERNATIONAL to listOf("Pasamos ahora al exterior.", "En el ámbito internacional.", "En otras partes del mundo.", "Ahora, la actualidad internacional."),
+            Scope.LOCAL to Transition("Más cerca de casa,", true),
+            Scope.NATIONAL to Transition("En el país,", true),
+            Scope.INTERNATIONAL to Transition("En el ámbito internacional,", true),
         ),
         category = mapOf(
-            Category.POLITICS to "Pasamos a lo último en política.", Category.BUSINESS to "En noticias de empresas.", Category.ECONOMY to "Pasamos a la economía.",
-            Category.TECHNOLOGY to "En el mundo de la tecnología.", Category.SCIENCE to "En ciencia e investigación.", Category.HEALTH to "En noticias de salud.",
-            Category.SPORTS to "Ahora, vamos con los deportes.", Category.ENTERTAINMENT to "En noticias de entretenimiento.", Category.ENVIRONMENT to "Pasamos al medio ambiente.",
-            Category.WORLD to "Ahora, la actualidad internacional.",
+            Category.POLITICS to Transition("En política,", true), Category.BUSINESS to Transition("En noticias de empresas,", true), Category.ECONOMY to Transition("En economía,", true),
+            Category.TECHNOLOGY to Transition("En tecnología,", true), Category.SCIENCE to Transition("En ciencia,", true), Category.HEALTH to Transition("En salud,", true),
+            Category.SPORTS to Transition("En deportes,", true), Category.ENTERTAINMENT to Transition("En entretenimiento,", true), Category.ENVIRONMENT to Transition("En medio ambiente,", true),
+            Category.WORLD to Transition("En el ámbito internacional,", true),
         ),
-        final = listOf("Y para terminar.", "Una última noticia antes de despedirnos.", "Por último hoy."),
-        breakingOpen = "Comenzamos con una noticia de última hora.",
-        breakingStory = "Y ahora, última hora.",
+        next = mapOf(
+            Presenter.ANCHOR to listOf(Transition("En otras noticias,", true), Transition("Mientras tanto,", true)),
+            Presenter.MODERN to listOf(Transition("A continuación,", true)),
+            Presenter.CORRESPONDENT to emptyList(),
+            Presenter.CONVERSATIONAL to listOf(Transition("Mientras tanto,", true)),
+        ),
+        final = Presenter.entries.associateWith { Transition("Y para terminar,", true) },
         developing = "Es una noticia en desarrollo.",
-        intoSummary = listOf("Esto es lo que sabemos.", "Los detalles.", "Esto es lo último."),
-        attribution = listOf({ s -> "Informa $s." }, { s -> "Según $s." }, { s -> "De $s." }, { s -> "$s tiene la noticia." }),
-        alsoReported = { "La noticia también la cubren $it." },
-        and = " y ",
+        attribution = Presenter.entries.associateWith { { s: String -> "Según $s." } },
+        via = { "Según informa $it." },
         reports = { "Informa $it." },
         thatReport = { "Esa fue la información de $it." },
-        outros = mapOf(
-            Presenter.ANCHOR to listOf({ t -> "Y este fue tu resumen de $t. Estos son los últimos titulares por ahora." }, { t -> "Así llegamos al final de tu resumen de $t." }, { _ -> "Y estas son las noticias que marcan el día." }),
-            Presenter.MODERN to listOf({ t -> "Y este fue tu resumen de $t. Ya estás al día." }, { _ -> "Eso es todo lo que necesitas saber por ahora." }, { _ -> "Ya estás al día. Gracias por escuchar Editrove." }),
-            Presenter.CORRESPONDENT to listOf({ _ -> "Eso es lo último a esta hora." }, { _ -> "Por ahora, estos son los últimos acontecimientos." }, { t -> "Y este fue tu resumen de $t." }),
-            Presenter.CONVERSATIONAL to listOf({ _ -> "Eso es todo por ahora. Gracias por escuchar." }, { _ -> "Gracias por hacer de Editrove parte de tu día." }, { _ -> "Hasta la próxima, y mantente informado." }),
+        excerpt = "Esto es un extracto; el artículo completo no estaba disponible.",
+        excerptEnd = "Aquí termina el texto disponible.",
+        summaryOnly = "Solo hay un breve resumen de esta noticia.",
+        alsoReported = { "Otros medios, como $it, también informan de ello." },
+        and = " y ",
+        outro = mapOf(
+            Presenter.ANCHOR to { t, _ -> if (t != null) "Este fue tu resumen de $t de Editrove. Gracias por escuchar." else "Este fue tu resumen informativo de Editrove. Gracias por escuchar." },
+            Presenter.MODERN to { _, _ -> "Eso es lo último. Ya estás al día." },
+            Presenter.CORRESPONDENT to { _, _ -> "Esos son los últimos acontecimientos a esta hora." },
+            Presenter.CONVERSATIONAL to { _, _ -> "Eso es todo por ahora. Gracias por pasar unos minutos con nosotros." },
         ),
-        timeOutro = mapOf(
-            Slot.MORNING to "Que tengas un gran día.", Slot.AFTERNOON to "Que disfrutes el resto del día.",
-            Slot.EVENING to "Que tengas una buena noche, y gracias por escuchar.", Slot.NIGHT to "Eso es todo por esta noche. Gracias por escuchar.",
-            Slot.WEEKEND to "Disfruta del fin de semana.",
+        farewell = mapOf(
+            Presenter.ANCHOR to mapOf(Slot.MORNING to "Que tengas un buen día.", Slot.NIGHT to "Buenas noches."),
+            Presenter.CONVERSATIONAL to mapOf(Slot.MORNING to "Que tengas un gran día.", Slot.EVENING to "Que tengas una buena noche.", Slot.NIGHT to "Buenas noches.", Slot.WEEKEND to "Disfruta del fin de semana."),
         ),
-        breakingOutro = "Para seguir esta noticia, vuelve a Editrove.",
+        breakingOutro = { "Para seguir la última hora, vuelve a Editrove." },
+        from = { "De $it." },
     )
 
+    // ---- German -------------------------------------------------------------------------
+
     private val DE = Phrases(
-        greeting = { h -> when (h) { in 4..10 -> "Guten Morgen"; in 11..17 -> "Guten Tag"; else -> "Guten Abend" } },
-        dayPattern = "EEEE, d. MMMM",
-        timeLine = mapOf(
-            Slot.MORNING to "Das sollten Sie zum Start in den Tag wissen.",
-            Slot.AFTERNOON to "Das sind die Schlagzeilen des Tages.",
-            Slot.EVENING to "Ein Blick auf die wichtigsten Entwicklungen des Tages.",
-            Slot.NIGHT to "Hier ist Ihr Nachrichtenüberblick zur späten Stunde.",
-            Slot.WEEKEND to "Hier ist Ihr Nachrichtenüberblick zum Wochenende.",
-        ),
+        greeting = { s -> when (s) { Slot.MORNING -> "Guten Morgen"; Slot.AFTERNOON, Slot.WEEKEND -> "Guten Tag"; else -> "Guten Abend" } },
+        date = { d -> "Heute ist " + d.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN)) },
         opens = mapOf(
-            Presenter.ANCHOR to listOf(
-                "Hier sind die neuesten Schlagzeilen.", "Hier ist Ihr aktueller Nachrichtenüberblick.", "Werfen wir einen Blick auf die Top-Themen des Tages.",
-                "Willkommen zu Ihrem Nachrichten-Update.", "Das sind die Themen, die heute Schlagzeilen machen.", "Wir bringen Sie auf den neuesten Stand.",
-            ),
-            Presenter.MODERN to listOf(
-                "Das passiert gerade.", "Wir bringen Sie auf den aktuellen Stand.", "Zeit für Ihren Nachrichtenüberblick.",
-                "Hier ist Ihr Update.", "Los geht’s mit den wichtigsten Themen des Tages.", "Ein kurzer Blick auf die Nachrichtenlage.",
-            ),
-            Presenter.CORRESPONDENT to listOf(
-                "Hier sind die Schlagzeilen des Tages.", "Direkt zu den Nachrichten.", "Das müssen Sie wissen.",
-                "Das sind die wichtigsten Entwicklungen des Tages.", "Hier ist das Neueste.", "Die Nachrichten des Tages, jetzt.",
-            ),
-            Presenter.CONVERSATIONAL to listOf(
-                "Heute passiert viel. Wir bringen Sie auf den neuesten Stand.", "Nehmen wir uns einen Moment für die aktuellen Nachrichten.",
-                "Von großen Entwicklungen bis zu den Themen, über die man spricht: hier ist Ihr Update.", "Wir haben die aktuellen Nachrichten für Sie zusammengestellt.",
-                "Gehen wir gemeinsam die wichtigsten Entwicklungen des Tages durch.",
-            ),
+            Presenter.ANCHOR to listOf("Hier sind die Schlagzeilen des Tages."),
+            Presenter.MODERN to listOf("Das passiert gerade.", "Hier ist das Neueste."),
+            Presenter.CORRESPONDENT to listOf("Hier sind die neuesten Entwicklungen.", "Das sind die wichtigsten Entwicklungen des Tages."),
+            Presenter.CONVERSATIONAL to listOf("Heute passiert viel. Schauen wir es uns an.", "Bringen wir uns auf den neuesten Stand."),
         ),
-        programme = { d, t, w -> "Heute ist $d, und das ist Ihr Briefing $t von Editrove, mit $w." },
-        brief = { t, w -> "Das ist Ihr Briefing $t von Editrove, mit $w." },
-        concise = { t, w -> "Briefing $t, mit $w." },
+        programme = { p, t, w ->
+            when (p) {
+                Presenter.ANCHOR -> if (t != null) "und das ist Ihr Briefing $t von Editrove, mit $w." else "und das ist Ihr Nachrichtenüberblick von Editrove, mit $w."
+                Presenter.MODERN, Presenter.CONVERSATIONAL -> if (t != null) "Das ist Ihr Briefing $t von Editrove, mit $w." else "Sie hören Editrove, mit $w."
+                Presenter.CORRESPONDENT -> if (t != null) "$t, mit $w." else "Mit $w."
+            }
+        },
         what = { detail, n -> when (detail) {
-            BriefingDetail.HEADLINES -> if (n <= 3) "einem kurzen Blick auf die $n wichtigsten Schlagzeilen" else "den $n wichtigsten Schlagzeilen"
+            BriefingDetail.HEADLINES -> "den $n wichtigsten Schlagzeilen"
             BriefingDetail.SUMMARIES -> "$n Meldungen und den wichtigsten Details"
             BriefingDetail.FULL -> "$n Meldungen in voller Länge"
         } },
         first = mapOf(
-            Presenter.ANCHOR to listOf("Unser Top-Thema.", "Wir beginnen mit unserer Hauptmeldung.", "An der Spitze der heutigen Schlagzeilen."),
-            Presenter.MODERN to listOf("Zuerst.", "Wir starten hier.", "Als Erstes."),
-            Presenter.CORRESPONDENT to listOf("Die Hauptmeldung.", "Zuerst das wichtigste Thema.", "Wir beginnen hier."),
-            Presenter.CONVERSATIONAL to listOf("Fangen wir mit dem wichtigsten Thema an.", "Zuerst.", "Hier fangen wir an."),
+            Presenter.ANCHOR to Transition("Wir beginnen mit unserer Hauptmeldung."),
+            Presenter.MODERN to Transition("Zuerst:", true),
+            Presenter.CORRESPONDENT to null,
+            Presenter.CONVERSATIONAL to Transition("Fangen wir mit dem wichtigsten Thema an."),
         ),
-        next = mapOf(
-            Presenter.ANCHOR to listOf("In weiteren Nachrichten.", "Anderswo heute.", "Unterdessen.", "Nun zu einer weiteren wichtigen Entwicklung.", "Ebenfalls heute in den Nachrichten.", "Nun zu einem weiteren wichtigen Thema.", "In einer anderen Angelegenheit."),
-            Presenter.MODERN to listOf("Weiter geht’s.", "Ebenfalls in den Schlagzeilen.", "Weiter.", "Ein weiteres Thema, das wir verfolgen.", "Unterdessen.", "Nun zu unserer nächsten Meldung."),
-            Presenter.CORRESPONDENT to listOf("Weiter.", "Ebenfalls heute.", "Davon unabhängig.", "Weitere Entwicklungen.", "Anderswo.", "Eine weitere Meldung."),
-            Presenter.CONVERSATIONAL to listOf("Machen wir weiter.", "Das hier sollten Sie auch wissen.", "Nun zu unserer nächsten Meldung.", "Wechseln wir das Thema.", "Ebenfalls in den Nachrichten.", "Kommen wir zu etwas anderem."),
-        ),
-        related = listOf("Im Zusammenhang damit.", "Beim selben Thema.", "Dazu passend.", "Bleiben wir bei diesem Thema."),
+        firstSection = emptyMap(),
+        breakingFirst = Presenter.entries.associateWith { Transition("Wir beginnen mit einer Eilmeldung.") },
+        breakingLater = Transition("Und nun eine Eilmeldung."),
+        related = listOf(Transition("Im Zusammenhang damit:", true), Transition("Zum selben Thema:", true)),
         scope = mapOf(
-            Scope.LOCAL to listOf("Hier vor Ort.", "Nun zu den lokalen Nachrichten.", "Zu den Nachrichten aus der Region."),
-            Scope.NATIONAL to listOf("Im Inland.", "Nun zu den Nachrichten aus dem Inland.", "Auf nationaler Ebene."),
-            Scope.INTERNATIONAL to listOf("Nun zu den Entwicklungen im Ausland.", "Auf internationaler Ebene.", "Anderswo auf der Welt.", "Nun zu den Nachrichten aus aller Welt."),
+            Scope.LOCAL to Transition("Aus der Region:", true),
+            Scope.NATIONAL to Transition("Aus dem Inland:", true),
+            Scope.INTERNATIONAL to Transition("Nun zu den internationalen Nachrichten.", false),
         ),
         category = mapOf(
-            Category.POLITICS to "Nun zum Neuesten aus der Politik.", Category.BUSINESS to "Aus der Unternehmenswelt.", Category.ECONOMY to "Nun zur Wirtschaftslage.",
-            Category.TECHNOLOGY to "Aus der Welt der Technik.", Category.SCIENCE to "Aus Wissenschaft und Forschung.", Category.HEALTH to "Aus dem Bereich Gesundheit.",
-            Category.SPORTS to "Und nun zum Sport.", Category.ENTERTAINMENT to "Aus Kultur und Unterhaltung.", Category.ENVIRONMENT to "Nun zur Umwelt.",
-            Category.WORLD to "Nun zu den Nachrichten aus aller Welt.",
+            Category.POLITICS to Transition("Aus der Politik:", true), Category.BUSINESS to Transition("Aus der Wirtschaft:", true), Category.ECONOMY to Transition("Zur Wirtschaftslage:", true),
+            Category.TECHNOLOGY to Transition("Aus der Technik:", true), Category.SCIENCE to Transition("Aus der Wissenschaft:", true), Category.HEALTH to Transition("Aus dem Bereich Gesundheit:", true),
+            Category.SPORTS to Transition("Zum Sport:", true), Category.ENTERTAINMENT to Transition("Aus Kultur und Unterhaltung:", true), Category.ENVIRONMENT to Transition("Zur Umwelt:", true),
+            Category.WORLD to Transition("Nun zu den internationalen Nachrichten.", false),
         ),
-        final = listOf("Und zum Schluss.", "Eine letzte Meldung, bevor wir uns verabschieden.", "Zum Abschluss für heute."),
-        breakingOpen = "Wir beginnen mit einer Eilmeldung.",
-        breakingStory = "Und nun eine Eilmeldung.",
+        next = mapOf(
+            Presenter.ANCHOR to listOf(Transition("Unterdessen:", true), Transition("Weitere Meldungen:", true)),
+            Presenter.MODERN to listOf(Transition("Weiter:", true)),
+            Presenter.CORRESPONDENT to emptyList(),
+            Presenter.CONVERSATIONAL to listOf(Transition("Unterdessen:", true)),
+        ),
+        final = Presenter.entries.associateWith { Transition("Und zum Schluss:", true) },
         developing = "Die Lage entwickelt sich noch.",
-        intoSummary = listOf("Das wissen wir.", "Die Einzelheiten.", "Der aktuelle Stand."),
-        attribution = listOf({ s -> "$s berichtet." }, { s -> "Laut $s." }, { s -> "Von $s." }, { s -> "$s hat die Geschichte." }),
-        alsoReported = { "Ebenfalls darüber berichtet: $it." },
-        and = " und ",
+        attribution = Presenter.entries.associateWith { { s: String -> "Laut $s." } },
+        via = { "Wie $it berichtet." },
         reports = { "$it berichtet." },
         thatReport = { "Das war der Bericht von $it." },
-        outros = mapOf(
-            Presenter.ANCHOR to listOf({ t -> "Das war Ihr Briefing $t. Das sind die neuesten Schlagzeilen für den Moment." }, { t -> "Damit endet Ihr Briefing $t." }, { _ -> "Das waren die Themen, die heute Schlagzeilen machen." }),
-            Presenter.MODERN to listOf({ t -> "Das war Ihr Briefing $t. Sie sind auf dem neuesten Stand." }, { _ -> "Das ist alles, was Sie jetzt wissen müssen." }, { _ -> "Sie sind auf dem neuesten Stand. Danke, dass Sie Editrove zuhören." }),
-            Presenter.CORRESPONDENT to listOf({ _ -> "Das ist der aktuelle Stand zu dieser Stunde." }, { _ -> "Das sind vorerst die neuesten Entwicklungen." }, { t -> "Das war Ihr Briefing $t." }),
-            Presenter.CONVERSATIONAL to listOf({ _ -> "Das war’s für den Moment. Danke fürs Zuhören." }, { _ -> "Danke, dass Editrove Teil Ihres Tages ist." }, { _ -> "Bis zum nächsten Mal, und bleiben Sie informiert." }),
+        excerpt = "Dies ist ein Auszug; der vollständige Artikel war nicht verfügbar.",
+        excerptEnd = "Hier endet der verfügbare Text.",
+        summaryOnly = "Zu dieser Meldung liegt nur eine kurze Zusammenfassung vor.",
+        alsoReported = { "Auch andere Medien, darunter $it, berichten darüber." },
+        and = " und ",
+        outro = mapOf(
+            Presenter.ANCHOR to { t, _ -> if (t != null) "Das war Ihr Briefing $t von Editrove. Vielen Dank fürs Zuhören." else "Das war Ihr Nachrichtenüberblick von Editrove. Vielen Dank fürs Zuhören." },
+            Presenter.MODERN to { _, _ -> "Das war das Neueste. Sie sind auf dem aktuellen Stand." },
+            Presenter.CORRESPONDENT to { _, _ -> "Das sind die neuesten Entwicklungen zu dieser Stunde." },
+            Presenter.CONVERSATIONAL to { _, _ -> "Das war’s für den Moment. Danke, dass Sie sich ein paar Minuten Zeit genommen haben." },
         ),
-        timeOutro = mapOf(
-            Slot.MORNING to "Einen schönen Tag noch.", Slot.AFTERNOON to "Genießen Sie den Rest des Tages.",
-            Slot.EVENING to "Einen schönen Abend und danke fürs Zuhören.", Slot.NIGHT to "Das war’s für heute Abend. Danke fürs Zuhören.",
-            Slot.WEEKEND to "Ein schönes Wochenende.",
+        farewell = mapOf(
+            Presenter.ANCHOR to mapOf(Slot.MORNING to "Einen schönen Tag.", Slot.NIGHT to "Gute Nacht."),
+            Presenter.CONVERSATIONAL to mapOf(Slot.MORNING to "Einen schönen Tag noch.", Slot.EVENING to "Einen schönen Abend.", Slot.NIGHT to "Gute Nacht.", Slot.WEEKEND to "Ein schönes Wochenende."),
         ),
-        breakingOutro = "Mehr zu diesem Thema finden Sie in Editrove.",
+        breakingOutro = { "Mehr zu den Eilmeldungen finden Sie in Editrove." },
+        from = { "Von $it." },
     )
 
     private fun phrases(lang: String) = when (Languages.of(lang)?.code) { "ar" -> AR; "fr" -> FR; "es" -> ES; "de" -> DE; else -> EN }
@@ -527,10 +569,103 @@ object BriefingScript {
         }
     }
 
+    // ---- Spoken topic -------------------------------------------------------------------
+
+    private val SPOKEN_TOPIC = mapOf(
+        "en" to mapOf(
+            "TOP" to "Top Stories", "INTERNATIONAL" to "international", "BUSINESS" to "business", "TECHNOLOGY" to "technology",
+            "SCIENCE" to "science", "ENTERTAINMENT" to "entertainment", "SPORTS" to "sports", "POLITICS" to "politics",
+            "FINANCE" to "finance", "LIFESTYLE" to "health and lifestyle", "AI" to "AI",
+        ),
+        "ar" to mapOf(
+            "TOP" to "أهم الأخبار", "INTERNATIONAL" to "الأخبار الدولية", "BUSINESS" to "الاقتصاد", "TECHNOLOGY" to "التكنولوجيا",
+            "SCIENCE" to "العلوم", "ENTERTAINMENT" to "الفن والترفيه", "SPORTS" to "الرياضة", "POLITICS" to "السياسة",
+            "FINANCE" to "المال والأسواق", "LIFESTYLE" to "الصحة والحياة", "AI" to "الذكاء الاصطناعي",
+            TopicRegistry.LOCAL_ID to "الأخبار المحلية", TopicRegistry.NATIONAL_ID to "الأخبار الوطنية",
+        ),
+    )
+
     /**
-     * The opening: it fits the [presenter], the time of day (used sparingly: every other
-     * briefing for the anchor), the length (a short briefing is "a quick look"), and breaking news.
+     * The topic as the presenter says it in [lang]: a built-in topic by its spoken name in that
+     * language («نشرة الأخبار الدولية», not «نشرة دولي»); any other tab by its own name when it is
+     * written in that language's script; otherwise null, and the presenter names no topic.
      */
+    fun spokenTopic(topicId: String?, label: String, lang: String): String? {
+        val code = Languages.of(lang)?.code ?: "en"
+        topicId?.let { id -> SPOKEN_TOPIC[code]?.get(id)?.let { return it } }
+        if (topicId != null && code != "en" && code != "ar") Languages.topicName(topicId, code)?.takeIf { topicId != "TOP" || code != "en" }?.let { return it }
+        val t = label.trim().takeIf { it.isNotEmpty() } ?: return null
+        val arabic = RX_ARABIC.containsMatchIn(t)
+        val latin = RX_LATIN.containsMatchIn(t)
+        return when {
+            code == "ar" -> t.takeIf { arabic && !latin }
+            else -> t.takeIf { !arabic }
+        }
+    }
+
+    /**
+     * The language to read a story in: Arabic when its text ([title], or headline, deck and
+     * opening together) is mostly in Arabic script, else the briefing's (or English, in an
+     * Arabic briefing).
+     */
+    fun storyLanguage(title: String, briefing: String, app: String): String = when {
+        mostlyArabic(title) -> "ar"
+        briefing != "ar" -> briefing
+        app != "ar" -> app
+        else -> "en"
+    }
+
+    /** More Arabic letters than Latin ones (a Latin brand name inside an Arabic headline doesn't count against it). */
+    fun mostlyArabic(text: String): Boolean {
+        var ar = 0; var la = 0
+        for (c in text) { if (c in '\u0600'..'\u06FF') ar++ else if (c in 'A'..'Z' || c in 'a'..'z') la++ }
+        return ar > la
+    }
+
+    // ---- Opening ------------------------------------------------------------------------
+
+    /**
+     * The opening, as segments: a greeting where the presenter uses one, at most one line of
+     * introduction, and the programme line (what this is and how many stories). [topic] is
+     * the spoken topic ([spokenTopic]); null names none.
+     */
+    fun opening(
+        topic: String?,
+        count: Int,
+        detail: BriefingDetail,
+        now: LocalDateTime,
+        lang: String = "en",
+        presenter: Presenter = Presenter.ANCHOR,
+        variant: Int = 0,
+    ): List<SpeechSegment> {
+        val p = phrases(lang)
+        val t = topic?.trim()?.takeIf { it.isNotEmpty() }
+        val w = p.what(detail, count)
+        val slot = slot(now)
+        fun seg(type: SegmentType, text: String, pause: Pause = Pause.SENTENCE) = SpeechSegment(type, text, lang, pause, -1)
+        return when (presenter) {
+            Presenter.ANCHOR -> listOf(
+                seg(SegmentType.GREETING, p.greeting(slot) + ".", Pause.SHORT),
+                // "It's Thursday, December 4, and this is your … briefing from Editrove."
+                seg(SegmentType.PROGRAMME_IDENTIFICATION, p.date(now) + (if (lang == "ar") "، " else ", ") + p.programme(presenter, t, w), Pause.STORY),
+            )
+            Presenter.MODERN -> listOf(
+                seg(SegmentType.INTRODUCTION, p.opens.getValue(presenter).pick(variant), Pause.SHORT),
+                seg(SegmentType.PROGRAMME_IDENTIFICATION, p.programme(presenter, t, w), Pause.STORY),
+            )
+            Presenter.CORRESPONDENT -> listOf(
+                seg(SegmentType.INTRODUCTION, p.opens.getValue(presenter).pick(variant), Pause.SHORT),
+                seg(SegmentType.PROGRAMME_IDENTIFICATION, p.programme(presenter, t, w), Pause.STORY),
+            )
+            Presenter.CONVERSATIONAL -> listOf(
+                seg(SegmentType.GREETING, p.greeting(slot) + ".", Pause.SHORT),
+                seg(SegmentType.INTRODUCTION, p.opens.getValue(presenter).pick(variant), Pause.SHORT),
+                seg(SegmentType.PROGRAMME_IDENTIFICATION, p.programme(presenter, t, w), Pause.STORY),
+            )
+        }
+    }
+
+    /** The opening as one line of text (Settings' and setup's sample). */
     fun intro(
         topic: String,
         count: Int,
@@ -538,143 +673,197 @@ object BriefingScript {
         now: LocalDateTime,
         lang: String = "en",
         presenter: Presenter = Presenter.ANCHOR,
-        breaking: Boolean = false,
-        seed: Int = 0,
-    ): String {
-        val p = phrases(lang)
-        val t = topic.trim()
-        val w = p.what(detail, count)
-        val slot = slot(now)
-        return when (presenter) {
-            Presenter.ANCHOR -> {
-                val locale = Locale(Languages.of(lang)?.code ?: "en")
-                val day = now.format(DateTimeFormatter.ofPattern(p.dayPattern, locale))
-                // The time of day every other time; otherwise a classic broadcast open.
-                val line = if (seed % 2 == 0 || breaking) p.timeLine.getValue(slot) else p.opens.getValue(presenter).pick(seed / 2)
-                "${p.greeting(now.hour)}. $line ${p.programme(day, t, w)}"
-            }
-            Presenter.MODERN -> "${p.opens.getValue(presenter).pick(seed)} ${p.brief(t, w)}"
-            Presenter.CORRESPONDENT -> "${p.opens.getValue(presenter).pick(seed)} ${p.concise(t, w)}"
-            Presenter.CONVERSATIONAL -> {
-                val line = if (slot == Slot.WEEKEND || slot == Slot.NIGHT) p.timeLine.getValue(slot) else p.opens.getValue(presenter).pick(seed)
-                "${p.greeting(now.hour)}. $line ${p.brief(t, w)}"
-            }
+        variant: Int = 0,
+    ): String = opening(topic, count, detail, now, lang, presenter, variant).joinToString(" ") { it.text }
+
+    // ---- Transitions --------------------------------------------------------------------
+
+    /** How each story relates to the one before it (the first is FIRST_STORY or BREAKING_NEWS). */
+    fun relations(stories: List<Story>): List<Relation> = stories.mapIndexed { i, s ->
+        val prev = stories.getOrNull(i - 1)
+        when {
+            s.breaking -> Relation.BREAKING_NEWS
+            i == 0 -> Relation.FIRST_STORY
+            // "Related" needs more than shared words in two headlines: the same section too, when known.
+            s.relatedToPrevious && (s.category == null || prev?.category == null || s.category == prev.category) -> Relation.RELATED_UPDATE
+            i == stories.lastIndex && stories.size > 2 -> Relation.FINAL_STORY
+            s.scope != null && prev?.scope != null && s.scope != prev.scope -> Relation.NEW_GEOGRAPHY
+            s.category != null && prev?.category != null && s.category != prev.category -> Relation.NEW_SECTION
+            s.category != null && s.category == prev?.category -> Relation.SAME_TOPIC
+            else -> Relation.DEFAULT
         }
     }
 
     /**
-     * The hand-off into story [index] (0-based) of [total], chosen by what's true of it:
-     * breaking (labelled), related to the story before, the last one, a move between local,
-     * national and international news, a new section, else a neutral transition.
+     * The transition into every story, decided together so that the briefing reads as one
+     * piece: by [relations], never forced (an ordinary next story gets a lead-in only every
+     * other time, and none from the correspondent), never the same words twice running.
      */
-    fun lead(
-        index: Int,
-        total: Int,
-        detail: BriefingDetail,
-        lang: String = "en",
-        presenter: Presenter = Presenter.ANCHOR,
-        story: Story? = null,
-        previous: Story? = null,
-        seed: Int = 0,
-    ): String {
+    fun transitions(stories: List<Story>, lang: String = "en", presenter: Presenter = Presenter.ANCHOR, variant: Int = 0): List<Transition?> {
         val p = phrases(lang)
-        val k = seed + index
-        return when {
-            index == 0 && story?.breaking == true -> p.breakingOpen
-            index == 0 -> p.first.getValue(presenter).pick(seed)
-            story?.breaking == true -> p.breakingStory
-            story?.relatedToPrevious == true -> p.related.pick(k)
-            index == total - 1 && total > 2 -> p.final.pick(k)
-            story?.scope != null && previous?.scope != null && story.scope != previous.scope -> p.scope.getValue(story.scope).pick(k)
-            story?.category != null && previous != null && story.category != previous.category -> p.category.getValue(story.category)
-            else -> p.next.getValue(presenter).pick(index - 1 + seed)
+        val used = HashMap<Relation, Int>()
+        var last: String? = null
+        return relations(stories).mapIndexed { i, r ->
+            val k = used.getOrDefault(r, 0).also { used[r] = it + 1 }
+            val story = stories[i]
+            val t: Transition? = when (r) {
+                Relation.BREAKING_NEWS -> if (i == 0) p.breakingFirst.getValue(presenter) else p.breakingLater
+                Relation.FIRST_STORY -> if (presenter == Presenter.CONVERSATIONAL) story.category?.let { c -> p.firstSection[c]?.let { Transition(it) } } ?: p.first[presenter] else p.first[presenter]
+                Relation.RELATED_UPDATE -> p.related.pick(variant + k)
+                Relation.FINAL_STORY -> p.final.getValue(presenter)
+                Relation.NEW_GEOGRAPHY -> p.scope.getValue(story.scope!!)
+                Relation.NEW_SECTION -> p.category.getValue(story.category!!)
+                // Same section as the story before: the pause says enough.
+                Relation.SAME_TOPIC -> null
+                Relation.DEFAULT -> p.next.getValue(presenter).takeIf { it.isNotEmpty() && k % 2 == 0 }?.pick(variant + k / 2)
+            }
+            // The same words twice running read as a tic: fall back to silence.
+            (if (t != null && t.text == last) null else t).also { last = it?.text ?: last }
         }
     }
 
-    private fun attribution(source: String?, index: Int, p: Phrases): String? =
-        source?.takeIf { it.isNotBlank() }?.let { p.attribution.pick(index)(it) }
+    // ---- A story ------------------------------------------------------------------------
 
-    private fun alsoReported(names: List<String>, p: Phrases): String? {
-        val n = names.filter { it.isNotBlank() }.distinct().take(2)
-        if (n.isEmpty()) return null
-        return p.alsoReported(n.joinToString(p.and))
-    }
-
-    /** Everything said for one story, as separate lines (natural pauses between them). */
+    /**
+     * Everything said for one story, as segments.
+     *
+     * @param transition from [transitions].
+     * @param previousSource the outlet credited for the story before, so the same name isn't
+     *   said story after story in a headlines briefing.
+     * @param briefingLang the language the presenter speaks (transitions, attribution, notices);
+     *   the headline and the story's text are read in [Story.language].
+     */
     fun story(
         index: Int,
         total: Int,
         story: Story,
         detail: BriefingDetail,
-        lang: String = "en",
+        briefingLang: String = "en",
         presenter: Presenter = Presenter.ANCHOR,
-        previous: Story? = null,
-        seed: Int = 0,
-    ): List<String> = buildList {
-        val p = phrases(lang)
-        add(lead(index, total, detail, lang, presenter, story, previous, seed))
-        val title = sentence(clean(story.title))
-        add(title)
-        if (story.developing) add(p.developing)
-        // Headlines and Summaries both read the subtitle (or, without one, the public excerpt).
-        val subtitle = deck(story)?.takeIf { FeedWeaver.calculateTitleSimilarity(it, title) < 0.7 }
+        transition: Transition? = null,
+        previousSource: String? = null,
+    ): List<SpeechSegment> {
+        val p = phrases(briefingLang)
+        val sl = story.language ?: briefingLang
+        val out = mutableListOf<SpeechSegment>()
+        fun add(type: SegmentType, text: String?, lang: String = briefingLang, pause: Pause = Pause.SENTENCE) {
+            val t = text?.trim()?.takeIf { it.isNotEmpty() } ?: return
+            out += SpeechSegment(type, t, lang, pause, index)
+        }
+        val headline = sentence(spokenHeadline(story.title, story.source))
+        // The lead-in and the headline in one breath when they're in the same language.
+        if (transition != null && transition.joins && sl == briefingLang) add(SegmentType.HEADLINE, "${transition.text} $headline", sl)
+        else {
+            // A lead-in that can't run into the headline (another language) ends as a sentence: «أولاً.»
+            if (transition != null) add(SegmentType.TRANSITION, if (transition.joins) transition.text.trimEnd(',', '،', ':', ' ') + "." else transition.text, pause = Pause.SHORT)
+            add(SegmentType.HEADLINE, headline, sl)
+        }
+        if (story.developing) add(SegmentType.NOTICE, p.developing)
+        val credited = (story.via ?: story.source)?.let(::outletName)?.takeIf { it.isNotEmpty() }
+        val credit = credited?.let { if (story.via != null && !story.via.equals(story.source, true)) p.via(it) else p.attribution.getValue(presenter)(it) }
+        val content = story.content
         when (detail) {
             BriefingDetail.HEADLINES -> {
-                subtitle?.let(::add)
-                attribution(story.source, index, p)?.let(::add)
+                // Said once per run of the same outlet (the correspondent always attributes).
+                val sameAsBefore = presenter != Presenter.CORRESPONDENT && credited != null && credited.equals(previousSource, true)
+                if (!sameAsBefore) add(SegmentType.ATTRIBUTION, credit)
+                // One short supporting detail, when the deck adds something to the headline.
+                AudioSummary.supportingDetail(story.title, story.subtitle ?: story.summary)?.let { add(SegmentType.CONTEXT, it, sl) }
             }
             BriefingDetail.SUMMARIES -> {
-                subtitle?.let(::add)
-                attribution(story.source, index, p)?.let(::add)
-                // The Summary box's key points, minus any that just repeat the subtitle.
-                val points = story.keyPoints.map { sentence(clean(it)) }.filter { pt ->
-                    pt.length > 20 && (subtitle == null || FeedWeaver.calculateTitleSimilarity(pt, subtitle) < 0.6)
-                }
-                if (points.isNotEmpty()) {
-                    add(p.intoSummary.pick(index))
-                    addAll(points)
-                }
+                add(SegmentType.ATTRIBUTION, credit)
+                val sentences = AudioSummary.of(story.id, story.title, story.subtitle ?: story.summary, story.body, story.keyPoints, content, sl)
+                sentences.forEach { add(SegmentType.SUMMARY, it, sl) }
             }
-            BriefingDetail.FULL -> {
-                val body = story.body?.let(::clean)?.takeIf { it.length > 200 } ?: (story.subtitle ?: story.summary)?.let(::clean)
-                if (body != null) {
-                    story.source?.takeIf { it.isNotBlank() }?.let { add(p.reports(it)) }
-                    add(body)
-                    story.source?.takeIf { it.isNotBlank() }?.let { add(p.thatReport(it)) }
-                } else attribution(story.source, index, p)?.let(::add)
+            BriefingDetail.FULL -> when (content) {
+                ContentClass.FULL_ARTICLE, ContentClass.PARTIAL_ARTICLE -> {
+                    credited?.let { add(SegmentType.ATTRIBUTION, if (story.via != null && !story.via.equals(story.source, true)) p.via(it) else p.reports(it)) }
+                    if (content == ContentClass.PARTIAL_ARTICLE) add(SegmentType.NOTICE, p.excerpt)
+                    body(story.body.orEmpty(), sl, index).forEach { out += it }
+                    if (content == ContentClass.PARTIAL_ARTICLE) add(SegmentType.NOTICE, p.excerptEnd)
+                    else if (presenter != Presenter.MODERN) credited?.let { add(SegmentType.ATTRIBUTION, p.thatReport(it)) }
+                }
+                ContentClass.RSS_ONLY -> {
+                    add(SegmentType.ATTRIBUTION, credit)
+                    add(SegmentType.NOTICE, p.summaryOnly)
+                    AudioSummary.deck(story.subtitle ?: story.summary, story.title)?.let { add(SegmentType.SUMMARY, it, sl) }
+                }
+                ContentClass.INSUFFICIENT_CONTENT -> add(SegmentType.ATTRIBUTION, credit)
             }
         }
-        alsoReported(story.alsoReportedBy.filter { !it.equals(story.source, ignoreCase = true) }, p)?.let(::add)
+        // Other outlets are named only where it means something: a breaking or developing story.
+        if (story.breaking || story.developing) {
+            val others = story.alsoReportedBy.filter { it.isNotBlank() && !it.equals(story.source, true) && !it.equals(story.via, true) }.distinct().take(2)
+            if (others.isNotEmpty()) add(SegmentType.ATTRIBUTION, p.alsoReported(others.joinToString(p.and)))
+        }
+        if (out.isNotEmpty()) out[out.lastIndex] = out.last().copy(pauseAfter = Pause.STORY)
+        return out
     }
 
-    /** The standfirst to read: the subtitle, else the excerpt; at most two sentences. */
-    private fun deck(story: Story): String? {
-        val raw = (story.subtitle?.takeIf { it.isNotBlank() } ?: story.summary)?.let(::clean)?.takeIf { it.length > 20 } ?: return null
-        val sentences = Summarizer.split(raw)
-        val short = if (sentences.size > 2) sentences.take(2).joinToString(" ") else raw
-        return sentence(short.take(400))
-    }
-
-    private fun sentence(t: String) = if (t.endsWith("。") || t.endsWith(".") || t.endsWith("?") || t.endsWith("!") || t.endsWith("”") || t.endsWith("\"")) t else "$t."
+    /** An article's text as segments: a pause between paragraphs, short headings read as headings. */
+    fun body(text: String, lang: String, storyIndex: Int): List<SpeechSegment> =
+        text.split(RX_PARAGRAPH).map { clean(it) }.filter { it.isNotEmpty() && !news.openwire.domain.audio.ArticleNarration.isChrome(it) }.map { para ->
+            val heading = para.length < 80 && para.last() !in ".!?؟:”\"’…" && para.split(' ').size in 2..10
+            if (heading) SpeechSegment(SegmentType.SUBHEADING, "$para.", lang, Pause.SENTENCE, storyIndex)
+            else SpeechSegment(SegmentType.ARTICLE_BODY, para, lang, Pause.PARAGRAPH, storyIndex)
+        }
 
     /**
-     * The sign-off: the presenter's own, a time-of-day farewell for the anchor and the
-     * friendly host, and a pointer back to Editrove when the briefing carried breaking news.
+     * The headline for the ear: the newsroom's "BREAKING:" or "Developing:" label goes (the
+     * presenter says it in words) and so does a trailing " - Outlet" naming the [source];
+     * nothing else changes.
      */
-    fun outro(
-        topic: String,
+    fun spokenHeadline(title: String, source: String? = null): String {
+        var t = title.trim().replace(RX_LABEL, "")
+        val tail = RX_TRAILING_SOURCE.find(t)
+        if (tail != null && source != null && tail.groupValues[1].trim().equals(source.trim(), ignoreCase = true)) t = t.substring(0, tail.range.first)
+        return clean(t)
+    }
+
+    // ---- Sign-off -----------------------------------------------------------------------
+
+    /**
+     * The sign-off: the presenter's own close; a pointer back to Editrove when the briefing
+     * carried breaking news; for the anchor and the friendly host, a farewell where the time
+     * of day makes one natural.
+     */
+    fun signOff(
+        topic: String?,
         lang: String = "en",
         presenter: Presenter = Presenter.ANCHOR,
         now: LocalDateTime? = null,
-        breaking: Boolean = false,
-        seed: Int = 0,
-    ): String {
+        breakingCount: Int = 0,
+        storyCount: Int = 0,
+    ): List<SpeechSegment> {
         val p = phrases(lang)
-        val parts = mutableListOf(p.outros.getValue(presenter).pick(seed)(topic.trim()))
-        if (breaking) parts += p.breakingOutro
-        if (now != null && (presenter == Presenter.ANCHOR || presenter == Presenter.CONVERSATIONAL)) parts += p.timeOutro.getValue(slot(now))
-        return parts.joinToString(" ")
+        val slot = now?.let(::slot) ?: Slot.AFTERNOON
+        val out = mutableListOf<SpeechSegment>()
+        if (breakingCount > 0) out += SpeechSegment(SegmentType.SIGN_OFF, p.breakingOutro(breakingCount), lang, Pause.SENTENCE, storyCount)
+        out += SpeechSegment(SegmentType.SIGN_OFF, p.outro.getValue(presenter)(topic?.trim()?.takeIf { it.isNotEmpty() }, slot), lang, Pause.SHORT, storyCount)
+        if (now != null) p.farewell[presenter]?.get(slot)?.let { out += SpeechSegment(SegmentType.SIGN_OFF, it, lang, Pause.NONE, storyCount) }
+        return out
     }
+
+    /** The sign-off as one line of text. */
+    fun outro(topic: String, lang: String = "en", presenter: Presenter = Presenter.ANCHOR, now: LocalDateTime? = null, breaking: Boolean = false): String =
+        signOff(topic, lang, presenter, now, if (breaking) 1 else 0).joinToString(" ") { it.text }
+
+    // ---- One article on its own (speaker button, Reader) ------------------------------------
+
+    /** "From Reuters." in [lang] (the article's language, not the app's). */
+    fun from(source: String, lang: String) = phrases(lang).from(outletName(source))
+    /** "As reported by CNN." in [lang]. */
+    fun via(outlet: String, lang: String) = phrases(lang).via(outletName(outlet))
+
+    /**
+     * An outlet's name as a presenter says it: a page title's tagline goes ("ABC News - Breaking
+     * News, Latest News and Videos" → "ABC News").
+     */
+    fun outletName(name: String): String = name.trim().split(RX_TAGLINE, limit = 2).first().trim().ifEmpty { name.trim() }
+    fun excerptNotice(lang: String) = phrases(lang).excerpt
+    fun excerptEnd(lang: String) = phrases(lang).excerptEnd
+
+    private fun sentence(t: String) = if (t.isEmpty() || t.last() in ".?!。؟”\"…") t else "$t."
 
     /** Strips leftovers that read badly aloud (URLs, bracketed credits, repeated whitespace). */
     fun clean(text: String): String = text
@@ -690,3 +879,9 @@ private val RX_1 = Regex("https?://\\S+")
 private val RX_2 = Regex("\\[[^]]{0,60}]")
 private val RX_3 = Regex("\\s*[|•]\\s*")
 private val RX_4 = Regex("\\s+")
+private val RX_PARAGRAPH = Regex("\\n\\s*\\n")
+private val RX_TAGLINE = Regex("\\s+[-–—|:]\\s+")
+private val RX_ARABIC = Regex("[\\u0600-\\u06FF]")
+private val RX_LATIN = Regex("[A-Za-z]")
+private val RX_LABEL = Regex("^\\s*(breaking( news)?|developing( story)?|update[ds]?|live|watch|en direct|última hora|eilmeldung|عاجل|خبر عاجل|مباشر)\\s*[:|\\-–—.]\\s*", RegexOption.IGNORE_CASE)
+private val RX_TRAILING_SOURCE = Regex("\\s+[-–—|]\\s+([^-–—|]{2,40})$")

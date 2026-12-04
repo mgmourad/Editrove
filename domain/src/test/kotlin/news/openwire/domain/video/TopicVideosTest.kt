@@ -42,4 +42,18 @@ class TopicVideosTest {
         assertFalse(VideoCatalog.channelOf(VideoCatalog.CHANNELS.first { it.lang == "ar" && it.domain == "bbc.com/arabic" }, setOf("cnn.com")))
         assertTrue(VideoCatalog.channelOf(VideoCatalog.CHANNELS.first { it.domain == "bbc.com/arabic" }, setOf("bbc.com")))
     }
+
+    @Test fun cnnArabicIsNotCnn() {
+        val q = VideoCatalog.Query("CUSTOM_T1_1", true, setOf("arabic.cnn.com", "aawsat.com"), "ar", "الشرق الأوسط")
+        val names = VideoCatalog.channelsFor(q).map { it.name }
+        assertTrue("CNN بالعربية" in names)
+        assertFalse("CNN" in names)
+        // English CNN's videos are not "own" in that tab, so off-topic ones stay out.
+        assertTrue(VideoCatalog.pick(q, listOf(v("e", "Storm hits Florida", "CNN")), now).isEmpty())
+    }
+
+    @Test fun aSubdomainWithoutItsOwnChannelUsesItsParents() {
+        val q = VideoCatalog.Query("CUSTOM_X_1", true, setOf("edition.cnn.com"), "en", "World")
+        assertTrue(VideoCatalog.ownChannels(q).any { it.name == "CNN" })
+    }
 }

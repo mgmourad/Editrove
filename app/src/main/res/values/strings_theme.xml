@@ -9,7 +9,7 @@
     <string name="theme_paper_light">Newspaper Light</string>
     <string name="theme_mode">Mode</string>
     <string name="theme_hint">Newspaper sets every page like the Analysis &amp; Opinion pages: ruled boxes, square corners, newsprint colours.</string>
-    <string name="fonts">Fonts</string>
+    <string name="fonts">English/LTR Fonts</string>
     <string name="font_primary">Primary Font</string>
     <string name="font_primary_hint">Headlines</string>
     <string name="font_secondary">Secondary Font</string>
@@ -50,4 +50,15 @@
     <string name="icon_cream">Cream</string>
     <string name="icon_auto">Auto</string>
     <string name="app_icon_hint">Auto shows Black while your phone is in dark mode and Cream in light mode. The new icon appears when you leave Editrove. Some launchers then take it off the home screen; it stays in the app drawer.</string>
+    <string name="fonts_arabic">Arabic/RTL Fonts</string>
+    <string name="font_ar_headline">Headlines</string>
+    <string name="font_ar_headline_hint">Arabic letters in headlines. Latin letters keep the headline font above.</string>
+    <string name="font_ar_body">Article Text</string>
+    <string name="font_ar_body_hint">Arabic letters in stories and the rest of the app.</string>
+    <string name="font_ar_phone">Phone\'s Arabic font</string>
+    <string name="font_ar_reset">Use the Phone\'s Arabic Font</string>
+    <string name="font_ar_note">Every font is sized to read alike: the same size setting looks the same size in any of them, English or Arabic.</string>
+    <string name="font_ar_unsupported">Arabic fonts need Android 10 or later. Arabic text uses your phone\'s own Arabic font.</string>
+    <string name="font_ar_sample_headline" translatable="false">مجلس المدينة يقرّ خطة لإنشاء حديقة جديدة على ضفاف النهر</string>
+    <string name="font_ar_sample_body" translatable="false">تضيف الخطة ثلاثة أميال من ممرات المشي على امتداد النهر، وتُفتتح الربيع المقبل، بحسب ما أعلنه المسؤولون يوم الثلاثاء.</string>
 </resources>

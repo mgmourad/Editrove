@@ -198,7 +198,7 @@ vulnerability.
 
 Editrove began as a fork of the original **OpenWire** web app by **Anson Lai**. Its paywall
 engine, source catalog and feed pipeline are ported from that project and built on here. Typefaces:
-Newsreader, Inter and JetBrains Mono (SIL Open Font License). Briefing opening cues and the
+Newsreader, Inter and JetBrains Mono, the optional reading fonts and the Arabic fonts (SIL Open Font License; licences in `licenses/fonts/`, sizes matched with `tools/fonts/normalize.py`). Briefing opening cues and the
 transition sting are royalty-free music from [Fesliyan Studios](https://www.fesliyanstudios.com/royalty-free-music/downloads-c/breaking-news-intro-music/26) and [Pixabay](https://pixabay.com/music/) (cues 5–11).
 
 The legacy web app (`index.html`, `css/`, `js/`) and the scheduled feed pipeline

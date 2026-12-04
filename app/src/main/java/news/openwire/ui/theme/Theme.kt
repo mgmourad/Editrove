@@ -234,7 +234,7 @@ fun OpenWireTheme(
         darkTheme -> DarkColors
         else -> LightColors
     }
-    val typography = androidx.compose.runtime.remember(AppFonts.primary, AppFonts.secondary, AppFonts.bold) { openWireTypography() }
+    val typography = androidx.compose.runtime.remember(AppFonts.primary, AppFonts.secondary, AppFonts.bold, AppFonts.arabicHeadline, AppFonts.arabicBody) { openWireTypography() }
     CompositionLocalProvider(LocalGlass provides tokens) {
         MaterialTheme(colorScheme = colors, typography = typography, content = content)
     }

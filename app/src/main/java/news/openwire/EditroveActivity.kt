@@ -143,6 +143,14 @@ class EditroveActivity : ComponentActivity() {
                 .collect { if (it != current) { refreshBriefWidget(); recreate() } }
         }
         lifecycleScope.launch { look.boldLevel.collect { if (it != boldNow) { refreshBriefWidget(); recreate() } } }
+        // Arabic (right-to-left) fonts: the same, set before the first frame.
+        val arabicNow = look.arabicHeadlineFont.value to look.arabicBodyFont.value
+        news.openwire.ui.theme.AppFonts.arabicHeadline = news.openwire.ui.theme.ArabicHeadlineFont.of(arabicNow.first)
+        news.openwire.ui.theme.AppFonts.arabicBody = news.openwire.ui.theme.ArabicBodyFont.of(arabicNow.second)
+        lifecycleScope.launch {
+            kotlinx.coroutines.flow.combine(look.arabicHeadlineFont, look.arabicBodyFont) { a, b -> a to b }
+                .collect { if (it != arabicNow) { refreshBriefWidget(); recreate() } }
+        }
 
         setContent {
             val mode by vm.themeMode.collectAsState()

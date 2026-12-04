@@ -111,18 +111,21 @@ fun VideoMoments(videos: List<ShortVideo>, compact: Boolean) {
                 ) {
                     AsyncImage(v.thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Transparent, 1f to Color.Black.copy(alpha = .82f))))
-                    Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
+                    // An Arabic video reads from the right: its title, and the channel row under it.
+                    ArabicAware(v.title) {
+                    Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(12.dp)) {
                         Text(
                             v.title, maxLines = 4, overflow = TextOverflow.Ellipsis,
-                            style = sans(14.sp, FontWeight.Bold, lineHeight = 18.sp).copy(shadow = Shadow(Color.Black.copy(alpha = .6f), blurRadius = 6f)),
-                            color = Color.White,
+                            style = sans(14.sp, FontWeight.Bold, lineHeight = 18.sp).reading().copy(shadow = Shadow(Color.Black.copy(alpha = .6f), blurRadius = 6f)),
+                            color = Color.White, modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(8.dp))
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             AsyncImage(v.channelAvatar, contentDescription = null, modifier = Modifier.size(22.dp).clip(CircleShape).background(Color.White))
                             Spacer(Modifier.width(6.dp))
-                            Text(v.channel, style = sans(11.5.sp, FontWeight.Medium), color = Color.White.copy(alpha = .9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(v.channel, style = sans(11.5.sp, FontWeight.Medium).reading(), color = Color.White.copy(alpha = .9f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                    }
                     }
                 }
             }
@@ -195,7 +198,7 @@ fun ShortsPlayer(
                             }
                         }
                         Spacer(Modifier.height(10.dp))
-                        Text(v.title, style = sans(16.sp, FontWeight.Medium, lineHeight = 22.sp), color = Color.White, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                        Text(v.title, style = sans(16.sp, FontWeight.Medium, lineHeight = 22.sp).reading(), color = Color.White, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth())
                     }
                     // Editrove's controls, right side.
                     Column(
@@ -308,4 +311,14 @@ private fun ShortEmbed(id: String, muted: Boolean, paused: Boolean, modifier: Mo
         onRelease = { it.stopLoading(); it.loadUrl("about:blank"); it.destroy() },
         modifier = modifier,
     )
+}
+
+/** Lays [content] out right to left when [text] is Arabic, whatever the app's language. */
+@Composable
+private fun ArabicAware(text: String, content: @Composable () -> Unit) {
+    if (news.openwire.domain.engine.TopicRegistry.isArabic(text)) {
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl, content = content,
+        )
+    } else content()
 }

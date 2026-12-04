@@ -162,8 +162,24 @@ object VideoCatalog {
      * kinds (in its language), or for a custom topic the news channels in its language (their
      * videos are then kept to the topic's words by [pick]).
      */
+    /**
+     * The channels of a tab's own sources. A source matches its outlet's own channel first
+     * (arabic.cnn.com is CNN بالعربية); only an outlet without one falls back to its parent
+     * site's (edition.cnn.com → CNN). An Arabic tab keeps to Arabic channels, as it keeps to
+     * Arabic headlines.
+     */
+    fun ownChannels(q: Query): List<VideoChannel> {
+        fun host(d: String) = d.lowercase().removePrefix("www.").substringBefore('/')
+        val found = q.sourceDomains.flatMap { src ->
+            val x = host(src)
+            val exact = CHANNELS.filter { ch -> ch.domain?.let { host(it) == x } == true }
+            exact.ifEmpty { CHANNELS.filter { channelOf(it, setOf(src)) } }
+        }.distinctBy { it.id }
+        return if (q.lang == "ar") found.filter { it.lang == "ar" } else found
+    }
+
     fun channelsFor(q: Query, switchedOff: (String) -> Boolean = { false }): List<VideoChannel> {
-        val own = CHANNELS.filter { channelOf(it, q.sourceDomains) }
+        val own = ownChannels(q)
         val more = if (!q.custom) channelsFor(q.topicId, switchedOff).filter { it.lang == q.lang }
         else CHANNELS.filter { it.lang == q.lang && it.kind == VideoChannel.Kind.NEWS }
         return (own + more).distinctBy { it.id }.filter { it in own || it.domain == null || !switchedOff(it.domain) }
@@ -175,7 +191,7 @@ object VideoCatalog {
      */
     fun pick(q: Query, videos: List<ShortVideo>, now: Long, max: Int = 40): List<ShortVideo> {
         if (!q.custom) return mix(q.topicId, videos, now, max)
-        val ownNames = CHANNELS.filter { channelOf(it, q.sourceDomains) }.map { it.name }.toSet()
+        val ownNames = ownChannels(q).map { it.name }.toSet()
         val terms = (q.keywords + q.label).map(::norm).filter { it.isNotBlank() }
         fun about(title: String): Boolean {
             val t = " " + norm(title) + " "

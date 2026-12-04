@@ -124,4 +124,43 @@ class ArticleTextExtractorTest {
         assertTrue(ps.first().startsWith("The southern Taiwanese city of Chiayi"))
         assertTrue(x.relevant(ArticleContent("", ps.joinToString("\n\n"), null), "How Taiwan Is Turning Tech Supremacy Into a Security Shield"))
     }
+
+    @Test fun aSeveralStoryPageGivesTheStoryAtTheLink() {
+        // Asharq Al-Awsat's shape: the linked story (short, inside a "share" wrapper the chrome
+        // filter would drop), teasers for other stories, then the next story in full, longer.
+        val html = """
+            <html><head><meta property="og:title" content="أميركا تتطلع إلى آلية جديدة لترخيص تصدير الأسلحة"></head><body>
+            <div class="entry-article"><div class="entry-title"><h1>أميركا تتطلع إلى آلية جديدة لترخيص تصدير الأسلحة</h1></div>
+              <div class="printable-area shareable"><article><div class="entry-content">
+                <p>قال مسؤول كبير بوزارة الخارجية الأميركية، الخميس، إن الإدارة تتطلع إلى المضي قدماً قريباً في آلية جديدة لترخيص تصدير الأسلحة.</p>
+                <p>وذكر مساعد وزير الخارجية للشؤون السياسية والعسكرية أن الوزارة تدرس كيفية صياغة الآلية الجديدة ضمن القواعد الحالية.</p>
+                <p>وأوضح أن الآلية يمكن أن تسمح بعمليات نقل دون ترخيص لبعض المواد الدفاعية الأقل خطورة إلى شركاء الولايات المتحدة.</p>
+              </div></article></div>
+              <div class="more"><p>يستعد الجيش الأميركي لتنفيذ أول إعدام رمياً بالرصاص منذ عام 1945 بحق مدان مجزرة فورت هود السبت المقبل.</p>
+                <p>يصدر الجمعة حكم بحق مستشار سابق للأمن القومي أصبح من أشد منتقدي الرئيس بعد مغادرته البيت الأبيض.</p></div>
+            </div>
+            <div class="entry-article"><div class="entry-title"><h1>في أول إعدام عسكري منذ 1961 مدان فورت هود يواجه مصيره</h1></div>
+              <div class="entry-content">
+                ${(1..10).joinToString("\n") { "<p>فقرة طويلة رقم $it من القصة التالية عن الإعدام العسكري في قاعدة فورت هود بولاية تكساس، وما رافقه من جدل قانوني وسياسي واسع.</p>" }}
+              </div></div>
+            </body></html>
+        """.trimIndent()
+        val ps = ArticleTextExtractor(okhttp3.OkHttpClient()).articleParagraphs(Jsoup.parse(html))
+        assertEquals(3, ps.size)
+        assertTrue(ps.first().startsWith("قال مسؤول كبير"))
+        assertTrue(ps.none { "فورت هود" in it })
+    }
+
+    @Test fun aFeatureWhoseOpeningSkipsTheHeadlineIsStillTheStory() {
+        val x = ArticleTextExtractor(okhttp3.OkHttpClient())
+        val text = listOf(
+            "A funny thing happens when you write about sports for a living: you are sometimes asked who you are rooting for.",
+            "The honest answer, most years, is the story: the upset, the comeback, the team nobody gave a chance in October.",
+            "This year the story is that the clubs with the deepest pockets went home early, and the league is better for it.",
+        ).joinToString("\n\n")
+        val title = "The big boys are out of the MLS playoffs, and it is strangely comforting"
+        assertTrue(x.relevant(ArticleContent(title, text, null), "$title - The Guardian"))
+        // Another page's text under another headline is still turned away.
+        assertFalse(x.relevant(ArticleContent("Council votes on new parking rules", text, null), title))
+    }
 }

@@ -108,8 +108,7 @@
     <string name="reader_continue">Continuer sur %1$s</string>
     <string name="reader_publisher_site">le site du média</string>
     <string name="cd_pause_briefing">Mettre le brief en pause</string>
-    <string name="reader_listen">Écouter le brief lu</string>
-    <string name="narration_from">Source : %1$s.</string>
+    <string name="reader_listen">Écouter l’article</string>
     <string name="markets">MARCHÉS</string>
     <string name="markets_loading">Chargement des marchés…</string>
     <string name="markets_unavailable">Données de marché indisponibles — touchez pour Yahoo Finance</string>
@@ -615,4 +614,7 @@
     <string name="rename_topic_title">Renommer le sujet</string>
     <string name="action_save">Enregistrer</string>
     <string name="swipe_hint_topics">Balayez un sujet pour plus d’options : renommer, modifier mots-clés et sources, supprimer.</string>
+    <string name="briefing_language">Langue du point audio</string>
+    <string name="briefing_language_auto">Automatique</string>
+    <string name="briefing_language_hint">En automatique, le point est lu dans la langue d’Editrove, ou en arabe si la plupart des articles sont en arabe. Un article dans une autre langue est lu avec la voix de sa langue.</string>
 </resources>

@@ -53,5 +53,6 @@ object Summarizer {
 
 // Compiled once: Android compiles regexes natively (ICU), so building them per call is costly.
 private val RX_1 = Regex("\\s+")
-private val RX_2 = Regex("(?<=[.!?][\"”’)]?)\\s+(?=[\"“‘(]?[A-Z0-9])")
+// Arabic sentences end with «.» or «؟» and start with an Arabic letter (no capitals to go by).
+private val RX_2 = Regex("(?<=[.!?؟][\"”’)»]?)\\s+(?=[\"“‘(«]?[A-Z0-9\\u0600-\\u06FF])")
 private val RX_3 = Regex("[^\\p{L}\\p{N}]+")

@@ -885,7 +885,7 @@ private fun TabFeed(
                                 )
                             }
                             val ordered = news.openwire.domain.engine.FeedOrdering.apply(r.articles, userSettings.sortMode)
-                            if (t == NavTab.AUDIO) fullRow("briefing-${topic.id}") { HeadlineBriefingCard(topic.label, ordered, userSettings.briefing, onSettings = { vm.openSettingsAt("briefing") }, fresh = { force -> vm.freshStories(topic, force) }) }
+                            if (t == NavTab.AUDIO) fullRow("briefing-${topic.id}") { HeadlineBriefingCard(topic.label, ordered, userSettings.briefing, topicId = topic.id, onSettings = { vm.openSettingsAt("briefing") }, fresh = { force -> vm.freshStories(topic, force) }) }
                             feed(ordered, topic.label, ticker = t == NavTab.TODAY, title = if (t == NavTab.AUDIO) tr(R.string.feed_listen_next) else tr(R.string.feed_bento))
                         }
                         is FeedResult.Error -> fullRow("err-${topic.id}") {
@@ -959,6 +959,7 @@ private fun HeadlineBriefingCard(
     topicLabel: String,
     articles: List<Article>,
     prefs: news.openwire.domain.model.BriefingPrefs,
+    topicId: String? = null,
     onSettings: () -> Unit,
     fresh: suspend (force: Boolean) -> List<Article>,
 ) {
@@ -1050,7 +1051,7 @@ private fun HeadlineBriefingCard(
                             updating = true
                             val latest = refreshed?.also { refreshed = null } ?: runCatching { fresh(false) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: articles
                             updating = false
-                            player.play(topicLabel, latest)
+                            player.play(topicLabel, latest, topicId)
                         }
                     }
                     .padding(horizontal = 16.dp, vertical = 10.dp)

@@ -96,9 +96,8 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
             voiceState = news.openwire.i18n.VoiceSetup.ensure(context, appLang, s.edition.country)
         }
         // A voice that just arrived becomes the briefing's voice (unless one in this language is chosen).
-        val chosen = s.briefing.voice
-        if (voiceState == news.openwire.i18n.VoiceSetup.State.READY && (chosen == null || !chosen.lowercase().startsWith(appLang))) {
-            news.openwire.i18n.VoiceSetup.lastReady?.let { name -> vm.setBriefing { it.copy(voice = name) } }
+        if (voiceState == news.openwire.i18n.VoiceSetup.State.READY && s.briefing.voices[appLang] == null && s.briefing.voice?.lowercase()?.startsWith(appLang) != true) {
+            news.openwire.i18n.VoiceSetup.lastReady?.let { name -> vm.setBriefing { it.copy(voice = name, voices = it.voices + (appLang to name)) } }
         }
     }
     var cuePlayer by remember { mutableStateOf<MediaPlayer?>(null) }
@@ -130,7 +129,7 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
             news.openwire.domain.engine.Languages.topicName("TOP", lang) ?: "Top Stories", 8,
             news.openwire.domain.model.BriefingDetail.HEADLINES, java.time.LocalDateTime.now(), lang,
         )
-        tts.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "preview")
+        tts.speak(news.openwire.domain.audio.SpeechText.prepare(sample, lang), TextToSpeech.QUEUE_FLUSH, null, "preview")
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -179,10 +178,11 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
             Spacer(Modifier.height(8.dp))
             Text(presenterHint(p.presenter), style = sans(11.sp, lineHeight = 16.sp), color = g.textSecondary)
             // How it opens, right now, in Editrove's language.
-            val sample = remember(p.presenter, p.detail, p.count) {
+            val sampleLang = p.language ?: news.openwire.domain.engine.Languages.effective(null)
+            val sample = remember(p.presenter, p.detail, p.count, sampleLang) {
                 news.openwire.domain.engine.BriefingScript.intro(
-                    tr(R.string.presenter_sample_topic), p.count, p.detail, java.time.LocalDateTime.now(),
-                    news.openwire.domain.engine.Languages.effective(null), p.presenter,
+                    news.openwire.domain.engine.BriefingScript.spokenTopic("TOP", tr(R.string.presenter_sample_topic), sampleLang).orEmpty(), p.count, p.detail, java.time.LocalDateTime.now(),
+                    sampleLang, p.presenter,
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -191,6 +191,16 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
                 color = g.textPrimary.copy(alpha = 0.85f),
                 modifier = Modifier.fillMaxWidth().clip(Corner(14.dp)).background(g.chipFill).padding(12.dp),
             )
+        }
+
+        // The language the briefing is read in (automatic: Editrove's, or Arabic for mostly Arabic stories).
+        Section(tr(R.string.briefing_language)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                chip(tr(R.string.briefing_language_auto), p.language == null) { vm.setBriefing { it.copy(language = null) } }
+                news.openwire.domain.engine.Languages.ALL.forEach { l -> chip(l.nativeName, p.language == l.code) { vm.setBriefing { it.copy(language = l.code) } } }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(tr(R.string.briefing_language_hint), style = sans(11.sp, lineHeight = 16.sp), color = g.textSecondary)
         }
 
         Section(tr(R.string.detail)) {
@@ -320,10 +330,15 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
                     )
                 }
             }
-            OptionRow(tr(R.string.voice_default), tr(R.string.voice_default_hint), p.voice == null, playing = false, onPreview = { preview(null) }) { vm.setBriefing { it.copy(voice = null) } }
+            // Voices are kept per language: choosing an Arabic voice keeps the English one, and the other way round.
+            OptionRow(tr(R.string.voice_default), tr(R.string.voice_default_hint), p.voices[language] == null && p.voice?.let { n -> voices.any { it.name == n } } != true, playing = false, onPreview = { preview(null) }) {
+                vm.setBriefing { b -> b.copy(voice = b.voice?.takeIf { n -> voices.none { it.name == n } }, voices = b.voices - language) }
+            }
             if (!ready) Text(tr(R.string.loading_voices), style = sans(12.sp), color = g.textSecondary, modifier = Modifier.padding(vertical = 8.dp))
             voices.forEach { v ->
-                OptionRow(voiceLabel(v), voiceDetail(v), p.voice == v.name, playing = false, onPreview = { preview(v) }) { vm.setBriefing { it.copy(voice = v.name) } }
+                OptionRow(voiceLabel(v), voiceDetail(v), (p.voices[v.locale.language] ?: p.voice) == v.name, playing = false, onPreview = { preview(v) }) {
+                    vm.setBriefing { it.copy(voice = v.name, voices = it.voices + (v.locale.language to v.name)) }
+                }
             }
             Spacer(Modifier.height(6.dp))
             Text(
@@ -379,7 +394,7 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
                                             news.openwire.domain.engine.Languages.topicName("TOP", pack.language) ?: "Top Stories", 8,
                                             news.openwire.domain.model.BriefingDetail.HEADLINES, java.time.LocalDateTime.now(), pack.language,
                                         )
-                                        own.speak(sample, TextToSpeech.QUEUE_FLUSH, null, "own-preview")
+                                        own.speak(news.openwire.domain.audio.SpeechText.prepare(sample, pack.language), TextToSpeech.QUEUE_FLUSH, null, "own-preview")
                                     }.padding(horizontal = 12.dp, vertical = 7.dp),
                                 )
                                 Spacer(Modifier.width(6.dp))

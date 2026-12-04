@@ -86,6 +86,6 @@ class LanguagesTest {
         val now = java.time.LocalDateTime.of(2026, 11, 17, 8, 0)
         assertTrue(BriefingScript.intro("أهم الأخبار", 5, BriefingDetail.HEADLINES, now, "ar").startsWith("صباح الخير"))
         assertTrue(BriefingScript.intro("Portada", 5, BriefingDetail.HEADLINES, now, "es").contains("martes"))
-        assertTrue(BriefingScript.outro("Top", "en").startsWith("And that's your Top briefing"))
+        assertTrue(BriefingScript.outro("Top", "en").startsWith("That's your Top briefing"))
     }
 }

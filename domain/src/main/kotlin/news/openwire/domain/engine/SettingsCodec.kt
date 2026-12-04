@@ -95,6 +95,8 @@ object SettingsCodec {
                     put("detail", settings.briefing.detail.name); put("openingCue", settings.briefing.openingCue); put("stings", settings.briefing.stings)
                     put("slots", news.openwire.domain.model.BriefingSlot.encode(settings.briefing.slots))
                     put("presenter", settings.briefing.presenter.name)
+                    if (settings.briefing.voices.isNotEmpty()) putJsonObject("voices") { settings.briefing.voices.forEach { (k, v) -> put(k, v) } }
+                    settings.briefing.language?.let { put("language", it) }
                 }
             }
         }
@@ -212,6 +214,8 @@ object SettingsCodec {
                     stings = b["stings"].bool() ?: true,
                     slots = news.openwire.domain.model.BriefingSlot.decode(b["slots"].str()),
                     presenter = news.openwire.domain.model.Presenter.entries.firstOrNull { it.name == b["presenter"].str() } ?: news.openwire.domain.model.Presenter.ANCHOR,
+                    voices = b["voices"].obj()?.mapNotNull { (k, v) -> v.str()?.let { k to it } }?.toMap().orEmpty(),
+                    language = b["language"].str()?.takeIf { Languages.of(it) != null },
                 )
             } ?: defaults.briefing,
         )

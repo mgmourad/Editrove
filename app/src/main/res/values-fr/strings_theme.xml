@@ -28,7 +28,6 @@
     <string name="audio_stop">Arrêter la lecture</string>
     <string name="audio_open">Ouvrir l\'article</string>
     <string name="audio_now_reading">En lecture</string>
-    <string name="narration_via">Selon %1$s.</string>
     <string name="ag_tap_t">Touchez un article pour l\'écouter</string>
     <string name="ag_tap_b">Chaque article des Infos audio peut être lu à voix haute. Touchez-en un : un signe lecture clignote et il est lu avec la voix et la vitesse de votre briefing.</string>
     <string name="ag_load_t">Récupération de l\'article</string>

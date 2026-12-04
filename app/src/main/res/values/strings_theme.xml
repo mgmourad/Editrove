@@ -28,7 +28,6 @@
     <string name="audio_stop">Stop reading</string>
     <string name="audio_open">Open article</string>
     <string name="audio_now_reading">Now reading</string>
-    <string name="narration_via">As reported by %1$s.</string>
     <string name="ag_tap_t">Tap a Story to Hear It</string>
     <string name="ag_tap_b">Every story on Audio News can be read aloud. Tap a story: a play sign flashes on it and it\'s read in your briefing voice and speed.</string>
     <string name="ag_load_t">Getting the Story</string>

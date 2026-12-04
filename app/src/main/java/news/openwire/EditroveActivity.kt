@@ -283,7 +283,7 @@ class EditroveActivity : ComponentActivity() {
             val top = vm.topics.firstOrNull { it.id == "TOP" } ?: return@launch
             val stories = vm.freshStories(top)
             player.awaitReady()
-            if (stories.isNotEmpty()) player.play(top.label, stories)
+            if (stories.isNotEmpty()) player.play(top.label, stories, top.id)
         }
     }
 

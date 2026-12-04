@@ -28,7 +28,6 @@
     <string name="audio_stop">Dejar de leer</string>
     <string name="audio_open">Abrir artículo</string>
     <string name="audio_now_reading">Leyendo ahora</string>
-    <string name="narration_via">Según informa %1$s.</string>
     <string name="ag_tap_t">Toca una historia para escucharla</string>
     <string name="ag_tap_b">Cada historia de Noticias en audio se puede leer en voz alta. Tócala: un signo de reproducción parpadea y se lee con la voz y la velocidad de tu resumen.</string>
     <string name="ag_load_t">Obteniendo la historia</string>

@@ -28,7 +28,6 @@
     <string name="audio_stop">Vorlesen beenden</string>
     <string name="audio_open">Artikel öffnen</string>
     <string name="audio_now_reading">Wird vorgelesen</string>
-    <string name="narration_via">Wie %1$s berichtet.</string>
     <string name="ag_tap_t">Tippe auf eine Geschichte</string>
     <string name="ag_tap_b">Jede Geschichte in Audio-Nachrichten kann vorgelesen werden. Tippe sie an: Ein Play-Zeichen blinkt auf, und sie wird mit Stimme und Tempo deines Briefings vorgelesen.</string>
     <string name="ag_load_t">Die Geschichte wird geholt</string>

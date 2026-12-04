@@ -104,6 +104,8 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
         val splitStacked: Float = 0.5f,
         val splitSwapped: Boolean = false,
         val splitDirection: String = "AUTO",
+        val briefingVoices: Map<String, String> = emptyMap(),
+        val briefingLanguage: String? = null,
     ) {
         fun toSettings() = UserSettings(
             edition = LocalEdition(city, region, country),
@@ -149,6 +151,8 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
                 slots = news.openwire.domain.model.BriefingSlot.decode(briefingSlots),
                 engine = briefingEngine,
                 presenter = news.openwire.domain.model.Presenter.entries.firstOrNull { it.name == briefingPresenter } ?: news.openwire.domain.model.Presenter.ANCHOR,
+                voices = briefingVoices,
+                language = briefingLanguage,
             ),
         )
 
@@ -182,6 +186,8 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
                 s.split.stacked,
                 s.split.swapped,
                 s.split.direction.name,
+                s.briefing.voices,
+                s.briefing.language,
             )
         }
     }

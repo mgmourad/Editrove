@@ -108,8 +108,7 @@
     <string name="reader_continue">Weiter auf %1$s</string>
     <string name="reader_publisher_site">der Website des Mediums</string>
     <string name="cd_pause_briefing">Briefing pausieren</string>
-    <string name="reader_listen">Vorgelesenes Briefing anhören</string>
-    <string name="narration_from">Von %1$s.</string>
+    <string name="reader_listen">Artikel anhören</string>
     <string name="markets">MÄRKTE</string>
     <string name="markets_loading">Marktdaten werden geladen…</string>
     <string name="markets_unavailable">Marktdaten nicht verfügbar — tippen für Yahoo Finance</string>
@@ -615,4 +614,7 @@
     <string name="rename_topic_title">Thema umbenennen</string>
     <string name="action_save">Speichern</string>
     <string name="swipe_hint_topics">Wische über ein Thema für mehr: umbenennen, Stichwörter und Quellen bearbeiten, löschen.</string>
+    <string name="briefing_language">Sprache des Briefings</string>
+    <string name="briefing_language_auto">Automatisch</string>
+    <string name="briefing_language_hint">Automatisch liest das Briefing in der Sprache von Editrove, oder auf Arabisch, wenn die meisten Meldungen arabisch sind. Meldungen in einer anderen Sprache werden mit deren Stimme gelesen.</string>
 </resources>

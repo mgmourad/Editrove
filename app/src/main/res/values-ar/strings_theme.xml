@@ -28,7 +28,6 @@
     <string name="audio_stop">إيقاف القراءة</string>
     <string name="audio_open">فتح المقال</string>
     <string name="audio_now_reading">تُقرأ الآن</string>
-    <string name="narration_via">كما نقلت %1$s.</string>
     <string name="ag_tap_t">انقر على قصة لتسمعها</string>
     <string name="ag_tap_b">يمكن قراءة كل قصة في الأخبار المسموعة بصوت عالٍ. انقر على قصة: تومض علامة التشغيل عليها وتُقرأ بصوت الموجز وسرعته.</string>
     <string name="ag_load_t">جلب القصة</string>

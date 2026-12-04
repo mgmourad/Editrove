@@ -113,7 +113,7 @@ class BriefingPlayer(
     val chapters: List<news.openwire.domain.model.Article> get() = stories
 
     private sealed interface Seg {
-        data class Speech(val text: String) : Seg
+        data class Speech(val segments: List<news.openwire.domain.audio.SpeechSegment>) : Seg
         data object Sting : Seg
         data class Story(val index: Int) : Seg
     }
@@ -139,7 +139,17 @@ class BriefingPlayer(
     private var meta: Map<String, Pair<news.openwire.domain.engine.BriefingScript.Scope?, news.openwire.domain.engine.BriefingScript.Category?>> = emptyMap()
     private var metaJob: kotlinx.coroutines.Job? = null
     private var presenter = news.openwire.domain.model.Presenter.ANCHOR
-    private var seed = 0
+    /** The briefing's identity as a number: picks among equivalent phrasings, the same every time for the same stories. */
+    private var variant = 0
+    /** The topic as the presenter says it (null: none named). */
+    private var spokenTopic: String? = null
+    /** Editrove's own language, for stories in another script than the briefing's. */
+    private var appLang = "en"
+    /** Lead-ins into each story, decided together once the stories' sections are known. */
+    private var transitions: List<news.openwire.domain.engine.BriefingScript.Transition?>? = null
+    /** The words written so far (opening, stories as they're written, sign-off), stored so a replay reads the same. */
+    private var script: news.openwire.domain.audio.AudioBriefingScript? = null
+    private val scripts = news.openwire.data.local.BriefingScriptStore(context)
     private var outro: android.media.MediaPlayer? = null
     private var outroJob: kotlinx.coroutines.Job? = null
     private var outroLevel = 0f
@@ -150,10 +160,11 @@ class BriefingPlayer(
     private var stepJob: kotlinx.coroutines.Job? = null
     private var narrationStarted = false
 
+    /** One utterance: display text, the language it's read in, the silence after it (ms). */
+    private data class Line(val text: String, val lang: String, val pauseMs: Long)
+
     // Position inside the segment being spoken: its lines, the line being read and when it began.
-    private var lines: List<String> = emptyList()
-    /** Lines that continue a paragraph (short pause after the previous one, not an anchor pause). */
-    private var softLines: Set<Int> = emptySet()
+    private var lines: List<Line> = emptyList()
     private var lineIndex = 0
     private var lineStartedAt = 0L
     /** Line to resume from after a pause or seek. */
@@ -214,8 +225,11 @@ class BriefingPlayer(
         Utterance(it[1].toIntOrNull() ?: return null, it[2].toIntOrNull() ?: return null, it[3].toIntOrNull() ?: return null, it[4] != "s", it[4] == "e")
     }
 
-    /** Starts a briefing for [topicLabel] from the given (already ordered) stories. */
-    fun play(topicLabel: String, articles: List<news.openwire.domain.model.Article>) {
+    /**
+     * Starts a briefing for [topicLabel] from the given (already ordered) stories. [topicId] lets
+     * the presenter name a built-in topic in the briefing's own language.
+     */
+    fun play(topicLabel: String, articles: List<news.openwire.domain.model.Article>, topicId: String? = null) {
         stopAudio()
         val p = prefs()
         topic = topicLabel
@@ -232,26 +246,42 @@ class BriefingPlayer(
         breakingFlags = stories.map { news.openwire.domain.engine.BriefingPlan.isBreaking(it, nowMs) }.toMutableList()
         developingFlags = stories.map { news.openwire.domain.engine.BriefingPlan.isDeveloping(it) }.toMutableList()
         presenter = p.presenter
-        seed = (nowMs / 60_000).toInt()
         meta = emptyMap()
+        transitions = null
         metaJob?.cancel()
         metaJob = scope.launch { meta = runCatching { storyContext(stories) }.getOrDefault(emptyMap()) }
-        // The anchor speaks the stories' language: Editrove's own, unless the stories are in another
-        // script (an Arabic national tab while the app is in English).
-        lang = news.openwire.domain.engine.Languages.effective(null).let { app ->
+        // The briefing's language: the one chosen in Settings; otherwise Editrove's own, unless most
+        // stories are in Arabic script (an Arabic national tab while the app is in English).
+        appLang = news.openwire.domain.engine.Languages.effective(null)
+        lang = p.language?.takeIf { news.openwire.domain.engine.Languages.of(it) != null } ?: appLang.let { app ->
             if (app != "ar" && stories.count { RX_ARABIC.containsMatchIn(it.title) } * 2 > stories.size) "ar" else app
         }
         useEngineFor(lang)
         title = tr(R.string.briefing_title, topicLabel)
+        spokenTopic = news.openwire.domain.engine.BriefingScript.spokenTopic(topicId, topicLabel, lang)
         content.clear()
-        val built = mutableListOf<Pair<Seg, Int>>()
+        // The script: the one already written for these very stories (a replay), or a new one.
+        val ids = stories.map { it.id }
+        val id = news.openwire.domain.audio.AudioBriefingScript.idFor(ids, lang, presenter, detail)
+        variant = id.hashCode()
         val now = java.time.LocalDateTime.now()
-        built += Seg.Speech(news.openwire.domain.engine.BriefingScript.intro(topicLabel, stories.size, detail, now, lang, presenter, breakingFlags.firstOrNull() == true, seed)) to -1
+        script = scripts.load(nowMs)?.takeIf { it.matches(lang, presenter, detail, ids) && it.stories.size == stories.size }
+            ?.also { android.util.Log.i("EditroveBriefing", "replaying script ${it.id}") }
+            ?: news.openwire.domain.audio.AudioBriefingScript(
+                id = id, createdAt = nowMs, language = lang, presenter = presenter, detail = detail, topic = spokenTopic.orEmpty(),
+                voice = p.voiceFor(lang), storyIds = ids,
+                opening = news.openwire.domain.engine.BriefingScript.opening(spokenTopic, stories.size, detail, now, lang, presenter, variant),
+                stories = List(stories.size) { null },
+                signOff = news.openwire.domain.engine.BriefingScript.signOff(spokenTopic, lang, presenter, now, breakingFlags.count { it }, stories.size),
+            ).also { s -> scope.launch(kotlinx.coroutines.Dispatchers.IO) { scripts.save(s) } }
+        val sc = script!!
+        val built = mutableListOf<Pair<Seg, Int>>()
+        built += Seg.Speech(sc.opening) to -1
         stories.indices.forEach { i ->
             if (i > 0 && p.stings) built += Seg.Sting to i
-            built += Seg.Story(i) to i
+            built += (sc.stories.getOrNull(i)?.let { Seg.Speech(it) } ?: Seg.Story(i)) to i
         }
-        built += Seg.Speech(news.openwire.domain.engine.BriefingScript.outro(topicLabel, lang, presenter, now, breakingFlags.any { it }, seed)) to stories.size
+        built += Seg.Speech(sc.signOff) to stories.size
         segs = built.map { it.first }.toMutableList()
         segStory = built.map { it.second }.toMutableList()
         pos = 0
@@ -283,11 +313,11 @@ class BriefingPlayer(
             awaitReady()
             if (active) return@launch
             val p = prefs()
-            tts.setSpeechRate(p.speed)
-            val all = runCatching { tts.voices }.getOrNull().orEmpty()
-            (p.voice?.let { name -> all.firstOrNull { it.name == name && it.locale.language == lang } } ?: BriefingVoices.preferred(all, lang))
-                ?.let { tts.voice = it } ?: run { tts.language = Locale(lang) }
-            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "line")
+            val d = news.openwire.domain.audio.Delivery.of(p.presenter)
+            tts.setSpeechRate(d.engineRate(p.speed, lang))
+            tts.setPitch(d.pitch)
+            applyVoice(lang)
+            tts.speak(news.openwire.domain.audio.SpeechText.prepare(text, lang), TextToSpeech.QUEUE_FLUSH, null, "line")
         }
     }
 
@@ -434,6 +464,7 @@ class BriefingPlayer(
         pipeline = scope.launch {
             for (i in s.indices) {
                 if (s !== stories) return@launch
+                if (script?.stories?.getOrNull(i) != null) continue
                 runCatching { fetch(i)?.await() }
             }
         }
@@ -454,7 +485,7 @@ class BriefingPlayer(
             is Seg.Speech -> {
                 // The sign-off: the outro music fades in beneath it.
                 if (pos == segs.lastIndex && segStory.getOrNull(pos) == stories.size) startOutroBed()
-                val from = resumeLine; resumeLine = 0; speak(seg.text, s, from)
+                val from = resumeLine; resumeLine = 0; speak(seg, s, from)
             }
             Seg.Sting -> playSting(s)
             is Seg.Story -> {
@@ -478,24 +509,24 @@ class BriefingPlayer(
                             advance(); return@launch
                         }
                     }
-                    val a = stories[seg.index]
                     val other = c?.via == news.openwire.data.remote.TextSource.OTHER_OUTLETS
                     val story = scriptStory(seg.index, c).copy(
-                        // Read from another outlet: credit that outlet, and read its text, not the original's deck.
-                        source = if (other) c?.viaName ?: a.source else a.source,
-                        body = c?.takeIf { !it.partial }?.text?.replace("\n\n", " "),
+                        // Read from another outlet: credit that outlet ("As reported by …"), and read its text, not the original's deck.
+                        via = if (other) c?.viaName else null,
+                        body = c?.text,
+                        partial = c?.partial == true,
                         subtitle = if (other) null else c?.description,
-                        // Same key points as the Summary box in the reader.
-                        keyPoints = if (detail == news.openwire.domain.model.BriefingDetail.SUMMARIES) {
-                            c?.let { it.combinedPoints.ifEmpty { news.openwire.domain.engine.Summarizer.keyPoints(it.text, 3) } }.orEmpty()
-                        } else emptyList(),
+                        // The Summary box's own key points when it has them (the summariser runs once per article).
+                        keyPoints = if (detail == news.openwire.domain.model.BriefingDetail.SUMMARIES) c?.combinedPoints.orEmpty() else emptyList(),
                     )
-                    val lines = news.openwire.domain.engine.BriefingScript.story(
-                        seg.index, stories.size, story, detail, lang, presenter,
-                        previous = if (seg.index > 0) scriptStory(seg.index - 1, null) else null,
-                        seed = seed,
+                    val lead = leadInto(seg.index)
+                    val written = news.openwire.domain.engine.BriefingScript.story(
+                        seg.index, stories.size, story, detail, lang, presenter, lead,
+                        previousSource = if (seg.index > 0) stories[seg.index - 1].source else null,
                     )
-                    segs[pos] = Seg.Speech(lines.joinToString(SENTENCE_BREAK))
+                    if (s != session) return@launch
+                    segs[pos] = Seg.Speech(written)
+                    remember(seg.index, written)
                     run()
                 }
             }
@@ -514,7 +545,30 @@ class BriefingPlayer(
         breakingFlags[i] = news.openwire.domain.engine.BriefingPlan.isBreaking(item.article, nowMs)
         developingFlags[i] = news.openwire.domain.engine.BriefingPlan.isDeveloping(item.article)
         content.remove(i)?.cancel()
+        // The stories around it are now different: lead-ins not yet spoken are decided again.
+        transitions = null
         markStory(pos)
+    }
+
+    /** Keeps story [i]'s words in the script (and on disk), so a replay reads them as they were. */
+    private fun remember(i: Int, written: List<news.openwire.domain.audio.SpeechSegment>) {
+        val sc = script ?: return
+        if (i !in sc.stories.indices) return
+        val updated = sc.copy(stories = sc.stories.toMutableList().also { it[i] = written })
+        script = updated
+        scope.launch(kotlinx.coroutines.Dispatchers.IO) { scripts.save(updated) }
+    }
+
+    /**
+     * The lead-in to story [i]. Decided for the whole briefing at once, as soon as the stories'
+     * sections are known (they're looked up while the opening plays).
+     */
+    private suspend fun leadInto(i: Int): news.openwire.domain.engine.BriefingScript.Transition? {
+        if (transitions == null) {
+            kotlinx.coroutines.withTimeoutOrNull(2_000) { metaJob?.join() }
+            transitions = news.openwire.domain.engine.BriefingScript.transitions(stories.indices.map { scriptStory(it, null) }, lang, presenter, variant)
+        }
+        return transitions?.getOrNull(i)
     }
 
     /** What the presenter knows about story [i]: its place in the edition, labels, related and merged coverage. */
@@ -522,6 +576,7 @@ class BriefingPlayer(
         val a = stories[i]
         val m = meta[a.originalUrl ?: a.id]
         return news.openwire.domain.engine.BriefingScript.Story(
+            id = a.id, language = news.openwire.domain.engine.BriefingScript.storyLanguage(a.title, lang, appLang),
             title = a.title, source = a.source, summary = a.summary,
             scope = m?.first, category = m?.second,
             breaking = breakingFlags.getOrElse(i) { false }, developing = developingFlags.getOrElse(i) { false },
@@ -582,60 +637,77 @@ class BriefingPlayer(
         }
     }
 
-    private fun speak(text: String, s: Int, from: Int = 0) {
+    private fun speak(seg: Seg.Speech, s: Int, from: Int = 0) {
         // A freshly swapped engine starts up first.
-        if (!ready) { scope.launch { awaitReady(); if (s == session) speakNow(text, s, from) }; return }
-        speakNow(text, s, from)
+        if (!ready) { scope.launch { awaitReady(); if (s == session) speakNow(seg, s, from) }; return }
+        speakNow(seg, s, from)
     }
 
-    private fun speakNow(text: String, s: Int, from: Int = 0) {
-        val p = prefs()
-        tts.setSpeechRate(p.speed)
+    /** The voice for [language]: the listener's choice for it, else the best installed one; else the engine's default for it. */
+    private fun applyVoice(language: String) {
         val all = runCatching { tts.voices }.getOrNull().orEmpty()
-        (p.voice?.let { name -> all.firstOrNull { it.name == name && it.locale.language == lang } } ?: BriefingVoices.preferred(all, lang))
-            ?.let { tts.voice = it } ?: run { tts.language = Locale(lang) }
-        // Lines become separate utterances with short anchor pauses between them.
-        val parsed = parseLines(text)
-        val chunks = parsed.map { it.first }
+        BriefingVoices.resolve(all, prefs(), language)?.let { tts.voice = it } ?: run { tts.language = Locale(language) }
+    }
+
+    /**
+     * Speaks a segment list: every line its own utterance (each with the voice for its
+     * language and the presenter's delivery), each followed by the silence its kind calls for —
+     * a breath inside a story, longer between paragraphs and stories.
+     */
+    private fun speakNow(seg: Seg.Speech, s: Int, from: Int = 0) {
+        val p = prefs()
+        val delivery = news.openwire.domain.audio.Delivery.of(presenter)
+        val chunks = linesOf(seg)
         lines = chunks
-        softLines = parsed.indices.filter { parsed[it].second }.toSet()
         val start = from.coerceIn(0, (chunks.size - 1).coerceAtLeast(0))
         lineIndex = start
         lineStartedAt = android.os.SystemClock.elapsedRealtime()
+        var voiceLang: String? = null
         for (k in start until chunks.size) {
-            tts.speak(chunks[k], if (k == start) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "b:$s:$pos:$k:s")
-            val gap = when { k == chunks.lastIndex -> 250L; (k + 1) in softLines -> 90L; else -> 450L }
-            tts.playSilentUtterance(gap, TextToSpeech.QUEUE_ADD, "b:$s:$pos:$k:${if (k == chunks.lastIndex) "e" else "p"}")
+            val line = chunks[k]
+            // Only when the language changes: setting a voice is a call into the engine.
+            if (line.lang != voiceLang) {
+                applyVoice(line.lang)
+                tts.setSpeechRate(delivery.engineRate(p.speed, line.lang))
+                tts.setPitch(delivery.pitch)
+                voiceLang = line.lang
+            }
+            val spoken = news.openwire.domain.audio.SpeechText.prepare(line.text, line.lang)
+            android.util.Log.i("EditroveBriefing", "say $pos.$k [${line.lang} +${line.pauseMs}ms] ${spoken.take(140)}")
+            tts.speak(spoken, if (k == start) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "b:$s:$pos:$k:s")
+            val last = k == chunks.lastIndex
+            if (last) tts.playSilentUtterance(line.pauseMs.coerceAtLeast(60), TextToSpeech.QUEUE_ADD, "b:$s:$pos:$k:e")
+            else if (line.pauseMs > 0) tts.playSilentUtterance(line.pauseMs, TextToSpeech.QUEUE_ADD, "b:$s:$pos:$k:p")
         }
         if (start >= chunks.size) advance()
     }
 
-    private fun linesOf(text: String) = parseLines(text).map { it.first }
-
     /**
-     * Script lines, with long passages (full articles) cut into groups of sentences so
-     * seeking moves by roughly a sentence or two. second = continues the previous line.
+     * A segment list as utterances. Long passages (article paragraphs) are cut into groups of
+     * sentences, so seeking moves by roughly a sentence or two; those cuts get no extra pause.
      */
-    private fun parseLines(text: String): List<Pair<String, Boolean>> = text.split(SENTENCE_BREAK).flatMap { line ->
-        if (line.length <= 320) listOf(line to false)
+    private fun linesOf(seg: Seg.Speech): List<Line> = seg.segments.flatMap { sp ->
+        val text = sp.text.trim()
+        if (text.isEmpty()) emptyList()
+        else if (text.length <= 320) listOf(Line(text, sp.language, sp.pauseAfter.ms))
         else {
             val groups = mutableListOf(StringBuilder())
-            line.split(RX_1).forEach { sentence ->
+            news.openwire.domain.audio.SpeechText.sentences(text).forEach { sentence ->
                 if (groups.last().isNotEmpty() && groups.last().length + sentence.length > 280) groups.add(StringBuilder())
                 groups.last().append(sentence).append(' ')
             }
-            groups.mapIndexed { i, g -> g.toString().trim() to (i > 0) }
+            groups.mapIndexed { i, g -> Line(g.toString().trim(), sp.language, if (i == groups.lastIndex) sp.pauseAfter.ms else 0L) }
         }
-    }.filter { it.first.isNotBlank() }
+    }.filter { it.text.isNotBlank() }
 
     // ---- Timeline (for the widget's scrubber, ±15 s and elapsed / remaining) ---------------
 
     private fun wordsPerSecond() = 2.55f * prefs().speed.coerceIn(0.5f, 2.5f)
-    private fun lineSeconds(line: String) = line.split(' ').count { it.isNotBlank() } / wordsPerSecond() + 0.45f
+    private fun lineSeconds(line: Line) = line.text.split(' ').count { it.isNotBlank() } / wordsPerSecond() + line.pauseMs / 1000f + 0.1f
 
     /** Estimated length of segment [i] in seconds; stories not written yet use a typical length. */
     private fun segmentSeconds(i: Int): Float = when (val seg = segs.getOrNull(i)) {
-        is Seg.Speech -> (if (i == pos && lines.isNotEmpty()) lines else linesOf(seg.text)).sumOf { lineSeconds(it).toDouble() }.toFloat()
+        is Seg.Speech -> (if (i == pos && lines.isNotEmpty()) lines else linesOf(seg)).sumOf { lineSeconds(it).toDouble() }.toFloat()
         Seg.Sting -> STING_LEAD_MS / 1000f
         is Seg.Story -> when (detail) {
             news.openwire.domain.model.BriefingDetail.HEADLINES -> 14f
@@ -688,7 +760,7 @@ class BriefingPlayer(
         // A sting is a bridge: land on the story it introduces.
         if (segs[i] == Seg.Sting) { i++; t = 0f }
         val seg = segs.getOrNull(i) ?: run { finish(); return }
-        val segLines = if (seg is Seg.Speech) (if (i == pos && lines.isNotEmpty()) lines else linesOf(seg.text)) else emptyList()
+        val segLines = if (seg is Seg.Speech) (if (i == pos && lines.isNotEmpty()) lines else linesOf(seg)) else emptyList()
         var line = 0
         var acc = 0f
         while (line < segLines.size - 1 && acc + lineSeconds(segLines[line]) <= t) { acc += lineSeconds(segLines[line]); line++ }
@@ -775,7 +847,6 @@ class BriefingPlayer(
             news.openwire.R.raw.news_opening_9, news.openwire.R.raw.news_opening_10, news.openwire.R.raw.news_opening_11,
         )
         private val R_TRANSITION = news.openwire.R.raw.transition
-        private const val SENTENCE_BREAK = "\u2029"
         /** How long the cue plays alone before the anchor comes in. */
         private const val CUE_LEAD_MS = 3800L
         /** Cue level under the narrator (the bundled cues are loudness-normalised below speech). */
@@ -868,7 +939,6 @@ internal fun SkipButton(icon: androidx.compose.ui.graphics.vector.ImageVector, d
 }
 
 // Compiled once: Android compiles regexes natively (ICU), so building them per call is costly.
-private val RX_1 = Regex("(?<=[.!?])\\s+")
 private val RX_ARABIC = Regex("[\\u0600-\\u06FF]")
 
 /**
@@ -878,6 +948,17 @@ private val RX_ARABIC = Regex("[\\u0600-\\u06FF]")
  */
 object BriefingVoices {
     const val DEFAULT_TAG = "IOM"
+
+    /**
+     * The voice to read [lang] with: the listener's choice for that language when it is still
+     * installed, else [preferred]. Never assumes a voice exists: null means "let the engine pick
+     * its default for the language".
+     */
+    fun resolve(voices: Collection<android.speech.tts.Voice>, prefs: news.openwire.domain.model.BriefingPrefs, lang: String): android.speech.tts.Voice? {
+        val installed = voices.filter { !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }
+        return prefs.voiceFor(lang)?.let { name -> installed.firstOrNull { it.name == name && it.locale.language == lang } }
+            ?: preferred(voices, lang)
+    }
 
     fun preferred(voices: Collection<android.speech.tts.Voice>, lang: String = "en"): android.speech.tts.Voice? {
         val usable = voices.filter { !it.features.orEmpty().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED) }

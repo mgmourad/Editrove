@@ -110,8 +110,7 @@
     <string name="reader_continue">Continue on %1$s</string>
     <string name="reader_publisher_site">publisher site</string>
     <string name="cd_pause_briefing">Pause briefing</string>
-    <string name="reader_listen">Listen to Narrated Briefing</string>
-    <string name="narration_from">From %1$s.</string>
+    <string name="reader_listen">Listen to this article</string>
     <string name="markets">MARKETS</string>
     <string name="markets_loading">Loading market watch…</string>
     <string name="markets_unavailable">Market data unavailable — tap for Yahoo Finance</string>
@@ -617,4 +616,7 @@
     <string name="rename_topic_title">Rename Topic</string>
     <string name="action_save">Save</string>
     <string name="swipe_hint_topics">Swipe a topic for more: rename, edit keywords and sources, delete.</string>
+    <string name="briefing_language">Briefing language</string>
+    <string name="briefing_language_auto">Automatic</string>
+    <string name="briefing_language_hint">Automatic reads in Editrove’s language, or in Arabic when most stories are in Arabic. Stories in another language are read in their own voice.</string>
 </resources>

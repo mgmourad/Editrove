@@ -139,7 +139,13 @@ class StoryNarrator(
 
     private var ready = false
     private var session = 0
+    /** What is read: the speaker button's choice of text, or the Reader's (with the text it already shows). */
+    private var mode = news.openwire.domain.audio.ArticleNarration.Mode.SPEAKER
+    private var preloaded: news.openwire.data.remote.ArticleContent? = null
+    /** Utterances as spoken (prepared for the ear), with their language and the silence after each. */
     private var chunks: List<String> = emptyList()
+    private var chunkLang: List<String> = emptyList()
+    private var chunkPause: List<Long> = emptyList()
     private var offsets: IntArray = IntArray(0)
     private var total = 1
     /** Where to pick up: the chunk and the character the last word started at. */
@@ -192,8 +198,16 @@ class StoryNarrator(
         flash(playing)
     }
 
-    fun play(a: Article) {
+    /** The Reader's Listen card: reads [content] as the reader shows it (an excerpt is called one). */
+    fun toggleReader(a: Article, content: news.openwire.data.remote.ArticleContent?) {
+        if (current?.id == a.id && mode == news.openwire.domain.audio.ArticleNarration.Mode.READER) { if (playing) pause() else resume() }
+        else play(a, content, news.openwire.domain.audio.ArticleNarration.Mode.READER)
+    }
+
+    fun play(a: Article, content: news.openwire.data.remote.ArticleContent? = null, mode: news.openwire.domain.audio.ArticleNarration.Mode = news.openwire.domain.audio.ArticleNarration.Mode.SPEAKER) {
         stop()
+        this.mode = mode
+        preloaded = content
         briefing().let { if (it.active) it.stop() }
         current = a
         playing = true
@@ -204,39 +218,39 @@ class StoryNarrator(
         changed()
         val s = session
         job = scope.launch {
-            // The publisher's text; behind a paywall (or too short to read), the same story from another outlet.
-            val c = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            // The Reader's own text; else the publisher's, or behind a paywall (or too short to read), the same story from another outlet.
+            val c = content ?: kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val own = a.originalUrl?.let { url -> runCatching { extractor?.extract(url, a.title) }.getOrNull() }
                 if (own != null && !own.partial && own.text.length >= 600) own
                 else runCatching { extractor?.fromOtherOutlets(a.title, a.originalUrl, country()) }.getOrNull() ?: own
             }
             if (s != session) return@launch
-            val text = buildString {
-                append(a.title.trim().trimEnd('.')).append(". ")
-                a.source?.let { append(tr(R.string.narration_from, it)).append(" ") }
-                // Read from another outlet: say whose reporting it is.
-                c?.viaName?.takeIf { it.isNotBlank() && !it.equals(a.source, true) }?.let { append(tr(R.string.narration_via, it)).append(" ") }
-                val body = c?.text?.takeIf { it.length > 200 && !c.partial }
-                val deck = c?.description ?: a.summary
-                deck?.takeIf { it.isNotBlank() && body?.startsWith(it.take(40)) != true }?.let { append(it.trim()).append(" ") }
-                body?.let { append(it) }
-            }
+            // Read in the article's language (its headline's script), with "From …" in that language too.
+            val app = news.openwire.domain.engine.Languages.effective(null)
+            val lang = news.openwire.domain.engine.BriefingScript.storyLanguage(a.title, app, app)
+            val segments = news.openwire.domain.audio.ArticleNarration.build(
+                title = a.title, source = a.source,
+                via = c?.viaName?.takeIf { c.via == news.openwire.data.remote.TextSource.OTHER_OUTLETS },
+                deck = c?.description ?: a.summary, body = c?.text, partial = c?.partial == true,
+                lang = lang, mode = mode,
+            )
+            // Each segment as one or more utterances (the engine caps an utterance's length).
             val max = TextToSpeech.getMaxSpeechInputLength() - 200
-            chunks = text.split(SENTENCES).fold(mutableListOf(StringBuilder())) { acc, part ->
-                if (acc.last().length + part.length > max) acc.add(StringBuilder())
-                acc.last().append(part).append(' ')
-                acc
-            }.map { it.toString() }.filter { it.isNotBlank() }
+            val texts = ArrayList<String>(); val langs = ArrayList<String>(); val pauses = ArrayList<Long>()
+            segments.forEach { seg ->
+                val spoken = news.openwire.domain.audio.SpeechText.prepare(seg.text, seg.language)
+                val parts = if (spoken.length <= max) listOf(spoken) else news.openwire.domain.audio.SpeechText.sentences(spoken).fold(mutableListOf(StringBuilder())) { acc, part ->
+                    if (acc.last().isNotEmpty() && acc.last().length + part.length > max) acc.add(StringBuilder())
+                    acc.last().append(part).append(' ')
+                    acc
+                }.map { it.toString().trim() }
+                parts.filter { it.isNotBlank() }.forEachIndexed { i, t -> texts += t; langs += seg.language; pauses += if (i == parts.lastIndex) seg.pauseAfter.ms else 0L }
+            }
+            chunks = texts; chunkLang = langs; chunkPause = pauses
             offsets = IntArray(chunks.size).also { o -> var n = 0; chunks.forEachIndexed { i, c -> o[i] = n; n += c.length } }
             total = chunks.sumOf { it.length }.coerceAtLeast(1)
             kotlinx.coroutines.withTimeoutOrNull(6_000) { while (!ready) kotlinx.coroutines.delay(50) }
             if (s != session) return@launch
-            val p = prefs()
-            tts.setSpeechRate(p.speed)
-            val lang = if (RX_ARABIC.containsMatchIn(a.title)) "ar" else news.openwire.domain.engine.Languages.effective(null)
-            val voices = runCatching { tts.voices }.getOrNull().orEmpty()
-            (p.voice?.let { name -> voices.firstOrNull { it.name == name && it.locale.language == lang } } ?: BriefingVoices.preferred(voices, lang))
-                ?.let { tts.voice = it } ?: run { tts.language = Locale(lang) }
             speakFrom(0, 0)
         }
     }
@@ -244,9 +258,23 @@ class StoryNarrator(
     private fun speakFrom(chunk: Int, char: Int) {
         if (chunks.isEmpty()) return
         val s = session
+        val p = prefs()
+        val all = runCatching { tts.voices }.getOrNull().orEmpty()
+        var voiceLang: String? = null
         for (i in chunk until chunks.size) {
+            val lang = chunkLang.getOrElse(i) { "en" }
+            if (lang != voiceLang) {
+                BriefingVoices.resolve(all, p, lang)?.let { tts.voice = it } ?: run { tts.language = Locale(lang) }
+                tts.setSpeechRate(news.openwire.domain.audio.Delivery.ARTICLE.engineRate(p.speed, lang))
+                tts.setPitch(news.openwire.domain.audio.Delivery.ARTICLE.pitch)
+                voiceLang = lang
+            }
             val base = if (i == chunk) char.coerceIn(0, chunks[i].length) else 0
+            android.util.Log.i("EditroveNarrator", "say $i [$lang +${chunkPause.getOrElse(i) { 0L }}ms] ${chunks[i].substring(base).take(140)}")
             tts.speak(chunks[i].substring(base), if (i == chunk) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, "n:$s:$i:$base")
+            // A breath between the headline, the credit and each paragraph (no id the progress reads).
+            val gap = chunkPause.getOrElse(i) { 0L }
+            if (gap > 0 && i < chunks.lastIndex) tts.playSilentUtterance(gap, TextToSpeech.QUEUE_ADD, "q:$s:$i")
         }
     }
 
@@ -260,7 +288,7 @@ class StoryNarrator(
 
     fun resume() {
         if (playing || current == null) return
-        if (chunks.isEmpty()) { current?.let(::play); return }
+        if (chunks.isEmpty()) { current?.let { play(it, preloaded, mode) }; return }
         playing = true
         session++
         speakFrom(chunkIndex, charInChunk)
@@ -276,7 +304,8 @@ class StoryNarrator(
         playing = false
         loading = false
         progress = 0f
-        chunks = emptyList()
+        chunks = emptyList(); chunkLang = emptyList(); chunkPause = emptyList()
+        preloaded = null
         chunkIndex = 0; charInChunk = 0
         changed()
     }
@@ -288,10 +317,6 @@ class StoryNarrator(
 
     fun shutdown() { stop(); tts.shutdown() }
 
-    private companion object {
-        val SENTENCES = Regex("(?<=[.!?])\\s+")
-        val RX_ARABIC = Regex("[\\u0600-\\u06FF]")
-    }
 }
 
 /** On the Audio page: the narrator, and opening a story (a tap plays it instead). */

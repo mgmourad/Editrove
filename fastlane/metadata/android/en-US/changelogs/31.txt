@@ -1,0 +1,7 @@
+Editrove 0.9.9.1
+• Audio v2: briefings that read like a bulletin, distinct presenters, proper Arabic, a Briefing language setting and one narrator for articles.
+• Every font reads at the same size; new Arabic/RTL fonts for headlines and article text.
+• Custom topics draw fairly from all their sources; articles read from the right story.
+• Newspaper theme: photos for every story, the outlet's logo when a site blocks it.
+• Video Moments: readable titles, Arabic on the right, no stray English channels.
+• Live bar follows an Arabic tab; side rail glyphs animate.

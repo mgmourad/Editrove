@@ -7,8 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Next release (not numbered yet)
+### 0.9.9.1
 
+**Audio that sounds like a bulletin, fonts that read alike, and Arabic done properly.**
+
+- **Audio v2:** the briefing reads the same way every time (no phrase changes with the clock; a replay within three hours reuses the same script), with transitions that follow how stories connect (breaking, related, a new section, local or international, the last story) and often just a pause. The four presenters now differ in their openings, credits, sign-offs and pace. Arabic is written as Arabic, not translated, with counts spoken in words and correct grammar («اثنا عشر عنواناً»). A new Briefing language setting (Automatic keeps the old behaviour); each story is read in its own language's voice, with separate English and Arabic voices. The speaker button and the reader's card ("Listen to this article", with pause, resume and background play) share one narrator, and say "As reported by …" when the text came from another outlet.
 - **Custom topics read their sources fairly:** Google News matches a search against outlets' names, so a topic called «الشرق الأوسط» came back 91 of 100 stories from the newspaper of that name. A search no longer counts an outlet just for its name, no outlet fills more than a fifth of it, and the topic's own sources get more room, alternating one for one with the search. An Arabic topic keeps to Arabic headlines from the search too.
 - **Newspaper photos:** stories without a photo in their feed (every Google News result) now get their page's own photo, as in the Editrove theme; when a site turns every reader app away, the outlet's logo is set on newsprint instead of leaving a gap.
 - **Articles read from the right story:** on pages that carry several whole stories one after another (Asharq Al-Awsat), the reader takes the text under the page's own headline, not the longest story on the page. Features whose opening doesn't repeat the headline are no longer turned away as "off-topic".

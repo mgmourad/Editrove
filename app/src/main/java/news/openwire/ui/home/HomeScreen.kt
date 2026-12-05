@@ -1031,31 +1031,58 @@ private fun HeadlineBriefingCard(
     GlassCard(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), contentPadding = PaddingValues(0.dp)) {
       news.openwire.ui.home.WaveBacked(playing, Modifier.fillMaxWidth()) {
        Column(Modifier.padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(tr(R.string.audio_briefing_kicker), style = mono(10.sp, FontWeight.SemiBold, 0.16.sp), color = g.accentSoft, modifier = Modifier.weight(1f))
-            Row(
-                Modifier.clip(PillShape).background(g.chipFill).clickable(onClick = onSettings).padding(horizontal = 10.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(androidx.compose.material.icons.Icons.Outlined.Tune, null, tint = g.textSecondary, modifier = Modifier.size(14.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("${prefs.detail.text} · ${"%.2g".format(prefs.speed).trimEnd('0').trimEnd('.')}×", style = sans(11.sp, FontWeight.Medium), color = g.textSecondary)
+        // Refresh to the latest news: spins while it works.
+        val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "refreshSpin")
+        val angle by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
+        val kicker: @androidx.compose.runtime.Composable (Modifier) -> Unit = { m ->
+            Text(
+                tr(R.string.audio_briefing_kicker), style = mono(10.sp, FontWeight.SemiBold, 0.16.sp),
+                color = g.accentSoft, maxLines = 1, modifier = m,
+            )
+        }
+        val controls: @androidx.compose.runtime.Composable () -> Unit = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.clip(PillShape).background(g.chipFill).clickable(onClick = onSettings).padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(androidx.compose.material.icons.Icons.Outlined.Tune, null, tint = g.textSecondary, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "${prefs.detail.text} · ${"%.2g".format(prefs.speed).trimEnd('0').trimEnd('.')}×",
+                        style = sans(11.sp, FontWeight.Medium), color = g.textSecondary, maxLines = 1,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).background(g.chipFill).border(1.dp, g.hairline, CircleShape)
+                        .clickable(enabled = !refreshing && !updating, onClickLabel = tr(R.string.briefing_refresh)) { refresh() }
+                        .then(Modifier.semantics { contentDescription = tr(R.string.briefing_refresh) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.Refresh, null,
+                        tint = if (refreshing) g.accent else g.textSecondary,
+                        modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (refreshing) angle else 0f },
+                    )
+                }
             }
-            Spacer(Modifier.width(8.dp))
-            // Refresh to the latest news: spins while it works.
-            val spin = androidx.compose.animation.core.rememberInfiniteTransition(label = "refreshSpin")
-            val angle by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
-            Box(
-                Modifier.size(30.dp).clip(CircleShape).background(g.chipFill).border(1.dp, g.hairline, CircleShape)
-                    .clickable(enabled = !refreshing && !updating, onClickLabel = tr(R.string.briefing_refresh)) { refresh() }
-                    .then(Modifier.semantics { contentDescription = tr(R.string.briefing_refresh) }),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    Icons.Filled.Refresh, null,
-                    tint = if (refreshing) g.accent else g.textSecondary,
-                    modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (refreshing) angle else 0f },
-                )
+        }
+        // The kicker and the controls share a line while there is room for both. In the narrowest
+        // split there is not: the kicker would break across lines in the middle of the phrase, so
+        // the controls take a line of their own instead and it stays whole.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (maxWidth < 300.dp) {
+                Column {
+                    kicker(Modifier)
+                    Spacer(Modifier.height(8.dp))
+                    controls()
+                }
+            } else {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    kicker(Modifier.weight(1f))
+                    controls()
+                }
             }
         }
         Spacer(Modifier.height(6.dp))

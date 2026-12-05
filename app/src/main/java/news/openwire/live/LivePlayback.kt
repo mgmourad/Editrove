@@ -35,12 +35,33 @@ class LivePlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        val player = ExoPlayer.Builder(this)
+        // The waveform is drawn from the stream itself: a meter sits in the audio path and
+        // reports its loudness, passing every sample through untouched.
+        val meter = StreamLevel()
+        val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: android.content.Context,
+                enableFloatOutput: Boolean,
+                enableAudioTrackPlaybackParams: Boolean,
+            ): androidx.media3.exoplayer.audio.AudioSink =
+                androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context)
+                    .setAudioProcessors(arrayOf(meter))
+                    .build()
+        }
+        val player = ExoPlayer.Builder(this, renderers)
             // Takes audio focus (the audio briefing pauses, and this pauses for it in turn).
             .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        // While something is loaded here, the waveform is this stream's own loudness.
+        val reading = { if (player.isPlaying) meter.level else 0f }
+        player.addListener(object : Player.Listener {
+            override fun onEvents(p: Player, events: Player.Events) {
+                if (p.mediaItemCount == 0) news.openwire.ui.home.WaveLevel.release(reading)
+                else news.openwire.ui.home.WaveLevel.hold(reading)
+            }
+        })
         val open = PendingIntent.getActivity(
             this, 4700,
             Intent(this, EditroveActivity::class.java).putExtra(EditroveActivity.EXTRA_TAB, "LIVE").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -161,6 +182,9 @@ class LiveController(context: Context, private val beforePlay: () -> Unit = {}) 
         }
     }
 
+    /** True when [id] is the item loaded now (playing or paused). */
+    fun isCurrent(id: String) = _now.value?.id == id
+
     fun toggle() = withController { c ->
         if (c.isPlaying) c.pause() else {
             beforePlay()
@@ -171,7 +195,4 @@ class LiveController(context: Context, private val beforePlay: () -> Unit = {}) 
     }
 
     fun stop() = withController { c -> c.stop(); c.clearMediaItems(); _now.value = null }
-
-    /** Pauses video when its page goes away (radio keeps playing). */
-    fun pauseVideo() { if (_now.value?.isVideo == true) controller?.pause() }
 }

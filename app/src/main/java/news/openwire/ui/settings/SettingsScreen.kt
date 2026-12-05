@@ -1187,7 +1187,7 @@ private fun TopicSourcesDialog(vm: SettingsViewModel, topic: news.openwire.domai
             Modifier.padding(16.dp).widthIn(max = 560.dp).fillMaxWidth().heightIn(max = 640.dp).clip(Corner(26.dp))
                 .background(g.deviceBg).border(1.dp, g.hairline, Corner(26.dp)).padding(18.dp),
         ) {
-            Text(tr(R.string.topic_own_sources, topic.label).uppercase(), style = mono(11.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft)
+            Text(tr(R.string.topic_sources_of, topic.label).uppercase(), style = mono(11.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft)
             Spacer(Modifier.height(4.dp))
             Text(tr(R.string.topic_sources_hint), style = sans(12.sp, lineHeight = 17.sp), color = g.textSecondary)
             Spacer(Modifier.height(10.dp))

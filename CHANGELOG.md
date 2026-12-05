@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.9.2
+
+**The crash in a built-in topic's sources, headlines that no longer end in an ellipsis, and a stream you can keep track of.**
+
+- **Fixed: editing a built-in topic's sources crashed the app.** The sheet's heading was given the topic's name where the wording asked for a count, and formatting it threw the moment the sheet composed. Every other place that formats a translated string has been checked for the same mistake; there were none.
+- **Headlines that don't fit scroll in place.** A headline too long for its card used to be cut with an ellipsis. It now holds still long enough to read the opening, crawls up to its last line at reading pace, pauses, and glides back — in a box exactly as tall as those lines, so cards stay level. Hero, lead, headline-row, compact and Opinion cards all do it. The whole headline is still there for screen readers, and with the system animation scale off it stays cut, as before.
+- **Instrument Serif and Aref Ruqaa are set a quarter larger.** Matching x-heights (0.9.9.1) is the right rule for most faces, but both of these are condensed and still read small next to the others. They are normalized to 0.539 and 0.525 rather than the shared 0.431 and 0.420, a quarter larger.
+- **Audio:** the buttons on a playing story sit on a real pill — the gap left for them in the card's tint followed their bounding box, so a rectangle showed around the pill's corners. Stop now appears only while that story is being read, instead of sitting there greyed out.
+- **Video Moments:** the frosted panel behind a title fades in across a soft band. The darkening already did; the blurred copy was clipped on a straight line, which is what showed.
+- **Live:** a playing stream keeps a small pill in the bottom corner wherever you are in the app — the band's glyph, the station's name over a spectrum of its own, and an ✕ — clear of the navigation pill and of the reader's back-to-top button. Leaving the app with a stream on the air shrinks the window into Picture-in-Picture: the picture for TV, a card with the station's name for radio.
+- **Settings:** photos from the feed's lead slideshow could appear over the Settings page, which carried on turning behind it. The slideshow is held while Settings covers the feed, and the feed's shared photos are no longer handed to the transition layer that draws above it.
+- **Live, after a first pass on the phone:** leaving the Live page no longer stops a TV stream — the corner pill exists so a stream can be left running. A station's own button pauses and resumes it instead of starting it over. The pill's backing is a real spectrum: bands from low to high, each moving at its own rate, rolling off toward the top end. The Picture-in-Picture tile carries a headphones button that puts the window away and leaves the sound playing.
+- **One thing holds the air at a time:** reading a story aloud closes a live stream, and starting a stream stops a story being read. The two pills can no longer appear together.
+- **One waveform, and it is the sound.** Every meter in the app — the briefing card, the floating player, the story mini-player, the reader's Listen card, the Live page's on-air panel and the corner pill — is now one drawing: a bundle of strands tracing a travelling wave, fanning apart at the crests and pinching together where it crosses the line, cool at one end and warm at the other. It fills whatever it belongs to, behind the words, instead of sitting beside them as a strip of bars. Its swell is measured, not invented: a live stream is read off the samples on their way to the speaker (no microphone permission, nothing recorded or kept), and a reading follows the energy of the word being spoken, which is as close as Android lets an app get to its own text-to-speech output.
+- **Audio:** the speaker disc on a playing card sits on the same line as that card's buttons and is as tall as their pill — a true circle in Editrove, squared off in Newspaper.
+- **Folded:** back-to-top no longer sits on top of "Continue on …" at the foot of an article; it steps above the card and settles back once the card scrolls away.
+
 ### 0.9.9.1
 
 **Audio that sounds like a bulletin, fonts that read alike, and Arabic done properly.**

@@ -617,4 +617,6 @@
     <string name="briefing_language">Langue du point audio</string>
     <string name="briefing_language_auto">Automatique</string>
     <string name="briefing_language_hint">En automatique, le point est lu dans la langue d’Editrove, ou en arabe si la plupart des articles sont en arabe. Un article dans une autre langue est lu avec la voix de sa langue.</string>
+    <string name="pip_background">Continuer l’écoute</string>
+    <string name="pip_background_hint">Fermer la fenêtre et garder le son</string>
 </resources>

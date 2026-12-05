@@ -619,4 +619,6 @@
     <string name="briefing_language">Briefing language</string>
     <string name="briefing_language_auto">Automatic</string>
     <string name="briefing_language_hint">Automatic reads in Editrove’s language, or in Arabic when most stories are in Arabic. Stories in another language are read in their own voice.</string>
+    <string name="pip_background">Keep Listening</string>
+    <string name="pip_background_hint">Close the window and keep the sound playing</string>
 </resources>

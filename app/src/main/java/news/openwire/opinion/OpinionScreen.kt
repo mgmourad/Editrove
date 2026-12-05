@@ -86,6 +86,7 @@ import news.openwire.domain.opinion.SocialPost
 import news.openwire.domain.opinion.Trending
 import news.openwire.domain.opinion.Voice
 import news.openwire.i18n.tr
+import news.openwire.ui.home.ScrollingHeadline as Headline
 import news.openwire.ui.home.SourceLogo
 import news.openwire.ui.home.LocalArticleExcerpt
 import news.openwire.ui.home.mono
@@ -747,7 +748,7 @@ private fun StoryLead(c: OpEdPalette, a: Article, followed: Boolean, actions: Op
     Column(Modifier.fillMaxWidth().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
         Kicker(c, LocalNewsCard.current?.leadKicker ?: tr(R.string.op_lead), Modifier.clearOfSpeaker(a))
         Spacer(Modifier.height(6.dp))
-        Text(a.title, style = serif(28.sp, FontWeight.Bold, lineHeight = 33.sp, tracking = (-0.01).em), color = c.text, maxLines = 5, overflow = TextOverflow.Ellipsis)
+        Headline(a.title, style = serif(28.sp, FontWeight.Bold, lineHeight = 33.sp, tracking = (-0.01).em), color = c.text, maxLines = 5)
         Spacer(Modifier.height(8.dp))
         Byline(c, a, followed, actions)
         Photo(c, a, Modifier.padding(top = 10.dp).fillMaxWidth().height(210.dp))
@@ -768,9 +769,9 @@ private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: O
         Kicker(c, (a.source ?: a.domain).orEmpty(), Modifier.clearOfSpeaker(a))
         Spacer(Modifier.height(4.dp))
         Row {
-            Text(
+            Headline(
                 a.title, style = if (big) serif(21.sp, FontWeight.Bold, lineHeight = 27.sp) else serif(17.sp, FontWeight.Bold, lineHeight = 22.sp),
-                color = c.text, maxLines = 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                color = c.text, maxLines = 4, modifier = Modifier.weight(1f),
             )
             if (photo && roomy && storyImage(a) != null) { Spacer(Modifier.width(12.dp)); Photo(c, a, Modifier.size(if (big) 96.dp else 64.dp), large = big) }
         }
@@ -791,7 +792,7 @@ private fun StoryColumn(c: OpEdPalette, a: Article, followed: Boolean, actions: 
         Photo(c, a, Modifier.padding(bottom = 10.dp).fillMaxWidth().aspectRatio(4f / 3f))
         Kicker(c, (a.source ?: a.domain).orEmpty())
         Spacer(Modifier.height(4.dp))
-        Text(a.title, style = serif(18.sp, FontWeight.Bold, lineHeight = 23.sp), color = c.text, maxLines = 5, overflow = TextOverflow.Ellipsis)
+        Headline(a.title, style = serif(18.sp, FontWeight.Bold, lineHeight = 23.sp), color = c.text, maxLines = 5)
         a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
             Spacer(Modifier.height(6.dp))
             Text(it, style = serif(13.5.sp, FontWeight.Normal, lineHeight = 19.sp), color = c.dim, maxLines = 5, overflow = TextOverflow.Ellipsis)
@@ -809,7 +810,7 @@ private fun StoryFeature(c: OpEdPalette, a: Article, followed: Boolean, actions:
         Column(m) {
             Kicker(c, (a.source ?: a.domain).orEmpty())
             Spacer(Modifier.height(6.dp))
-            Text(a.title, style = serif(24.sp, FontWeight.Bold, lineHeight = 29.sp), color = c.text, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            Headline(a.title, style = serif(24.sp, FontWeight.Bold, lineHeight = 29.sp), color = c.text, maxLines = 5)
             a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
                 Spacer(Modifier.height(8.dp))
                 Text(it, style = serif(15.sp, FontWeight.Normal, lineHeight = 22.sp), color = c.text.copy(alpha = 0.85f), maxLines = 6, overflow = TextOverflow.Ellipsis)
@@ -837,7 +838,7 @@ private fun StoryFeature(c: OpEdPalette, a: Article, followed: Boolean, actions:
 private fun StoryQuote(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
     Column(Modifier.fillMaxSize().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
         Text("“", style = serif(54.sp, FontWeight.Bold, lineHeight = 54.sp), color = c.accent, modifier = Modifier.clearOfSpeaker(a).height(34.dp))
-        Text(a.title, style = serif(19.sp, FontWeight.SemiBold, lineHeight = 25.sp).copy(fontStyle = FontStyle.Italic), color = c.text, maxLines = 6, overflow = TextOverflow.Ellipsis)
+        Headline(a.title, style = serif(19.sp, FontWeight.SemiBold, lineHeight = 25.sp).copy(fontStyle = FontStyle.Italic), color = c.text, maxLines = 6)
         FillText(c, a, Modifier.weight(1f), actions)
         Spacer(Modifier.height(10.dp))
         Box(Modifier.width(36.dp).height(2.dp).background(c.accent))
@@ -1032,7 +1033,7 @@ private fun ColumnCard(c: OpEdPalette, a: Article, followed: Boolean, actions: O
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(a.title, style = serif(19.sp, FontWeight.Bold, lineHeight = 24.sp), color = c.text, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                Headline(a.title, style = serif(19.sp, FontWeight.Bold, lineHeight = 24.sp), color = c.text, maxLines = 4)
             }
             if (storyImage(a) != null) {
                 Spacer(Modifier.width(12.dp))

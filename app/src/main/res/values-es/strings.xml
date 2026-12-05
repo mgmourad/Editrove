@@ -617,4 +617,6 @@
     <string name="briefing_language">Idioma del resumen</string>
     <string name="briefing_language_auto">Automático</string>
     <string name="briefing_language_hint">En automático, el resumen se lee en el idioma de Editrove, o en árabe si la mayoría de las noticias están en árabe. Una noticia en otro idioma se lee con la voz de ese idioma.</string>
+    <string name="pip_background">Seguir escuchando</string>
+    <string name="pip_background_hint">Cerrar la ventana y mantener el sonido</string>
 </resources>

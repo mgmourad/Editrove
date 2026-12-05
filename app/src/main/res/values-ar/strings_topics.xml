@@ -12,6 +12,7 @@
     <string name="cd_add_keyword">إضافة كلمة</string>
     <string name="cd_remove_keyword">إزالة %1$s</string>
     <string name="topic_own_sources">مصادر هذا الموضوع (%1$d)</string>
+    <string name="topic_sources_of">مصادر %1$s</string>
     <string name="topic_sources_empty">لا مصادر بعد. ابحث أو تصفّح حسب البلد أو اختر من الاقتراحات أدناه.</string>
     <string name="add_sources">إضافة مصادر</string>
     <string name="search_outlets">ابحث بالاسم أو الموقع</string>

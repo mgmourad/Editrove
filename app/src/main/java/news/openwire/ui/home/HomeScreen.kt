@@ -186,8 +186,6 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
     }
 
     val tab by vm.tab.collectAsState()
-    // Live TV pauses when you leave its page (radio keeps playing).
-    LaunchedEffect(tab) { if (tab != NavTab.LIVE) app.container.live.pauseVideo() }
     val topicIndex by vm.topicIndex.collectAsState()
     val selected by vm.selected.collectAsState()
     val sheetOpen by vm.sheetOpen.collectAsState()
@@ -256,7 +254,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
             onClose = { playing = null },
         )
     }
-    CompositionLocalProvider(LocalPlayVideo provides { list, i -> playing = list to i }) {
+    CompositionLocalProvider(LocalPlayVideo provides { list, i -> playing = list to i }, LocalFeedCovered provides settingsOpen) {
     SharedTransitionLayout {
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val expanded = maxWidth >= ExpandedBreakpoint
@@ -292,7 +290,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                             },
                         ) {
-                            CompositionLocalProvider(LocalImageTransition provides ImageTransition(this@SharedTransitionLayout, null, openId)) {
+                            CompositionLocalProvider(LocalImageTransition provides if (settingsOpen) null else ImageTransition(this@SharedTransitionLayout, null, openId)) {
                                 TabFeed(
                                     pager = pager, vm = vm, tab = tab, compact = false, stateFor = stateFor,
                                     ui = FeedUi(savedIds, liked, null),
@@ -462,7 +460,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 }
             } else {
                 val openId = if (sheetOpen) selected?.id else null
-                CompositionLocalProvider(LocalImageTransition provides ImageTransition(this@SharedTransitionLayout, null, openId)) {
+                CompositionLocalProvider(LocalImageTransition provides if (settingsOpen) null else ImageTransition(this@SharedTransitionLayout, null, openId)) {
                     Box(Modifier.fillMaxSize().sinkBehind(sheetOpen && selected != null)) {
                         CompactLayout(vm, tab, shownTab, pager, stateFor, FeedUi(savedIds, liked, null), onSelectTab)
                     }
@@ -475,6 +473,30 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     likedIds = liked,
                     actions = actions,
                     onClose = { vm.closeSheet() },
+                )
+            }
+
+            // On the air: the live pill follows the reader out of the Live page, over the feed and
+            // over an open article, so a running stream is never lost track of. Its corner is shared
+            // with the reader's back-to-top button (24–76 dp) and, over the feed, with the briefing
+            // and story mini-players (100–156 dp): it sits above the first and steps over the second.
+            run {
+                val narrator = rememberStoryNarrator()
+                val briefing = LocalBriefingPlayer.current
+                val audioState = stateFor(NavTab.AUDIO)
+                val briefingCard by remember(audioState) {
+                    derivedStateOf { audioState.layoutInfo.visibleItemsInfo.any { (it.key as? String)?.startsWith("briefing-") == true } }
+                }
+                val readerUp = sheetOpen && selected != null
+                val stackUp = !readerUp && (
+                    (briefing != null && briefing.active && !(tab == NavTab.AUDIO && briefingCard)) ||
+                        (narrator.current != null && !narrator.cardOnScreen)
+                    )
+                val bottom by androidx.compose.animation.core.animateDpAsState(if (stackUp) 170.dp else 96.dp, label = "livePillBottom")
+                news.openwire.live.LiveNowPill(
+                    app.container.live,
+                    onOpen = { vm.selectTab(NavTab.LIVE) },
+                    modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = bottom),
                 )
             }
 
@@ -996,7 +1018,9 @@ private fun HeadlineBriefingCard(
             refreshNote = (if (added > 0) msgNew(added) else msgSame) to true
         }
     }
-    GlassCard(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), contentPadding = PaddingValues(18.dp)) {
+    GlassCard(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), contentPadding = PaddingValues(0.dp)) {
+      news.openwire.ui.home.WaveBacked(playing, Modifier.fillMaxWidth()) {
+       Column(Modifier.padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr(R.string.audio_briefing_kicker), style = mono(10.sp, FontWeight.SemiBold, 0.16.sp), color = g.accentSoft, modifier = Modifier.weight(1f))
             Row(
@@ -1067,8 +1091,6 @@ private fun HeadlineBriefingCard(
                 SkipButton(Icons.Filled.SkipPrevious, tr(R.string.previous_story)) { player.skipPrevious() }
                 SkipButton(Icons.Filled.SkipNext, tr(R.string.next_story)) { player.skipNext() }
             }
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.weight(1f).height(16.dp)) { Waveform(playing) }
         }
         // Something is on its way: the latest stories, the voice, or the next story's text.
         androidx.compose.animation.AnimatedVisibility(updating || refreshing || (mine && player.loading)) {
@@ -1089,6 +1111,8 @@ private fun HeadlineBriefingCard(
             Spacer(Modifier.height(10.dp))
             Text(tr(R.string.briefing_now, player.storyTitle.orEmpty()), style = sans(12.sp, FontWeight.Medium), color = g.textPrimary.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+       }
+      }
     }
 }
 

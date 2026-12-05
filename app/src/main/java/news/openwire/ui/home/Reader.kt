@@ -10,6 +10,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.ui.draw.shadow
 import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import news.openwire.i18n.tr
@@ -185,14 +186,15 @@ fun ReaderPane(
         } else {
             val scroll = rememberScrollState()
             var summaryBottom by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
+            var tailTop by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
             Box(Modifier.fillMaxSize()) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 28.dp, vertical = 20.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it })
+                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it })
                 }
-                BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
+                BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
             }
         }
     }
@@ -217,6 +219,7 @@ fun ReaderSheet(
     val scroll = rememberScrollState()
     var loading by remember(article.id) { mutableStateOf(true) }
     var summaryBottom by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
+    var tailTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
     Box(Modifier.fillMaxSize().background(g.deviceBg)) {
         // Scrolling body is the blur source; the top bar floats over it as frosted glass.
         Column(
@@ -224,7 +227,7 @@ fun ReaderSheet(
                 .statusBarsPadding()
                 .padding(start = 20.dp, end = 20.dp, top = headerHeight + 20.dp, bottom = 64.dp),
         ) {
-            ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it })
+            ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it })
         }
         // Faded glass behind the header (no rule), matching the feed's top and bottom fades.
         StatusBarGlass(haze, extra = headerHeight + 18.dp)
@@ -257,16 +260,25 @@ fun ReaderSheet(
             // Loading: a comet along the top edge; then how far you've read.
             CometLine(loading, progress = { if (scroll.maxValue > 0) scroll.value / scroll.maxValue.toFloat() else 0f })
         }
-        BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
+        BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
     }
 }
 
 /**
  * Back to the top of the article: shown once the reader has scrolled past the summary (or a
  * long way, when there is none); a tap glides the page all the way up.
+ *
+ * [tailTop] is the top of the page's last card ("Continue on …", in window px). On a narrow
+ * screen that card is full width, so at the foot of the article the button would sit on top of
+ * it: it steps up above the card instead, and settles back down once the card scrolls away.
  */
 @Composable
-internal fun BackToTop(scroll: androidx.compose.foundation.ScrollState, summaryBottom: Float, modifier: Modifier = Modifier) {
+internal fun BackToTop(
+    scroll: androidx.compose.foundation.ScrollState,
+    summaryBottom: Float,
+    tailTop: Float = Float.MAX_VALUE,
+    modifier: Modifier = Modifier,
+) {
     val g = Glass
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
@@ -280,16 +292,25 @@ internal fun BackToTop(scroll: androidx.compose.foundation.ScrollState, summaryB
         exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.6f),
         modifier = modifier,
     ) {
-        Box(
-            Modifier.shadow(if (g.paper) 0.dp else 12.dp, Corner(26.dp), ambientColor = g.shadow, spotColor = g.shadow)
-                .size(52.dp).clip(Corner(26.dp)).background(g.accent)
-                .then(if (g.paper) Modifier.border(1.dp, g.textPrimary.copy(alpha = 0.3f), Corner(26.dp)) else Modifier)
-                .clickable {
-                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    scope.launch { scroll.animateScrollTo(0, tween(durationMillis = (380 + scroll.value / 12).coerceAtMost(900), easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
-                },
-            contentAlignment = Alignment.Center,
-        ) { Icon(Icons.Filled.KeyboardArrowUp, tr(R.string.reader_to_top), tint = g.onAccent, modifier = Modifier.size(28.dp)) }
+        // Measured where the button belongs, then drawn higher: the anchor never moves, so the
+        // lift it asks for cannot feed back into its own position.
+        var seat by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+        val gap = with(density) { 12.dp.toPx() }
+        val want = seat?.let { s -> (s.bottom - tailTop + gap).coerceIn(0f, s.bottom) } ?: 0f
+        val lift by androidx.compose.animation.core.animateFloatAsState(want, springTween(320), label = "toTopLift")
+        Box(Modifier.onGloballyPositioned { seat = it.boundsInWindow() }) {
+            Box(
+                Modifier.graphicsLayer { translationY = -lift }
+                    .shadow(if (g.paper) 0.dp else 12.dp, Corner(26.dp), ambientColor = g.shadow, spotColor = g.shadow)
+                    .size(52.dp).clip(Corner(26.dp)).background(g.accent)
+                    .then(if (g.paper) Modifier.border(1.dp, g.textPrimary.copy(alpha = 0.3f), Corner(26.dp)) else Modifier)
+                    .clickable {
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        scope.launch { scroll.animateScrollTo(0, tween(durationMillis = (380 + scroll.value / 12).coerceAtMost(900), easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+                    },
+                contentAlignment = Alignment.Center,
+            ) { Icon(Icons.Filled.KeyboardArrowUp, tr(R.string.reader_to_top), tint = g.onAccent, modifier = Modifier.size(28.dp)) }
+        }
     }
 }
 
@@ -312,6 +333,8 @@ internal fun ArticleBody(
     onSummaryBottom: ((Float) -> Unit)? = null,
     /** Told the top of the meta bar (window y, px) as the page scrolls: Full view pins its controls. */
     onMetaBarTop: ((Float) -> Unit)? = null,
+    /** Told the top of the last card ("Continue on …") as the page scrolls: the back-to-top button. */
+    onTailTop: ((Float) -> Unit)? = null,
     /** Hides the meta bar's own controls (Full view shows them pinned in its top bar instead). */
     metaControlsHidden: Boolean = false,
 ) {
@@ -580,7 +603,7 @@ internal fun ArticleBody(
         }
 
         Spacer(Modifier.height(8.dp))
-        GlassCard(onClick = {
+        GlassCard(modifier = if (onTailTop != null) Modifier.onGloballyPositioned { onTailTop(it.positionInWindow().y) } else Modifier, onClick = {
             actions.router.open(actions.scope, context, article) {
                 android.widget.Toast.makeText(
                     context,
@@ -738,7 +761,6 @@ private fun BodySkeleton() {
 
 // ---- Narrated briefing (on-device TTS) ---------------------------------------------
 
-private val WaveHeights = listOf(35, 65, 90, 50, 80, 100, 60, 40, 85, 70, 95, 45, 75, 60, 85, 50, 70, 90, 40, 65)
 
 @Composable
 private fun AudioBriefingCard(article: Article, content: ArticleContent?) {
@@ -749,8 +771,9 @@ private fun AudioBriefingCard(article: Article, content: ArticleContent?) {
     val narrator = rememberStoryNarrator()
     val playing = narrator.current?.id == article.id && narrator.playing
 
-    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+      WaveBacked(playing, Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.glowShadow(g.accent, 14.dp).size(40.dp).clip(CircleShape).background(g.accent)
                     .clickable {
@@ -779,39 +802,9 @@ private fun AudioBriefingCard(article: Article, content: ArticleContent?) {
                         style = mono(10.sp, tracking = 0.sp), color = g.textPrimary.copy(alpha = 0.6f),
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Waveform(playing)
             }
         }
-    }
-}
-
-/** `wavePulse`: bars breathe between 35% and 100% height, staggered 70ms apart. */
-@Composable
-internal fun Waveform(playing: Boolean, modifier: Modifier = Modifier) {
-    val g = Glass
-    val t = rememberInfiniteTransition(label = "wave")
-    // As many 4dp bars (3dp gaps) as fit, spread edge to edge across the container.
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(16.dp).fillMaxWidth()) {
-        val count = ((maxWidth.value + 3f) / 7f).toInt().coerceAtLeast(8)
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-            repeat(count) { i ->
-                val h = WaveHeights[(i * 7 + i / WaveHeights.size) % WaveHeights.size]
-                val pulse by t.animateFloat(
-                    0.35f, 1f,
-                    infiniteRepeatable(tween(450), RepeatMode.Reverse, StartOffset((i * 70) % 900)),
-                    label = "bar$i",
-                )
-                Box(
-                    Modifier.width(4.dp).fillMaxHeight(h / 100f)
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin(0.5f, 1f)
-                            scaleY = if (playing) pulse else 1f
-                        }
-                        .clip(PillShape).background(g.accent.copy(alpha = 0.85f)),
-                )
-            }
-        }
+      }
     }
 }
 

@@ -97,6 +97,8 @@ class StoryNarrator(
     private val briefing: () -> BriefingPlayer,
     /** The edition's country, for finding a paywalled story at another outlet. */
     private val country: () -> String = { "US" },
+    /** Anything else holding the air (a live stream) is closed before a story is read. */
+    private val stopOthers: () -> Unit = {},
 ) {
     private val app = context.applicationContext
     private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
@@ -209,6 +211,8 @@ class StoryNarrator(
         this.mode = mode
         preloaded = content
         briefing().let { if (it.active) it.stop() }
+        stopOthers()
+        WaveLevel.hold(reading)
         current = a
         playing = true
         loading = true
@@ -293,7 +297,11 @@ class StoryNarrator(
         changed()
     }
 
+    /** What the waveform is drawn from while this story is being read. */
+    private val reading = { if (playing) envelope(this) else 0f }
+
     fun stop() {
+        WaveLevel.release(reading)
         session++
         job?.cancel()
         runCatching { tts.stop() }
@@ -328,7 +336,11 @@ class StoryAudio(val narrator: StoryNarrator, val open: (Article) -> Unit) {
  */
 fun Modifier.clearOfSpeaker(article: Article): Modifier = composed {
     val audio = LocalStoryAudio.current
-    if (audio != null && audio.narrator.current?.id == article.id) this.padding(start = 26.dp) else this
+    if (audio == null || audio.narrator.current?.id != article.id) return@composed this
+    // As wide as the disc the card draws, which is as tall as the buttons' pill.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val w = audio.buttonsRect?.height?.let { with(density) { it.toDp() } } ?: 30.dp
+    this.padding(start = w - 2.dp)
 }
 
 /** Inside the playing card's button pill: icons in white. */
@@ -408,12 +420,20 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
                     }
                 }
                 // The card's buttons sit on their own dark pill, clear of the tint and the waveform.
+                // The gap left for them is the pill's own shape, not its bounding box: a square
+                // hole would show its corners around the pill and read as a box under it.
                 val hole = audio.buttonsRect?.translate(-cardAt.value.x + o, -cardAt.value.y + o)
+                // No buttons on screen: a zero-size hole, which takes nothing away.
+                val holePath = Path().apply {
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            hole?.left ?: 0f, hole?.top ?: 0f, hole?.right ?: 0f, hole?.bottom ?: 0f,
+                            CornerRadius((hole?.height ?: 0f) / 2f, (hole?.height ?: 0f) / 2f),
+                        ),
+                    )
+                }
                 clipPath(path) {
-                  clipRect(
-                    hole?.left ?: 0f, hole?.top ?: 0f, hole?.right ?: 0f, hole?.bottom ?: 0f,
-                    clipOp = androidx.compose.ui.graphics.ClipOp.Difference,
-                  ) {
+                  clipPath(holePath, clipOp = androidx.compose.ui.graphics.ClipOp.Difference) {
                     // The tint, then the read part a good shade deeper (from the leading edge).
                     drawRect(g.accent.copy(alpha = 0.24f), size = box)
                     val p = n.progress
@@ -490,15 +510,21 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
                             with(if (n.flashPlay) playIcon else pauseIcon) { draw(Size(icon, icon), alpha = 0.8f * fade, colorFilter = ColorFilter.tint(Color.White)) }
                         }
                     }
-                    // The speaker label, top corner.
+                    // The speaker label, opposite the card's buttons: the same height and on the
+                    // same line as their pill, so the two read as one row. A disc in Editrove; the
+                    // Newspaper theme squares it off, as it does every other corner.
                     val pad = 6.dp.toPx()
-                    val lw = 28.dp.toPx(); val lh = 22.dp.toPx()
-                    drawRoundRect(
-                        Color.Black.copy(alpha = 0.50f), topLeft = Offset(pad, pad), size = Size(lw, lh),
-                        cornerRadius = if (square) CornerRadius.Zero else CornerRadius(lh / 2, lh / 2),
-                    )
-                    val icon = 15.dp.toPx()
-                    translate(pad + (lw - icon) / 2, pad + (lh - icon) / 2) {
+                    val d = (hole?.height ?: 30.dp.toPx()).coerceAtMost(34.dp.toPx())
+                    // Cards that carry their buttons along the top (the hero): the disc sits on
+                    // that line. Cards that carry them along the foot keep it in the top corner,
+                    // where it belongs — down there it would land on the story's timestamp.
+                    val onTop = hole != null && hole.center.y < box.height * 0.4f
+                    val cy = if (onTop) hole!!.center.y else pad + d / 2
+                    val cx = pad + d / 2
+                    if (square) drawRect(Color.Black.copy(alpha = 0.50f), topLeft = Offset(cx - d / 2, cy - d / 2), size = Size(d, d))
+                    else drawCircle(Color.Black.copy(alpha = 0.50f), radius = d / 2, center = Offset(cx, cy))
+                    val icon = d * 0.46f
+                    translate(cx - icon / 2, cy - icon / 2) {
                         with(speaker) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(Color.White)) }
                     }
                   }
@@ -527,8 +553,11 @@ private const val FLASH_MS = 700L
 fun AudioCardButtons(article: Article, tint: Color = Glass.textPrimary.copy(alpha = 0.7f), background: Color = Color.Transparent, border: Color = Color.Transparent, padding: Dp = 6.dp, iconSize: Dp = 16.dp, gap: Dp = 0.dp) {
     val audio = LocalStoryAudio.current ?: return
     val on = audio.narrator.current?.id == article.id
-    if (gap > 0.dp) Spacer(Modifier.width(gap))
-    CardIcon(Icons.Filled.Stop, tr(R.string.audio_stop), if (on) Glass.accent else tint.copy(alpha = tint.alpha * 0.55f), background, border, padding, iconSize, enabled = on) { audio.narrator.stop() }
+    // Stop belongs to a story that is actually being read: nothing to stop otherwise.
+    if (on) {
+        if (gap > 0.dp) Spacer(Modifier.width(gap))
+        CardIcon(Icons.Filled.Stop, tr(R.string.audio_stop), Glass.accent, background, border, padding, iconSize) { audio.narrator.stop() }
+    }
     if (gap > 0.dp) Spacer(Modifier.width(gap))
     CardIcon(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.audio_open), tint, background, border, padding, iconSize) { audio.open(article) }
 }
@@ -570,8 +599,10 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
                 .then(
                     if (haze != null) Modifier.glassSurface(PillShape, fill = Color.Transparent, elevation = 18.dp).frostedGlass(haze)
                     else Modifier.glassSurface(PillShape, fill = g.deviceBg.copy(alpha = 0.96f), elevation = 18.dp),
-                ),
+                ).clip(PillShape),
         ) {
+          WaveBacked(n.playing, Modifier.fillMaxWidth()) {
+            Column {
             Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.glowShadow(g.accent, 10.dp).size(40.dp).clip(CircleShape).background(g.accent).clickable { n.toggle(story) },
@@ -589,8 +620,6 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
                         style = mono(9.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(story.title, style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(4.dp))
-                    Box(Modifier.height(16.dp)) { Waveform(n.playing) }
                 }
                 Spacer(Modifier.width(8.dp))
                 // Close: stops the story and puts the player away.
@@ -600,6 +629,8 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
             Box(Modifier.padding(horizontal = 22.dp).padding(bottom = 6.dp).fillMaxWidth().height(2.dp).background(g.hairline)) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(n.progress).background(g.accent))
             }
+            }
+          }
         }
     }
 }

@@ -136,7 +136,7 @@ private fun ForYouCard(
             Spacer(Modifier.height(8.dp))
             Text(a.publication(), style = mono(9.5.sp, FontWeight.SemiBold, 0.12.em), color = g.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
             Spacer(Modifier.height(3.dp))
-            Text(a.title, style = serif(15.sp, FontWeight.SemiBold, lineHeight = 19.sp), color = g.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 4.dp))
+            ScrollingHeadline(a.title, style = serif(15.sp, FontWeight.SemiBold, lineHeight = 19.sp), color = g.textPrimary, maxLines = 3, modifier = Modifier.padding(horizontal = 4.dp))
             Spacer(Modifier.weight(1f))
             Row(Modifier.fillMaxWidth().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(NewsProcessor.formatRelativeTime(a.publishedAt), style = mono(10.sp, tracking = 0.sp), color = g.textSecondary, modifier = Modifier.weight(1f), maxLines = 1)

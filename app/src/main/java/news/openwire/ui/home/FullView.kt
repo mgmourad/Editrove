@@ -146,6 +146,7 @@ private fun FullReaderPage(
     // The meta bar (section, source, text size, love, share, save) rides up with the page and,
     // reaching the top bar, stays pinned there beside the back button.
     var metaTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
+    var tailTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val barBottom = with(density) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + barHeight).toPx() }
     val pinned = metaTop < barBottom - with(density) { 46.dp.toPx() }
@@ -170,7 +171,7 @@ private fun FullReaderPage(
                 ArticleBody(
                     article, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, showFeatureImage = false,
                     onLoading = { loading = it }, onContent = { content = it },
-                    onSummaryBottom = { summaryBottom = it }, onMetaBarTop = { metaTop = it }, metaControlsHidden = pinned,
+                    onSummaryBottom = { summaryBottom = it }, onMetaBarTop = { metaTop = it }, onTailTop = { tailTop = it }, metaControlsHidden = pinned,
                 )
             }
         }
@@ -204,6 +205,6 @@ private fun FullReaderPage(
                 }
             }
         }
-        BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 32.dp, bottom = 28.dp))
+        BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 32.dp, bottom = 28.dp))
     }
 }

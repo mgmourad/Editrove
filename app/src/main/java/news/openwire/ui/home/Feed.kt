@@ -1012,12 +1012,11 @@ fun HeroCard(
                     }
                 }
                 Spacer(Modifier.height(4.dp))
-                Text(
+                ScrollingHeadline(
                     article.title,
                     style = serif(22.sp, FontWeight.Bold, lineHeight = 25.sp, tracking = (-0.01).em),
                     color = if (selected) Rose200 else Color.White,
                     maxLines = 4,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 article.coverageLine()?.let {
@@ -1079,10 +1078,10 @@ fun LeadStoryCard(
                 // Headline, standfirst and coverage take what's left; the action row always fits.
                 Column(Modifier.weight(1f).clipToBounds()) {
                     Spacer(Modifier.height(14.dp))
-                    Text(
+                    ScrollingHeadline(
                         article.title,
                         style = serif(30.sp, FontWeight.Bold, lineHeight = 34.sp, tracking = (-0.01).em),
-                        color = g.textPrimary, maxLines = 5, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth(),
+                        color = g.textPrimary, maxLines = 5, modifier = Modifier.fillMaxWidth(),
                     )
                     // The feed's excerpt, or (Google items carry none) the story's opening from its page.
                     val excerpt = article.summary?.takeIf { it.isNotBlank() && FeedWeaver.calculateTitleSimilarity(it, article.title) < 0.7 }
@@ -1144,10 +1143,10 @@ fun HeadlineRow(article: Article, locked: Boolean, selected: Boolean, onOpen: (A
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Spacer(Modifier.height(3.dp))
-                Text(
+                ScrollingHeadline(
                     article.title, style = serif(15.5f.sp, lineHeight = 19.sp),
                     color = if (selected) g.accentSoft else g.textPrimary,
-                    maxLines = 4, overflow = TextOverflow.Ellipsis,
+                    maxLines = 4,
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(NewsProcessor.formatRelativeTime(article.publishedAt), style = mono(9.sp, tracking = 0.sp), color = g.textPrimary.copy(alpha = 0.55f), maxLines = 1)
@@ -1443,7 +1442,7 @@ private fun NewStoryCell(a: Article, index: Int, onOpen: (Article) -> Unit, modi
             Text(a.publication(), style = mono(9.5.sp, FontWeight.SemiBold, 0.1.em), color = g.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(3.dp))
-        Text(a.title, style = serif(14.sp, FontWeight.SemiBold, lineHeight = 18.sp), color = g.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        ScrollingHeadline(a.title, style = serif(14.sp, FontWeight.SemiBold, lineHeight = 18.sp), color = g.textPrimary, maxLines = 3)
     }
 }
 
@@ -1461,12 +1460,14 @@ private const val HOLD_AFTER_TOUCH_MS = 10_000L
 private fun LeadSlideshow(stories: List<Article>, dotsAtStart: Boolean = false, card: @Composable (Article) -> Unit) {
     if (stories.size <= 1) { stories.firstOrNull()?.let { card(it) }; return }
     val reduce = news.openwire.ui.theme.rememberReduceMotion()
+    val covered = LocalFeedCovered.current
     val pager = androidx.compose.foundation.pager.rememberPagerState { stories.size }
     var lastTouch by remember { mutableStateOf(0L) }
     val dragged by pager.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(dragged) { if (dragged) lastTouch = System.currentTimeMillis() }
-    LaunchedEffect(stories.map { it.id }) {
-        if (reduce) return@LaunchedEffect
+    // Held while Settings covers the feed, and taken up again when it closes.
+    LaunchedEffect(stories.map { it.id }, covered) {
+        if (reduce || covered) return@LaunchedEffect
         while (true) {
             kotlinx.coroutines.delay(SLIDE_MS)
             val held = System.currentTimeMillis() - lastTouch
@@ -1532,14 +1533,22 @@ private fun FitHeadline(text: String, color: Color, boxHeight: Dp, minSize: Floa
         }
         var size by remember(text, widthPx, heightPx, minSize, maxSize) { mutableStateOf(guess) }
         val atFloor = size <= minSize
+        // Even at the smallest size some headlines still run past the box. Rather than cut one
+        // with an ellipsis, it is set whole and crawls inside the box, as the other cards do.
+        var over by remember(text, widthPx, heightPx) { androidx.compose.runtime.mutableIntStateOf(0) }
+        val shift = headlineCrawl(text to widthPx, if (atFloor) over else 0)
         Text(
             text,
             style = styleAt(size),
             color = color,
-            maxLines = if (atFloor) with(density) { (heightPx / (size * 1.28f).sp.toPx()).toInt().coerceAtLeast(1) } else Int.MAX_VALUE,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { r -> if (!atFloor && (r.size.height > heightPx || r.hasVisualOverflow)) size = (size - 0.5f).coerceAtLeast(minSize) },
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true),
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
+            onTextLayout = { r ->
+                if (!atFloor && (r.size.height > heightPx || r.hasVisualOverflow)) size = (size - 0.5f).coerceAtLeast(minSize)
+                else if (atFloor) over = (r.size.height - heightPx).toInt().coerceAtLeast(0)
+            },
+            modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
+                .graphicsLayer { translationY = shift.value },
         )
     }
 }

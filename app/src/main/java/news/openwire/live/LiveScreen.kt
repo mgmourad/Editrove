@@ -189,17 +189,17 @@ fun LiveScreen(
                 val current = now?.takeIf { !it.isVideo }
                 if (current != null) full("nowradio") { RadioNow(c, current, onToggle = { live.toggle() }, onStop = { live.stop() }) }
                 full("newsradio") { Section(c, tr(R.string.live_news_radio)) }
-                stationRows(c, "n", stations, current) { live.play(it) }
+                stationRows(c, "n", stations, current, onToggle = { live.toggle() }) { live.play(it) }
                 if (local.isNotEmpty()) {
                     full("local") { Section(c, tr(R.string.live_stations_in, java.util.Locale("", country).getDisplayCountry(java.util.Locale(appLanguage)))) }
-                    stationRows(c, "l", local.take(20), current) { live.play(it) }
+                    stationRows(c, "l", local.take(20), current, onToggle = { live.toggle() }) { live.play(it) }
                 }
                 full("search") {
                     SearchBox(c, query, { query = it }) { searched = query }
                 }
                 if (searched.isNotBlank()) {
                     if (results.isEmpty()) full("none") { Note(c, tr(R.string.live_no_stations)) }
-                    stationRows(c, "s", results, current) { live.play(it) }
+                    stationRows(c, "s", results, current, onToggle = { live.toggle() }) { live.play(it) }
                 }
                 full("rbnote") { Note(c, tr(R.string.live_radio_note)) }
             }
@@ -212,9 +212,16 @@ fun LiveScreen(
 private fun LazyGridScope.full(key: String, content: @Composable () -> Unit) =
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
-private fun LazyGridScope.stationRows(c: LivePalette, prefix: String, list: List<Station>, current: NowLive?, onPlay: (Station) -> Unit) {
+private fun LazyGridScope.stationRows(
+    c: LivePalette, prefix: String, list: List<Station>, current: NowLive?,
+    onToggle: () -> Unit, onPlay: (Station) -> Unit,
+) {
     items(list, key = { prefix + it.id }, span = { GridItemSpan(maxLineSpan) }) { st ->
-        StationRow(c, st, playing = current?.id == st.id && current.playing) { onPlay(st) }
+        // The station already on the air: its button pauses and resumes it, rather than
+        // starting it over (which is what a live stream does when it is set playing again).
+        StationRow(c, st, playing = current?.id == st.id && current.playing) {
+            if (current?.id == st.id) onToggle() else onPlay(st)
+        }
     }
 }
 
@@ -431,14 +438,15 @@ private fun FullscreenVideo(player: Player, onExit: () -> Unit) {
 
 @Composable
 private fun RadioNow(c: LivePalette, now: NowLive, onToggle: () -> Unit, onStop: () -> Unit) {
-    Row(
+    news.openwire.ui.home.WaveBacked(
+        now.playing && !now.buffering,
         Modifier.fillMaxWidth().clip(Corner(20.dp))
             .background(Brush.horizontalGradient(listOf(c.surfaceHi, c.surface)))
-            .border(1.dp, c.line, Corner(20.dp)).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(1.dp, c.line, Corner(20.dp)),
+        colors = listOf(c.signal, c.red, c.signal),
     ) {
-        Equalizer(c, now.playing && !now.buffering)
-        Spacer(Modifier.width(14.dp))
+      Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.width(2.dp))
         Column(Modifier.weight(1f)) {
             Text(tr(R.string.live_now_playing).uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = c.red)
             Text(now.title, style = serif(20.sp, FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -453,19 +461,10 @@ private fun RadioNow(c: LivePalette, now: NowLive, onToggle: () -> Unit, onStop:
         ) { Icon(if (now.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, tr(if (now.playing) R.string.action_pause else R.string.live_play), tint = c.onRed) }
         Spacer(Modifier.width(6.dp))
         Icon(Icons.Filled.Close, tr(R.string.live_stop), tint = c.dim, modifier = Modifier.clip(CircleShape).clickable(onClick = onStop).padding(10.dp).size(20.dp))
+      }
     }
 }
 
-@Composable
-private fun Equalizer(c: LivePalette, active: Boolean) {
-    val t = rememberInfiniteTransition(label = "eq")
-    Row(Modifier.height(30.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        listOf(520, 380, 640, 450).forEachIndexed { i, ms ->
-            val h by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(ms), RepeatMode.Reverse), label = "bar$i")
-            Box(Modifier.width(4.dp).fillMaxHeight(if (active) h else 0.25f).clip(Corner(2.dp)).background(c.signal))
-        }
-    }
-}
 
 @Composable
 private fun StationRow(c: LivePalette, st: Station, playing: Boolean, onPlay: () -> Unit) {

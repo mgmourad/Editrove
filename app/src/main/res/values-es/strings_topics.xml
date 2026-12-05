@@ -12,6 +12,7 @@
     <string name="cd_add_keyword">Añadir palabra clave</string>
     <string name="cd_remove_keyword">Quitar %1$s</string>
     <string name="topic_own_sources">Fuentes de este tema (%1$d)</string>
+    <string name="topic_sources_of">%1$s · Fuentes</string>
     <string name="topic_sources_empty">Aún no hay fuentes. Busca, explora por país o elige una sugerencia abajo.</string>
     <string name="add_sources">Añadir fuentes</string>
     <string name="search_outlets">Buscar por nombre o sitio</string>

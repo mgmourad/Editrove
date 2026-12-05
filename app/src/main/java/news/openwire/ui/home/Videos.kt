@@ -80,11 +80,32 @@ import news.openwire.i18n.tr
 import news.openwire.ui.theme.Glass
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+
+/** How far above the title the caption panel takes to come up: a soft band, never an edge. */
+private val CaptionFade = 56.dp
+
+/**
+ * The caption panel's ramp, as one vertical gradient over the whole card: clear above the band,
+ * easing in across it, solid from the title down. Used twice — as the mask that fades the blurred
+ * copy in, and in black to darken — so blur and shade come up together with no seam.
+ */
+private fun DrawScope.captionMask(panelTop: Float, fade: Float, color: Color = Color.Black): Brush {
+    val h = size.height.coerceAtLeast(1f)
+    val end = (panelTop / h).coerceIn(0.004f, 0.996f)
+    val start = ((panelTop - fade) / h).coerceIn(0f, end - 0.003f)
+    val clear = color.copy(alpha = 0f)
+    val stops = mutableListOf<Pair<Float, Color>>()
+    if (start > 0f) stops += 0f to clear
+    stops += start to clear
+    // An eased middle stop: the ramp has no visible beginning of its own.
+    stops += (start + (end - start) * 0.55f) to color.copy(alpha = color.alpha * 0.42f)
+    stops += end to color
+    stops += 1f to color
+    return Brush.verticalGradient(*stops.toTypedArray())
+}
 
 /** Opens the video player on a list at a position (provided by the home screen). */
 val LocalPlayVideo = compositionLocalOf<(List<ShortVideo>, Int) -> Unit> { { _, _ -> } }
@@ -124,16 +145,24 @@ fun VideoMoments(videos: List<ShortVideo>, compact: Boolean) {
                     if (android.os.Build.VERSION.SDK_INT >= 31) AsyncImage(
                         v.thumbnail, contentDescription = null, contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
-                            .drawWithContent { if (panelTop < size.height) clipRect(top = panelTop) { this@drawWithContent.drawContent() } }
+                            // Its own layer, so the mask below eats the blur alone and not the picture.
+                            .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                            .drawWithContent {
+                                if (panelTop >= size.height) return@drawWithContent
+                                drawContent()
+                                // The blur arrives through a soft ramp: masked out above the band,
+                                // fading in across it, full below. A clip here would cut a line.
+                                drawRect(captionMask(panelTop, CaptionFade.toPx()), blendMode = androidx.compose.ui.graphics.BlendMode.DstIn)
+                            }
                             .blur(18.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Rectangle),
                     )
                     Box(
                         Modifier.fillMaxSize().drawBehind {
                             if (panelTop >= size.height) return@drawBehind
-                            val fade = 28.dp.toPx()
                             val dark = Color.Black.copy(alpha = if (android.os.Build.VERSION.SDK_INT >= 31) .58f else .78f)
-                            drawRect(Brush.verticalGradient(listOf(Color.Transparent, dark), startY = panelTop - fade, endY = panelTop), topLeft = Offset(0f, panelTop - fade), size = Size(size.width, fade))
-                            drawRect(dark, topLeft = Offset(0f, panelTop), size = Size(size.width, size.height - panelTop))
+                            // The same ramp, in black: one gradient over the whole card, so the
+                            // darkening and the blur come up together with no seam between them.
+                            drawRect(captionMask(panelTop, CaptionFade.toPx(), dark))
                         },
                     )
                     // An Arabic video reads from the right: its title, and the channel row under it.

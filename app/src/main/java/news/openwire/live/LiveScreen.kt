@@ -189,17 +189,17 @@ fun LiveScreen(
                 val current = now?.takeIf { !it.isVideo }
                 if (current != null) full("nowradio") { RadioNow(c, current, onToggle = { live.toggle() }, onStop = { live.stop() }) }
                 full("newsradio") { Section(c, tr(R.string.live_news_radio)) }
-                stationRows(c, "n", stations, current) { live.play(it) }
+                stationRows(c, "n", stations, current, onToggle = { live.toggle() }) { live.play(it) }
                 if (local.isNotEmpty()) {
                     full("local") { Section(c, tr(R.string.live_stations_in, java.util.Locale("", country).getDisplayCountry(java.util.Locale(appLanguage)))) }
-                    stationRows(c, "l", local.take(20), current) { live.play(it) }
+                    stationRows(c, "l", local.take(20), current, onToggle = { live.toggle() }) { live.play(it) }
                 }
                 full("search") {
                     SearchBox(c, query, { query = it }) { searched = query }
                 }
                 if (searched.isNotBlank()) {
                     if (results.isEmpty()) full("none") { Note(c, tr(R.string.live_no_stations)) }
-                    stationRows(c, "s", results, current) { live.play(it) }
+                    stationRows(c, "s", results, current, onToggle = { live.toggle() }) { live.play(it) }
                 }
                 full("rbnote") { Note(c, tr(R.string.live_radio_note)) }
             }
@@ -212,9 +212,16 @@ fun LiveScreen(
 private fun LazyGridScope.full(key: String, content: @Composable () -> Unit) =
     item(key = key, span = { GridItemSpan(maxLineSpan) }) { content() }
 
-private fun LazyGridScope.stationRows(c: LivePalette, prefix: String, list: List<Station>, current: NowLive?, onPlay: (Station) -> Unit) {
+private fun LazyGridScope.stationRows(
+    c: LivePalette, prefix: String, list: List<Station>, current: NowLive?,
+    onToggle: () -> Unit, onPlay: (Station) -> Unit,
+) {
     items(list, key = { prefix + it.id }, span = { GridItemSpan(maxLineSpan) }) { st ->
-        StationRow(c, st, playing = current?.id == st.id && current.playing) { onPlay(st) }
+        // The station already on the air: its button pauses and resumes it, rather than
+        // starting it over (which is what a live stream does when it is set playing again).
+        StationRow(c, st, playing = current?.id == st.id && current.playing) {
+            if (current?.id == st.id) onToggle() else onPlay(st)
+        }
     }
 }
 

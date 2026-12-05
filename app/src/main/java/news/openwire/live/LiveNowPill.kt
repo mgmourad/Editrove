@@ -2,10 +2,6 @@
 package news.openwire.live
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.StartOffset
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,15 +9,21 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,8 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -121,33 +121,47 @@ fun LiveNowPill(live: LiveController, onOpen: () -> Unit, modifier: Modifier = M
     }
 }
 
-/** Bar heights (percent) that read as a spectrum rather than a pattern. */
-private val SpectrumHeights = intArrayOf(34, 58, 42, 76, 50, 92, 46, 68, 38, 84, 54, 72, 40, 62, 48, 80)
-
-/** An audio spectrum that fills its box: bars from the foot, breathing while the stream plays. */
+/**
+ * An audio spectrum behind the pill: bands from low to high, each a bar from the foot, each
+ * moving at its own rate. Loudness falls away toward the high end as it does in real sound, and
+ * a slow sweep travels across the bands, so it reads as an analyser rather than a picket fence.
+ */
 @Composable
 private fun LiveSpectrum(playing: Boolean, color: Color, modifier: Modifier = Modifier) {
     val still = rememberReduceMotion()
-    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "liveWave")
-    BoxWithConstraints(modifier) {
-        val count = ((maxWidth.value + 2f) / 6f).toInt().coerceIn(10, 56)
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-            repeat(count) { i ->
-                val base = SpectrumHeights[(i * 5 + i / SpectrumHeights.size) % SpectrumHeights.size] / 100f
-                val pulse by t.animateFloat(
-                    0.30f, 1f,
-                    infiniteRepeatable(tween(520), RepeatMode.Reverse, StartOffset((i * 90) % 1_040)),
-                    label = "bar$i",
-                )
-                Box(
-                    Modifier.width(3.dp).fillMaxHeight(base)
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin(0.5f, 1f)
-                            scaleY = if (playing && !still) pulse else 0.55f
-                        }
-                        .clip(PillShape).background(color),
-                )
+    val clock = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(playing, still) {
+        if (!playing || still) return@LaunchedEffect
+        val t0 = withFrameMillis { it }
+        while (true) withFrameMillis { clock.floatValue = (it - t0) / 1_000f }
+    }
+    Canvas(modifier) {
+        val gap = 2.dp.toPx()
+        val bw = 5.dp.toPx()
+        val n = ((size.width + gap) / (bw + gap)).toInt().coerceIn(6, 40)
+        val step = (size.width + gap) / n
+        val t = clock.floatValue.toDouble()
+        val radius = CornerRadius(bw / 2, bw / 2)
+        for (i in 0 until n) {
+            val f = (i / (n - 1.0).coerceAtLeast(1.0))
+            // The band's own resting loudness: a low shelf that rolls off toward the top end.
+            val shelf = 0.30 + 0.62 * kotlin.math.exp(-2.1 * f) + 0.10 * kotlin.math.sin(f * 11.0)
+            val level = if (!playing || still) {
+                (shelf * 0.5).toFloat()
+            } else {
+                // Two detunings per band plus a sweep across them: never a repeating pattern.
+                val a = kotlin.math.sin(t * (3.1 + i * 0.47) + i * 1.7)
+                val b = kotlin.math.sin(t * (1.3 + i * 0.19) + i * 0.6)
+                val sweep = 0.5 + 0.5 * kotlin.math.sin(t * 0.9 - f * 3.4)
+                (shelf * (0.42 + 0.38 * sweep) * (0.72 + 0.2 * a + 0.16 * b)).coerceIn(0.06, 1.0).toFloat()
             }
+            val h = (size.height * level).coerceAtLeast(bw)
+            drawRoundRect(
+                color,
+                topLeft = Offset(i * step, size.height - h),
+                size = Size(bw, h),
+                cornerRadius = radius,
+            )
         }
     }
 }

@@ -59,8 +59,16 @@ class AppContainer(context: Context) {
     val sourceFinder: news.openwire.data.remote.SourceFinder by lazy { news.openwire.data.remote.SourceFinder() }
     val xPosts: news.openwire.data.remote.XPostSource by lazy { news.openwire.data.remote.XPostSource() }
     val opinion: news.openwire.data.remote.OpinionSource by lazy { news.openwire.data.remote.OpinionSource(GoogleNewsRssSource(), RssNormalizer(domainRegistry)) }
-    /** Live TV and radio; starting either pauses the audio briefing. */
-    val live: news.openwire.live.LiveController by lazy { news.openwire.live.LiveController(context) { if (briefingPlayer.playing) briefingPlayer.pause() } }
+    /**
+     * Live TV and radio. One thing holds the air at a time: starting a stream pauses the audio
+     * briefing and stops a story being read aloud, and either of those closes the stream.
+     */
+    val live: news.openwire.live.LiveController by lazy {
+        news.openwire.live.LiveController(context) {
+            if (briefingPlayer.playing) briefingPlayer.pause()
+            if (storyNarrator.active) storyNarrator.stop()
+        }
+    }
     val logoResolver: news.openwire.data.remote.PublisherLogoResolver by lazy {
         val prefs = context.getSharedPreferences("publisher_logos", android.content.Context.MODE_PRIVATE)
         news.openwire.data.remote.PublisherLogoResolver(load = { prefs.getString(it, null) }, save = { d, u -> prefs.edit().putString(d, u).apply() })
@@ -86,6 +94,7 @@ class AppContainer(context: Context) {
         news.openwire.ui.home.StoryNarrator(
             context, prefs = { settingsRepository.settings.value.briefing }, extractor = articleTextExtractor, briefing = { briefingPlayer },
             country = { settingsRepository.settings.value.edition.country },
+            stopOthers = { live.stop() },
         ).also { n -> briefingPlayer.addListener { if (briefingPlayer.playing && n.active) n.stop() } }
     }
     val changelog: news.openwire.update.Changelog by lazy { news.openwire.update.Changelog(context) }

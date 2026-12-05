@@ -101,6 +101,10 @@ class EditroveActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         news.openwire.i18n.L10n.init(this)
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, pipBackground, android.content.IntentFilter(news.openwire.live.ACTION_PIP_BACKGROUND),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
         // A language picked in the phone's own per-app setting becomes Editrove's too.
         news.openwire.i18n.AppLocale.systemChoice(this)?.let { sys ->
             if (sys != container.settingsRepository.settings.value.language) container.settingsRepository.update { it.copy(language = sys) }
@@ -226,8 +230,22 @@ class EditroveActivity : ComponentActivity() {
         if (isInPictureInPictureMode || isChangingConfigurations) return
         val now = container.live.now.value ?: return
         if (!now.playing) return
-        val params = news.openwire.live.livePipParams(now.isVideo) ?: return
+        val params = news.openwire.live.livePipParams(this, now.isVideo) ?: return
         runCatching { enterPictureInPictureMode(params) }
+    }
+
+    /**
+     * The tile's headphones button: the window goes away, the stream plays on. The window has to
+     * be closed by finishing — a pinned task ignores moveTaskToBack — and that is safe here: the
+     * stream belongs to the playback service, which keeps its notification and carries on. The
+     * notification reopens Editrove on the Live page.
+     */
+    private val pipBackground = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            if (intent?.action != news.openwire.live.ACTION_PIP_BACKGROUND) return
+            android.util.Log.i("EditrovePip", "keep listening: closing the tile")
+            finish()
+        }
     }
 
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
@@ -276,6 +294,11 @@ class EditroveActivity : ComponentActivity() {
         super.onStart()
         // Check for a newer release every time the app is opened or returned to (throttled).
         container.updateManager.onForeground()
+    }
+
+    override fun onDestroy() {
+        runCatching { unregisterReceiver(pipBackground) }
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {

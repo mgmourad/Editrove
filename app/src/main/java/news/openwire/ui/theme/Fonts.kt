@@ -42,7 +42,7 @@ private fun singleWeight(@FontRes res: Int, @FontRes italic: Int? = null) = Font
  * OFL asks of modified fonts).
  *
  * It is condensed, so matching x-heights alone still reads small next to the other headline
- * faces: the whole family is normalized to 0.474 rather than the shared 0.431 (a tenth larger).
+ * faces: the whole family is normalized to 0.539 rather than the shared 0.431, a quarter larger.
  */
 private val InstrumentBold = listOf(
     R.font.instrument_serif_b1 to R.font.instrument_serif_italic_b1,
@@ -166,7 +166,7 @@ fun SecondaryFont.cut(w: Int, boost: Int): Cut = when (this) {
  * reads at the same size as the others and alongside the headline font.
  *
  * Aref Ruqaa is the one exception: a Ruqaa hand draws small bodies under tall strokes, so at the
- * shared 0.420 it reads smaller than the rest. It is normalized to 0.462, a tenth larger.
+ * shared 0.420 it reads smaller than the rest. It is normalized to 0.525, a quarter larger.
  */
 enum class ArabicHeadlineFont(val id: String, val label: String) {
     PHONE("", ""),

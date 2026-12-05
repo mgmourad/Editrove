@@ -89,13 +89,36 @@ fun LivePipContent(live: LiveController, modifier: Modifier = Modifier) {
     }
 }
 
+/** Sent by the tile's "Keep Listening" button: put the window away, leave the sound on. */
+const val ACTION_PIP_BACKGROUND = "news.openwire.action.PIP_BACKGROUND"
+
 /**
  * The window shape for a stream: 16:9 for a picture, square for radio (which has none). Android
  * only accepts ratios between about 0.42 and 2.39, and both of these sit well inside that.
+ *
+ * The tile carries one button, a pair of headphones: it closes the window without closing the
+ * stream, which is what most people want from a radio station and from a bulletin they are only
+ * half-watching. Closing the tile with the system's own ✕ does the same; the button is there
+ * because that is not obvious.
  */
-fun livePipParams(isVideo: Boolean): PictureInPictureParams? {
+fun livePipParams(context: android.content.Context, isVideo: Boolean): PictureInPictureParams? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
-    return PictureInPictureParams.Builder()
+    val b = PictureInPictureParams.Builder()
         .setAspectRatio(if (isVideo) Rational(16, 9) else Rational(1, 1))
-        .build()
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        val intent = android.content.Intent(ACTION_PIP_BACKGROUND).setPackage(context.packageName)
+        val pending = android.app.PendingIntent.getBroadcast(
+            context, 4701, intent,
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        b.setActions(
+            listOf(
+                android.app.RemoteAction(
+                    android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_pip_background),
+                    tr(R.string.pip_background), tr(R.string.pip_background_hint), pending,
+                ),
+            ),
+        )
+    }
+    return b.build()
 }

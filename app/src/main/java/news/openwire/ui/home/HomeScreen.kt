@@ -186,8 +186,6 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
     }
 
     val tab by vm.tab.collectAsState()
-    // Live TV pauses when you leave its page (radio keeps playing).
-    LaunchedEffect(tab) { if (tab != NavTab.LIVE) app.container.live.pauseVideo() }
     val topicIndex by vm.topicIndex.collectAsState()
     val selected by vm.selected.collectAsState()
     val sheetOpen by vm.sheetOpen.collectAsState()

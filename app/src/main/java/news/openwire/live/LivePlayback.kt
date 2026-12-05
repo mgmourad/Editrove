@@ -161,6 +161,9 @@ class LiveController(context: Context, private val beforePlay: () -> Unit = {}) 
         }
     }
 
+    /** True when [id] is the item loaded now (playing or paused). */
+    fun isCurrent(id: String) = _now.value?.id == id
+
     fun toggle() = withController { c ->
         if (c.isPlaying) c.pause() else {
             beforePlay()
@@ -171,7 +174,4 @@ class LiveController(context: Context, private val beforePlay: () -> Unit = {}) 
     }
 
     fun stop() = withController { c -> c.stop(); c.clearMediaItems(); _now.value = null }
-
-    /** Pauses video when its page goes away (radio keeps playing). */
-    fun pauseVideo() { if (_now.value?.isVideo == true) controller?.pause() }
 }

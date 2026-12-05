@@ -42,7 +42,7 @@ fun RibbonWave(
     colors: List<Color> = defaultWaveColors(),
     strands: Int = 7,
     /** How much of the box the crests use. */
-    swell: Float = 0.82f,
+    swell: Float = 1f,
 ) {
     val still = rememberReduceMotion()
     val running = active && !still
@@ -68,7 +68,7 @@ fun RibbonWave(
 fun WaveBacked(
     active: Boolean,
     modifier: Modifier = Modifier,
-    alpha: Float = 0.5f,
+    alpha: Float = 0.8f,
     colors: List<Color> = defaultWaveColors(),
     strands: Int = 7,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
@@ -122,7 +122,7 @@ private fun DrawScope.drawRibbon(
         val c = kotlin.math.sin(x * 15.3 + 1.9) * swing3
         val amplitude = ((0.54 * a + 0.32 * b + 0.14 * c) * 2.3).coerceIn(-1.0, 1.0)
         // Tapered at both ends, so the ribbon fades into the box instead of being cut.
-        val edge = kotlin.math.sin(Math.PI * x)
+        val edge = 0.45 + 0.55 * kotlin.math.sin(Math.PI * x)
         wave[i] = (amplitude * edge * gain).toFloat()
     }
 
@@ -159,14 +159,14 @@ private fun DrawScope.drawRibbon(
     val ks = FloatArray(strands) { (it - half) / half.coerceAtLeast(1f) }
     for (s in 0 until strands - 1) {
         val mids = kotlin.math.abs((ks[s] + ks[s + 1]) / 2f)
-        drawPath(band(ks[s], ks[s + 1]), brush, alpha = 0.10f + 0.16f * (1f - mids))
+        drawPath(band(ks[s], ks[s + 1]), brush, alpha = 0.20f + 0.26f * (1f - mids))
     }
     // The strands themselves, over their own colour.
     for (s in 0 until strands) {
         val out = kotlin.math.abs(ks[s])
         val path = strand(ks[s])
         // A soft wide pass under a crisp one: a glow without the cost of a blur.
-        drawPath(path, brush, alpha = 0.14f * (1f - out * 0.45f), style = Stroke(thin * 3.4f, cap = StrokeCap.Round))
-        drawPath(path, brush, alpha = 0.30f + 0.34f * (1f - out), style = Stroke(thin, cap = StrokeCap.Round))
+        drawPath(path, brush, alpha = 0.22f * (1f - out * 0.45f), style = Stroke(thin * 3.4f, cap = StrokeCap.Round))
+        drawPath(path, brush, alpha = 0.42f + 0.38f * (1f - out), style = Stroke(thin, cap = StrokeCap.Round))
     }
 }

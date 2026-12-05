@@ -21,9 +21,10 @@ import news.openwire.ui.theme.Glass
 import news.openwire.ui.theme.rememberReduceMotion
 
 /**
- * Editrove's waveform: a bundle of strands tracing one travelling wave, each at a little more
- * amplitude than the last, so they fan apart at the crests and pinch back together where the
- * wave crosses the line. Colour runs along its length, cool at one end and warm at the other.
+ * Editrove's waveform: a bundle of strands tracing one standing wave, each at a little more
+ * amplitude than the last, so they fan apart at the crests and pinch back together at the nodes.
+ * The nodes stay where they are and the figure swells and settles between them — it never slides
+ * along its own length, which would read as a progress bar rather than as sound. Colour runs along its length, cool at one end and warm at the other.
  *
  * It is the only waveform in the app, and it is always a backing: it fills whatever card, pill
  * or player it belongs to, behind the words, at an alpha the caller sets. The briefing player,
@@ -104,21 +105,25 @@ private fun DrawScope.drawRibbon(
     val half = (strands - 1) / 2f
 
     // One shape, sampled once: every strand is this wave at its own amplitude.
+    // A standing wave, not a travelling one: each component is a shape fixed along the width
+    // (its nodes always in the same places) swinging up and down on its own clock. The figure
+    // forms and settles in place; nothing slides along it, which would read as a progress bar.
+    val swing1 = kotlin.math.sin(t * 1.90)
+    val swing2 = kotlin.math.sin(t * 1.27 + 1.1)
+    val swing3 = kotlin.math.sin(t * 2.90 + 0.4)
+    // A floor so the figure never collapses to a line between words, and the rest of the
+    // height earned by how loud it actually is.
+    val gain = if (running) 0.22 + 0.78 * loud else 0.26
     val wave = FloatArray(POINTS + 1)
     for (i in 0..POINTS) {
         val x = i / POINTS.toDouble()
-        // Three travelling components at odd ratios: the figure never repeats itself.
-        val a = kotlin.math.sin(x * 9.4 - t * 1.9)
-        val b = kotlin.math.sin(x * 5.1 + t * 1.27 + 0.7)
-        val c = kotlin.math.sin(x * 15.3 - t * 2.9 + 1.9)
-        val travel = ((0.54 * a + 0.32 * b + 0.14 * c) * 1.85).coerceIn(-1.0, 1.0)
+        val a = kotlin.math.sin(x * 9.4) * swing1
+        val b = kotlin.math.sin(x * 5.1 + 0.7) * swing2
+        val c = kotlin.math.sin(x * 15.3 + 1.9) * swing3
+        val amplitude = ((0.54 * a + 0.32 * b + 0.14 * c) * 2.3).coerceIn(-1.0, 1.0)
         // Tapered at both ends, so the ribbon fades into the box instead of being cut.
         val edge = kotlin.math.sin(Math.PI * x)
-        // A floor so the figure never collapses to a line between words, and the rest of
-        // the height earned by how loud it actually is.
-        val gain = if (running) 0.22 + 0.78 * loud else 0.26
-        val breathe = gain * (0.88 + 0.12 * kotlin.math.sin(t * 0.8 + x * 2.1))
-        wave[i] = (travel * edge * breathe).toFloat()
+        wave[i] = (amplitude * edge * gain).toFloat()
     }
 
     val dx = size.width / POINTS

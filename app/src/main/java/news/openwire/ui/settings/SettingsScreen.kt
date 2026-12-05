@@ -2190,6 +2190,10 @@ private fun BackupPage(vm: SettingsViewModel) {
 private fun AboutPage() {
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
+    // Shown only when Android has one: the stack trace from the last crash or ANR, so a fault
+    // someone hits in the world can be read off their own phone instead of guessed at.
+    val crash = remember { news.openwire.diagnostics.LastExit.lastFailure(context) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Section {
             Text("Editrove", style = serif(28.sp, FontWeight.Bold), color = Glass.textPrimary)
@@ -2212,6 +2216,29 @@ private fun AboutPage() {
         Section {
             Label(tr(R.string.license))
             Text(tr(R.string.license_body), style = sans(13.sp, lineHeight = 20.sp), color = Glass.textPrimary)
+        }
+        crash?.let { c ->
+            Section {
+                Label(tr(R.string.diag_crash))
+                Text(tr(R.string.diag_crash_hint), style = sans(12.sp, lineHeight = 18.sp), color = Glass.textSecondary)
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    c.reason + " · " + news.openwire.domain.engine.NewsProcessor.formatRelativeTime(c.at),
+                    style = mono(11.sp), color = Glass.accentSoft,
+                )
+                c.trace?.let { tr0 ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        tr0.lineSequence().take(6).joinToString("\n"),
+                        style = mono(9.5.sp), color = Glass.textSecondary, maxLines = 6, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                OutlineButton(tr(R.string.diag_copy)) {
+                    clipboard.setText(androidx.compose.ui.text.AnnotatedString(news.openwire.diagnostics.LastExit.asText(context, c)))
+                    Toast.makeText(context, tr(R.string.diag_copied), Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 }

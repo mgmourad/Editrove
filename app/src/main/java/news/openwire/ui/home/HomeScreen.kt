@@ -834,119 +834,129 @@ private fun TabFeed(
             return@HorizontalPager
         }
 
-        // Only a refresh the reader started opens the pull band (automatic updates stay out of the way).
-        val userRefreshingIds by vm.userRefreshing.collectAsState()
-        val isRefreshing = when (t) {
-            NavTab.DISCOVER -> userRefreshingIds.isNotEmpty()
-            NavTab.SAVED, NavTab.LIVE, NavTab.OPINION -> false
-            else -> topic.id in userRefreshingIds
-        }
-        RuleRefreshBox(
-            refreshing = isRefreshing,
-            ticker = vm.ticker,
-            newCount = { vm.newStories.value[topic.id]?.ids?.size ?: 0 },
-            onRefresh = { vm.refresh() },
-            topInset = padding.calculateTopPadding() - 6.dp,
-            modifier = Modifier.fillMaxSize(),
+        // A page the pager keeps alive beside the one you are on is still composing: its lead
+        // slideshow would go on turning and its photos would fly through the shared-element
+        // overlay, which draws above everything — the stray pictures seen over other pages.
+        // Off the settled page, the feed is held and registers no shared photo at all.
+        val onPage = pager.settledPage == page
+        CompositionLocalProvider(
+            LocalFeedCovered provides (LocalFeedCovered.current || !onPage),
+            LocalImageTransition provides (if (onPage) LocalImageTransition.current else null),
         ) {
-        val newHere = if (t == NavTab.TODAY) newStoriesMap[topic.id] else null
-        if (t == NavTab.TODAY) LaunchedEffect(topic.id) { vm.loadVideos(topic.id) }
-        // For You follows the loves and the stories on screen (the top of the page isn't repeated there).
-        if (t == NavTab.TODAY) {
-            val top = (feeds[topic.id] as? FeedResult.Success)?.articles?.take(12)?.map { it.id }?.toSet().orEmpty()
-            LaunchedEffect(topic.id, likedIds, top) { vm.buildForYou(topic.id, top) }
-        }
-        // Audio page: a tap on a story reads it aloud (again: pause); its Open button opens it.
-        val narrator = rememberStoryNarrator()
-        val storyAudio = remember(narrator, onOpen) { StoryAudio(narrator, onOpen) }
-        val tapStory: (Article) -> Unit = if (t == NavTab.AUDIO) narrator::toggle else onOpen
-        CompositionLocalProvider(LocalStoryAudio provides if (t == NavTab.AUDIO) storyAudio else null) {
-        EditorialGrid(stateFor(t), padding, Modifier.fillMaxSize(), columns = columns) {
-            fullRow("masthead") {
-                // Today carries the paper's name and edition; the other pages their own name and a line on what they hold.
-                val (title, slogan) = when (t) {
-                    NavTab.DISCOVER -> tr(R.string.page_discover) to tr(R.string.slogan_discover)
-                    NavTab.AUDIO -> tr(R.string.page_audio) to tr(R.string.slogan_audio)
-                    NavTab.SAVED -> tr(R.string.page_saved) to tr(R.string.slogan_saved)
-                    else -> "Editrove" to null
-                }
-                Masthead(userSettings.edition.city, onEdition = { vm.openSettings() }, onSettings = { vm.openSettings() }, title = title, slogan = slogan)
+            // Only a refresh the reader started opens the pull band (automatic updates stay out of the way).
+            val userRefreshingIds by vm.userRefreshing.collectAsState()
+            val isRefreshing = when (t) {
+                NavTab.DISCOVER -> userRefreshingIds.isNotEmpty()
+                NavTab.SAVED, NavTab.LIVE, NavTab.OPINION -> false
+                else -> topic.id in userRefreshingIds
             }
-            // The live bar: the latest from every topic shown, live coverage and breaking stories first
-            // (an all-Arabic tab gets its own Arabic bar, drifting right).
-            val tickerItems = news.openwire.ui.home.TickerFeed.forTab(topic, topicsList.filter { it.isVisible }.map { tp ->
-                tp to ((feeds[tp.id] as? FeedResult.Success)?.articles.orEmpty())
-            })
-            fun feed(articles: List<Article>, category: String, ticker: Boolean, title: String) = feedItems(
-                archive = archive,
-                articles = articles, category = category, compact = compact,
-                selectedId = ui.selectedId, savedIds = ui.savedIds, likedIds = ui.likedIds,
-                onOpen = tapStory, onToggleSaved = { vm.toggleSaved(it) }, onToggleLiked = { vm.toggleLiked(it) },
-                showTicker = ticker, sectionTitle = title, magazine = magazine,
-                marketWatch = ticker && topic.id == "BUSINESS",
-                ticker = tickerItems,
-                newIds = newHere?.ids?.toSet().orEmpty(),
-                newSince = newHere?.since ?: 0L,
-                videos = if (t == NavTab.TODAY) videosMap[topic.id].orEmpty() else emptyList(),
-                columns = columns,
-                forYou = if (t == NavTab.TODAY) forYouMap[topic.id].orEmpty() else emptyList(),
-            )
-            when (t) {
-                NavTab.TODAY, NavTab.AUDIO -> {
-                    fullRow("pills") { CategoryPills(topicsList, topicIndex, onSelect = { vm.selectTopic(it) }) }
-                    when (val r = feeds[topic.id]) {
-                        is FeedResult.Success -> {
-                            fullRow("controls") {
-                                FeedControls(
-                                    sortMode = userSettings.sortMode,
-                                    updatedAt = r.updatedAt,
-                                    refreshing = r.refreshing || topic.id in refreshingIds,
-                                    failed = r.failedSources,
-                                    onSort = { vm.setSortMode(it) },
-                                    onRefresh = { vm.refresh() },
-                                )
+            RuleRefreshBox(
+                refreshing = isRefreshing,
+                ticker = vm.ticker,
+                newCount = { vm.newStories.value[topic.id]?.ids?.size ?: 0 },
+                onRefresh = { vm.refresh() },
+                topInset = padding.calculateTopPadding() - 6.dp,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+            val newHere = if (t == NavTab.TODAY) newStoriesMap[topic.id] else null
+            if (t == NavTab.TODAY) LaunchedEffect(topic.id) { vm.loadVideos(topic.id) }
+            // For You follows the loves and the stories on screen (the top of the page isn't repeated there).
+            if (t == NavTab.TODAY) {
+                val top = (feeds[topic.id] as? FeedResult.Success)?.articles?.take(12)?.map { it.id }?.toSet().orEmpty()
+                LaunchedEffect(topic.id, likedIds, top) { vm.buildForYou(topic.id, top) }
+            }
+            // Audio page: a tap on a story reads it aloud (again: pause); its Open button opens it.
+            val narrator = rememberStoryNarrator()
+            val storyAudio = remember(narrator, onOpen) { StoryAudio(narrator, onOpen) }
+            val tapStory: (Article) -> Unit = if (t == NavTab.AUDIO) narrator::toggle else onOpen
+            CompositionLocalProvider(LocalStoryAudio provides if (t == NavTab.AUDIO) storyAudio else null) {
+            EditorialGrid(stateFor(t), padding, Modifier.fillMaxSize(), columns = columns) {
+                fullRow("masthead") {
+                    // Today carries the paper's name and edition; the other pages their own name and a line on what they hold.
+                    val (title, slogan) = when (t) {
+                        NavTab.DISCOVER -> tr(R.string.page_discover) to tr(R.string.slogan_discover)
+                        NavTab.AUDIO -> tr(R.string.page_audio) to tr(R.string.slogan_audio)
+                        NavTab.SAVED -> tr(R.string.page_saved) to tr(R.string.slogan_saved)
+                        else -> "Editrove" to null
+                    }
+                    Masthead(userSettings.edition.city, onEdition = { vm.openSettings() }, onSettings = { vm.openSettings() }, title = title, slogan = slogan)
+                }
+                // The live bar: the latest from every topic shown, live coverage and breaking stories first
+                // (an all-Arabic tab gets its own Arabic bar, drifting right).
+                val tickerItems = news.openwire.ui.home.TickerFeed.forTab(topic, topicsList.filter { it.isVisible }.map { tp ->
+                    tp to ((feeds[tp.id] as? FeedResult.Success)?.articles.orEmpty())
+                })
+                fun feed(articles: List<Article>, category: String, ticker: Boolean, title: String) = feedItems(
+                    archive = archive,
+                    articles = articles, category = category, compact = compact,
+                    selectedId = ui.selectedId, savedIds = ui.savedIds, likedIds = ui.likedIds,
+                    onOpen = tapStory, onToggleSaved = { vm.toggleSaved(it) }, onToggleLiked = { vm.toggleLiked(it) },
+                    showTicker = ticker, sectionTitle = title, magazine = magazine,
+                    marketWatch = ticker && topic.id == "BUSINESS",
+                    ticker = tickerItems,
+                    newIds = newHere?.ids?.toSet().orEmpty(),
+                    newSince = newHere?.since ?: 0L,
+                    videos = if (t == NavTab.TODAY) videosMap[topic.id].orEmpty() else emptyList(),
+                    columns = columns,
+                    forYou = if (t == NavTab.TODAY) forYouMap[topic.id].orEmpty() else emptyList(),
+                )
+                when (t) {
+                    NavTab.TODAY, NavTab.AUDIO -> {
+                        fullRow("pills") { CategoryPills(topicsList, topicIndex, onSelect = { vm.selectTopic(it) }) }
+                        when (val r = feeds[topic.id]) {
+                            is FeedResult.Success -> {
+                                fullRow("controls") {
+                                    FeedControls(
+                                        sortMode = userSettings.sortMode,
+                                        updatedAt = r.updatedAt,
+                                        refreshing = r.refreshing || topic.id in refreshingIds,
+                                        failed = r.failedSources,
+                                        onSort = { vm.setSortMode(it) },
+                                        onRefresh = { vm.refresh() },
+                                    )
+                                }
+                                val ordered = news.openwire.domain.engine.FeedOrdering.apply(r.articles, userSettings.sortMode)
+                                if (t == NavTab.AUDIO) fullRow("briefing-${topic.id}") { HeadlineBriefingCard(topic.label, ordered, userSettings.briefing, topicId = topic.id, onSettings = { vm.openSettingsAt("briefing") }, fresh = { force -> vm.freshStories(topic, force) }) }
+                                feed(ordered, topic.label, ticker = t == NavTab.TODAY, title = if (t == NavTab.AUDIO) tr(R.string.feed_listen_next) else tr(R.string.feed_bento))
                             }
-                            val ordered = news.openwire.domain.engine.FeedOrdering.apply(r.articles, userSettings.sortMode)
-                            if (t == NavTab.AUDIO) fullRow("briefing-${topic.id}") { HeadlineBriefingCard(topic.label, ordered, userSettings.briefing, topicId = topic.id, onSettings = { vm.openSettingsAt("briefing") }, fresh = { force -> vm.freshStories(topic, force) }) }
-                            feed(ordered, topic.label, ticker = t == NavTab.TODAY, title = if (t == NavTab.AUDIO) tr(R.string.feed_listen_next) else tr(R.string.feed_bento))
+                            is FeedResult.Error -> fullRow("err-${topic.id}") {
+                                MessageCard(tr(R.string.msg_unable_load, topic.label), r.message, tr(R.string.action_try_again)) { vm.retry(topic) }
+                            }
+                            is FeedResult.Empty -> fullRow("empty-${topic.id}") {
+                                MessageCard(tr(R.string.msg_no_stories), tr(R.string.msg_no_stories_body), tr(R.string.action_refresh)) { vm.retry(topic) }
+                            }
+                            null, FeedResult.Loading -> skeletonItems()
                         }
-                        is FeedResult.Error -> fullRow("err-${topic.id}") {
-                            MessageCard(tr(R.string.msg_unable_load, topic.label), r.message, tr(R.string.action_try_again)) { vm.retry(topic) }
-                        }
-                        is FeedResult.Empty -> fullRow("empty-${topic.id}") {
-                            MessageCard(tr(R.string.msg_no_stories), tr(R.string.msg_no_stories_body), tr(R.string.action_refresh)) { vm.retry(topic) }
-                        }
-                        null, FeedResult.Loading -> skeletonItems()
                     }
+                    NavTab.DISCOVER -> {
+                        fullRow("search") { SearchPill(query, vm::setQuery) }
+                        val pastedUrl = news.openwire.domain.engine.SharedUrl.extract(query).takeIf { query.contains('.') && !query.trim().contains(' ') }
+                        if (!pastedUrl.isNullOrEmpty()) fullRow("open-link") {
+                            MessageCard(tr(R.string.msg_open_link), pastedUrl + "\n" + tr(R.string.msg_open_link_body), tr(R.string.action_open)) { vm.openLink(pastedUrl) }
+                        }
+                        if (visible.isEmpty()) {
+                            fullRow("discover-empty") {
+                                if (query.isBlank()) MessageCard(tr(R.string.msg_gathering), tr(R.string.msg_gathering_body))
+                                else MessageCard(tr(R.string.msg_no_match, query), tr(R.string.msg_no_match_body))
+                            }
+                        } else {
+                            feed(visible, tr(R.string.tab_discover), ticker = false, title = if (query.isBlank()) tr(R.string.feed_top_across) else tr(R.string.feed_results))
+                        }
+                    }
+                    NavTab.SAVED -> {
+                        if (visible.isEmpty()) {
+                            fullRow("saved-empty") {
+                                MessageCard(tr(R.string.msg_no_saved), tr(R.string.msg_no_saved_body))
+                            }
+                        } else {
+                            feed(visible, tr(R.string.tab_saved), ticker = false, title = tr(R.string.feed_saved_stories))
+                        }
+                    }
+                    NavTab.LIVE, NavTab.OPINION -> Unit // drawn by their own screens above
                 }
-                NavTab.DISCOVER -> {
-                    fullRow("search") { SearchPill(query, vm::setQuery) }
-                    val pastedUrl = news.openwire.domain.engine.SharedUrl.extract(query).takeIf { query.contains('.') && !query.trim().contains(' ') }
-                    if (!pastedUrl.isNullOrEmpty()) fullRow("open-link") {
-                        MessageCard(tr(R.string.msg_open_link), pastedUrl + "\n" + tr(R.string.msg_open_link_body), tr(R.string.action_open)) { vm.openLink(pastedUrl) }
-                    }
-                    if (visible.isEmpty()) {
-                        fullRow("discover-empty") {
-                            if (query.isBlank()) MessageCard(tr(R.string.msg_gathering), tr(R.string.msg_gathering_body))
-                            else MessageCard(tr(R.string.msg_no_match, query), tr(R.string.msg_no_match_body))
-                        }
-                    } else {
-                        feed(visible, tr(R.string.tab_discover), ticker = false, title = if (query.isBlank()) tr(R.string.feed_top_across) else tr(R.string.feed_results))
-                    }
-                }
-                NavTab.SAVED -> {
-                    if (visible.isEmpty()) {
-                        fullRow("saved-empty") {
-                            MessageCard(tr(R.string.msg_no_saved), tr(R.string.msg_no_saved_body))
-                        }
-                    } else {
-                        feed(visible, tr(R.string.tab_saved), ticker = false, title = tr(R.string.feed_saved_stories))
-                    }
-                }
-                NavTab.LIVE, NavTab.OPINION -> Unit // drawn by their own screens above
             }
-        }
-        }
+            }
+            }
         }
     }
 }

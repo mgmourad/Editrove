@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.9.3
+
+**Stray photos, a lighter waveform, and a crash report you can read off your own phone.**
+
+- **Photos from the lead slideshow no longer appear over other pages.** The page you are on is not the only one alive: the pager keeps its neighbours composed, so their lead slideshows went on turning, and a turning slideshow hands its photo to the shared-element layer — which draws above everything, including whatever page is actually in front. Off the settled page a feed is now held still and registers no shared photo at all. This covers the Settings case from 0.9.9.2 as well, and at its root rather than by special case.
+- **The waveform costs a quarter of what it did.** It was rebuilding its colour and a dozen paths for every strand on every frame, for each of the two or three of them that can be on screen at once — at 120 Hz that is felt in the battery and in the smoothness of a scroll. It is now drawn about thirty times a second, with its brush and paths kept and reused. It looks the same.
+- **Settings › About shows the last crash report** when Android has one. Android keeps the stack trace from a crash or an ANR for a while; this reads its own, shows when it happened and offers to copy it. It needs no permission, adds no crash handler and sends nothing anywhere — it is there so a fault hit in the world can be read and fixed instead of guessed at.
+
 ### 0.9.9.2
 
 **The crash in a built-in topic's sources, headlines that no longer end in an ellipsis, and a stream you can keep track of.**

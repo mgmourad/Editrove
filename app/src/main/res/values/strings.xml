@@ -621,4 +621,8 @@
     <string name="briefing_language_hint">Automatic reads in Editrove’s language, or in Arabic when most stories are in Arabic. Stories in another language are read in their own voice.</string>
     <string name="pip_background">Keep Listening</string>
     <string name="pip_background_hint">Close the window and keep the sound playing</string>
+    <string name="diag_crash">Last Crash Report</string>
+    <string name="diag_crash_hint">Android kept the stack trace from the last time Editrove stopped unexpectedly. It stays on this phone; copy it to send it in.</string>
+    <string name="diag_copy">Copy Report</string>
+    <string name="diag_copied">Crash report copied</string>
 </resources>

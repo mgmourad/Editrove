@@ -619,4 +619,8 @@
     <string name="briefing_language_hint">En automático, el resumen se lee en el idioma de Editrove, o en árabe si la mayoría de las noticias están en árabe. Una noticia en otro idioma se lee con la voz de ese idioma.</string>
     <string name="pip_background">Seguir escuchando</string>
     <string name="pip_background_hint">Cerrar la ventana y mantener el sonido</string>
+    <string name="diag_crash">Último informe de fallo</string>
+    <string name="diag_crash_hint">Android guardó el rastro del último cierre inesperado de Editrove. Permanece en este teléfono; cópialo para enviarlo.</string>
+    <string name="diag_copy">Copiar informe</string>
+    <string name="diag_copied">Informe copiado</string>
 </resources>

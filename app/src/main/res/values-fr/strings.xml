@@ -619,4 +619,8 @@
     <string name="briefing_language_hint">En automatique, le point est lu dans la langue d’Editrove, ou en arabe si la plupart des articles sont en arabe. Un article dans une autre langue est lu avec la voix de sa langue.</string>
     <string name="pip_background">Continuer l’écoute</string>
     <string name="pip_background_hint">Fermer la fenêtre et garder le son</string>
+    <string name="diag_crash">Dernier rapport de plantage</string>
+    <string name="diag_crash_hint">Android a conservé la trace du dernier arrêt inattendu d’Editrove. Elle reste sur ce téléphone ; copiez-la pour l’envoyer.</string>
+    <string name="diag_copy">Copier le rapport</string>
+    <string name="diag_copied">Rapport copié</string>
 </resources>

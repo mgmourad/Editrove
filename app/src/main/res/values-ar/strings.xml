@@ -619,4 +619,8 @@
     <string name="briefing_language_hint">في الوضع التلقائي تُقرأ النشرة بلغة التطبيق، أو بالعربية إذا كانت معظم الأخبار بالعربية. وتُقرأ الأخبار المكتوبة بلغة أخرى بصوت تلك اللغة.</string>
     <string name="pip_background">متابعة الاستماع</string>
     <string name="pip_background_hint">إغلاق النافذة مع استمرار الصوت</string>
+    <string name="diag_crash">آخر تقرير تعطل</string>
+    <string name="diag_crash_hint">احتفظ أندرويد بتتبُّع آخر توقّف غير متوقع لإدِتروف. يبقى على هذا الهاتف؛ انسخه لإرساله.</string>
+    <string name="diag_copy">نسخ التقرير</string>
+    <string name="diag_copied">تم نسخ التقرير</string>
 </resources>

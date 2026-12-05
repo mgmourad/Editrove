@@ -1,0 +1,4 @@
+Editrove 0.9.9.3
+• Fixed: photos from the lead slideshow could appear over other pages. A page the pager keeps alive beside yours went on turning its slideshow, and its photos flew through the layer that draws above everything.
+• The waveform costs a quarter of what it did — drawn about thirty times a second with its brush and paths reused, rather than rebuilt on every frame. It looks the same.
+• Settings › About shows the last crash report when Android has one, with a button to copy it. Nothing is sent anywhere.

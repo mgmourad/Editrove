@@ -619,4 +619,8 @@
     <string name="briefing_language_hint">Automatisch liest das Briefing in der Sprache von Editrove, oder auf Arabisch, wenn die meisten Meldungen arabisch sind. Meldungen in einer anderen Sprache werden mit deren Stimme gelesen.</string>
     <string name="pip_background">Weiter hören</string>
     <string name="pip_background_hint">Fenster schließen, Ton läuft weiter</string>
+    <string name="diag_crash">Letzter Absturzbericht</string>
+    <string name="diag_crash_hint">Android hat den Stack-Trace des letzten unerwarteten Beendens aufbewahrt. Er bleibt auf diesem Telefon; kopieren Sie ihn zum Senden.</string>
+    <string name="diag_copy">Bericht kopieren</string>
+    <string name="diag_copied">Bericht kopiert</string>
 </resources>

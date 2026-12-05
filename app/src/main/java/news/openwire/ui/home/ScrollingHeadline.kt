@@ -15,6 +15,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.State
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -73,20 +74,7 @@ fun ScrollingHeadline(
     }
 
     var over by remember(text) { mutableIntStateOf(0) }
-    val shift = remember(text) { Animatable(0f) }
-    val climb = remember(over, density) {
-        with(density) { (over / CrawlSpeed.toPx() * 1_000f).toInt().coerceIn(700, 9_000) }
-    }
-    LaunchedEffect(text, over) {
-        shift.snapTo(0f)
-        if (over <= 0) return@LaunchedEffect
-        while (true) {
-            delay(DwellTop)
-            shift.animateTo(-over.toFloat(), tween(climb, easing = LinearEasing))
-            delay(DwellEnd)
-            shift.animateTo(0f, tween((climb * 2 / 3).coerceAtLeast(400), easing = FastOutSlowInEasing))
-        }
-    }
+    val shift = headlineCrawl(text, over)
     Box(modifier.fillMaxWidth().height(with(density) { at.height.toDp() }).clipToBounds()) {
         Text(
             text, style = style, color = color,
@@ -101,4 +89,29 @@ fun ScrollingHeadline(
                 .graphicsLayer { translationY = shift.value },
         )
     }
+}
+
+/**
+ * The crawl itself, shared by the cards that size their own headline: a shift that holds at the
+ * top, climbs [over] pixels at reading pace, holds on the last line and glides back, for as long
+ * as the headline is on screen. Zero while there is nothing to climb.
+ */
+@Composable
+internal fun headlineCrawl(key: Any?, over: Int): State<Float> {
+    val density = LocalDensity.current
+    val shift = remember(key) { Animatable(0f) }
+    val climb = remember(over, density) {
+        with(density) { (over / CrawlSpeed.toPx() * 1_000f).toInt().coerceIn(700, 9_000) }
+    }
+    LaunchedEffect(key, over) {
+        shift.snapTo(0f)
+        if (over <= 0) return@LaunchedEffect
+        while (true) {
+            delay(DwellTop)
+            shift.animateTo(-over.toFloat(), tween(climb, easing = LinearEasing))
+            delay(DwellEnd)
+            shift.animateTo(0f, tween((climb * 2 / 3).coerceAtLeast(400), easing = FastOutSlowInEasing))
+        }
+    }
+    return shift.asState()
 }

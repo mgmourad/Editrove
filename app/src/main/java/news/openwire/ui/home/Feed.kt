@@ -1533,14 +1533,22 @@ private fun FitHeadline(text: String, color: Color, boxHeight: Dp, minSize: Floa
         }
         var size by remember(text, widthPx, heightPx, minSize, maxSize) { mutableStateOf(guess) }
         val atFloor = size <= minSize
+        // Even at the smallest size some headlines still run past the box. Rather than cut one
+        // with an ellipsis, it is set whole and crawls inside the box, as the other cards do.
+        var over by remember(text, widthPx, heightPx) { androidx.compose.runtime.mutableIntStateOf(0) }
+        val shift = headlineCrawl(text to widthPx, if (atFloor) over else 0)
         Text(
             text,
             style = styleAt(size),
             color = color,
-            maxLines = if (atFloor) with(density) { (heightPx / (size * 1.28f).sp.toPx()).toInt().coerceAtLeast(1) } else Int.MAX_VALUE,
-            overflow = TextOverflow.Ellipsis,
-            onTextLayout = { r -> if (!atFloor && (r.size.height > heightPx || r.hasVisualOverflow)) size = (size - 0.5f).coerceAtLeast(minSize) },
-            modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true),
+            maxLines = Int.MAX_VALUE,
+            overflow = TextOverflow.Clip,
+            onTextLayout = { r ->
+                if (!atFloor && (r.size.height > heightPx || r.hasVisualOverflow)) size = (size - 0.5f).coerceAtLeast(minSize)
+                else if (atFloor) over = (r.size.height - heightPx).toInt().coerceAtLeast(0)
+            },
+            modifier = Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true)
+                .graphicsLayer { translationY = shift.value },
         )
     }
 }

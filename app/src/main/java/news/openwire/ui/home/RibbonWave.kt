@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+package news.openwire.ui.home
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import news.openwire.ui.theme.Glass
+import news.openwire.ui.theme.rememberReduceMotion
+
+/**
+ * Editrove's waveform: a bundle of strands tracing one travelling wave, each at a little more
+ * amplitude than the last, so they fan apart at the crests and pinch back together where the
+ * wave crosses the line. Colour runs along its length, cool at one end and warm at the other.
+ *
+ * It is the only waveform in the app, and it is always a backing: it fills whatever card, pill
+ * or player it belongs to, behind the words, at an alpha the caller sets. The briefing player,
+ * the story mini-player, the reader's Listen card, the Live page's on-air panel and the corner
+ * pill all draw this.
+ *
+ * Still (paused, or the system's animation scale off) it holds a shallow pose rather than
+ * vanishing, so the shape still reads as sound that is loaded but not running.
+ */
+@Composable
+fun RibbonWave(
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    /** Along the wave's length. Two or more; the middle of the run is the hot core. */
+    colors: List<Color> = defaultWaveColors(),
+    strands: Int = 7,
+    /** How much of the box the crests use. */
+    swell: Float = 0.82f,
+) {
+    val still = rememberReduceMotion()
+    val running = active && !still
+    val clock = remember { mutableFloatStateOf(0f) }
+    // The measured loudness, followed quickly on the way up and let down gently, so a crest
+    // lands on the beat of the voice instead of lagging it.
+    val loud = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(running) {
+        if (!running) { loud.floatValue = 0f; return@LaunchedEffect }
+        val t0 = withFrameMillis { it }
+        while (true) withFrameMillis {
+            clock.floatValue = (it - t0) / 1_000f
+            val m = WaveLevel.now()
+            val was = loud.floatValue
+            loud.floatValue = if (m > was) was + (m - was) * 0.45f else was + (m - was) * 0.12f
+        }
+    }
+    Canvas(modifier) { drawRibbon(clock.floatValue.toDouble(), running, loud.floatValue, colors, strands, swell) }
+}
+
+/** The ribbon behind [content], filling it: the way every player and card wears it. */
+@Composable
+fun WaveBacked(
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    alpha: Float = 0.5f,
+    colors: List<Color> = defaultWaveColors(),
+    strands: Int = 7,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    androidx.compose.foundation.layout.Box(modifier) {
+        RibbonWave(active, Modifier.matchParentSize().alpha(alpha), colors, strands)
+        content()
+    }
+}
+
+/** Indigo through the accent to a warm edge: the app's own colours along the wave. */
+@Composable
+fun defaultWaveColors(): List<Color> {
+    val g = Glass
+    return listOf(g.indigo, g.accentSoft, g.accent, g.indigo)
+}
+
+private const val POINTS = 56
+
+private fun DrawScope.drawRibbon(
+    t: Double,
+    running: Boolean,
+    /** The measured loudness of what is playing, 0..1. */
+    loud: Float,
+    colors: List<Color>,
+    strands: Int,
+    swell: Float,
+) {
+    if (size.width <= 0f || size.height <= 0f) return
+    val mid = size.height / 2f
+    val amp = size.height / 2f * swell
+    val brush = Brush.horizontalGradient(colors)
+    val thin = (size.height * 0.035f).coerceIn(1.2f, 3.2f)
+    val half = (strands - 1) / 2f
+
+    // One shape, sampled once: every strand is this wave at its own amplitude.
+    val wave = FloatArray(POINTS + 1)
+    for (i in 0..POINTS) {
+        val x = i / POINTS.toDouble()
+        // Three travelling components at odd ratios: the figure never repeats itself.
+        val a = kotlin.math.sin(x * 9.4 - t * 1.9)
+        val b = kotlin.math.sin(x * 5.1 + t * 1.27 + 0.7)
+        val c = kotlin.math.sin(x * 15.3 - t * 2.9 + 1.9)
+        val travel = ((0.54 * a + 0.32 * b + 0.14 * c) * 1.85).coerceIn(-1.0, 1.0)
+        // Tapered at both ends, so the ribbon fades into the box instead of being cut.
+        val edge = kotlin.math.sin(Math.PI * x)
+        // A floor so the figure never collapses to a line between words, and the rest of
+        // the height earned by how loud it actually is.
+        val gain = if (running) 0.22 + 0.78 * loud else 0.26
+        val breathe = gain * (0.88 + 0.12 * kotlin.math.sin(t * 0.8 + x * 2.1))
+        wave[i] = (travel * edge * breathe).toFloat()
+    }
+
+    fun strand(k: Float): Path = Path().apply {
+        val dx = size.width / POINTS
+        for (i in 0..POINTS) {
+            val x = i * dx
+            val y = mid + k * amp * wave[i]
+            if (i == 0) moveTo(x, y) else {
+                // A smooth join: the control points sit halfway between the samples.
+                val px = (i - 1) * dx
+                val py = mid + k * amp * wave[i - 1]
+                cubicTo(px + dx / 2f, py, x - dx / 2f, y, x, y)
+            }
+        }
+    }
+
+    // Outermost strands first, so the innermost read brightest.
+    for (s in 0 until strands) {
+        val k = (s - half) / half.coerceAtLeast(1f)
+        val out = kotlin.math.abs(k)
+        val path = strand(k)
+        // A soft wide pass under a crisp one: a glow without the cost of a blur.
+        drawPath(path, brush, alpha = 0.20f * (1f - out * 0.45f), style = Stroke(thin * 3.4f, cap = StrokeCap.Round))
+        drawPath(path, brush, alpha = 0.40f + 0.35f * (1f - out), style = Stroke(thin, cap = StrokeCap.Round))
+    }
+}

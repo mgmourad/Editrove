@@ -438,14 +438,15 @@ private fun FullscreenVideo(player: Player, onExit: () -> Unit) {
 
 @Composable
 private fun RadioNow(c: LivePalette, now: NowLive, onToggle: () -> Unit, onStop: () -> Unit) {
-    Row(
+    news.openwire.ui.home.WaveBacked(
+        now.playing && !now.buffering,
         Modifier.fillMaxWidth().clip(Corner(20.dp))
             .background(Brush.horizontalGradient(listOf(c.surfaceHi, c.surface)))
-            .border(1.dp, c.line, Corner(20.dp)).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .border(1.dp, c.line, Corner(20.dp)),
+        colors = listOf(c.signal, c.red, c.signal),
     ) {
-        Equalizer(c, now.playing && !now.buffering)
-        Spacer(Modifier.width(14.dp))
+      Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.width(2.dp))
         Column(Modifier.weight(1f)) {
             Text(tr(R.string.live_now_playing).uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = c.red)
             Text(now.title, style = serif(20.sp, FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -460,19 +461,10 @@ private fun RadioNow(c: LivePalette, now: NowLive, onToggle: () -> Unit, onStop:
         ) { Icon(if (now.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, tr(if (now.playing) R.string.action_pause else R.string.live_play), tint = c.onRed) }
         Spacer(Modifier.width(6.dp))
         Icon(Icons.Filled.Close, tr(R.string.live_stop), tint = c.dim, modifier = Modifier.clip(CircleShape).clickable(onClick = onStop).padding(10.dp).size(20.dp))
+      }
     }
 }
 
-@Composable
-private fun Equalizer(c: LivePalette, active: Boolean) {
-    val t = rememberInfiniteTransition(label = "eq")
-    Row(Modifier.height(30.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        listOf(520, 380, 640, 450).forEachIndexed { i, ms ->
-            val h by t.animateFloat(0.25f, 1f, infiniteRepeatable(tween(ms), RepeatMode.Reverse), label = "bar$i")
-            Box(Modifier.width(4.dp).fillMaxHeight(if (active) h else 0.25f).clip(Corner(2.dp)).background(c.signal))
-        }
-    }
-}
 
 @Composable
 private fun StationRow(c: LivePalette, st: Station, playing: Boolean, onPlay: () -> Unit) {

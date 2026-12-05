@@ -89,6 +89,12 @@ class BriefingPlayer(
     var progress by mutableStateOf("")
         private set
 
+    /** The word on the air: what the waveform is drawn from while the briefing reads. */
+    private var wordAt = 0L
+    private var wordMs = 300L
+    private var wordLevel = 0f
+    private val reading = { if (playing) spokenEnvelope(wordAt, wordMs, wordLevel, loading) else 0f }
+
     /** A briefing is loaded (playing or paused). */
     val active: Boolean get() = title != null
 
@@ -206,6 +212,15 @@ class BriefingPlayer(
                     if (u.pos == pos && !u.silence) { lineIndex = u.line; lineStartedAt = android.os.SystemClock.elapsedRealtime(); notifyChange() }
                 }
             }
+            // The word being spoken, for the waveform: its length stands for its weight.
+            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                val u = parse(utteranceId) ?: return
+                if (u.session != session) return
+                val letters = (end - start).coerceIn(1, 12)
+                wordLevel = 0.35f + 0.65f * (letters / 12f)
+                wordMs = ((letters * 62 + 90) / prefs().speed.coerceIn(0.5f, 2.5f)).toLong()
+                wordAt = android.os.SystemClock.elapsedRealtime()
+            }
             override fun onDone(utteranceId: String?) {
                 val u = parse(utteranceId) ?: return
                 if (u.last) scope.launch { if (u.session == session && u.pos == pos) advance() }
@@ -230,6 +245,7 @@ class BriefingPlayer(
      * the presenter name a built-in topic in the briefing's own language.
      */
     fun play(topicLabel: String, articles: List<news.openwire.domain.model.Article>, topicId: String? = null) {
+        WaveLevel.hold(reading)
         stopAudio()
         val p = prefs()
         topic = topicLabel
@@ -411,6 +427,7 @@ class BriefingPlayer(
 
     /** Stops and unloads (closes the floating player). */
     fun stop() {
+        WaveLevel.release(reading)
         stopAudio()
         title = null
         segs.clear(); segStory.clear()
@@ -873,7 +890,8 @@ fun rememberBriefingPlayer(): BriefingPlayer {
 fun FloatingPlayerPill(player: BriefingPlayer, haze: HazeState?, modifier: Modifier = Modifier) {
     val g = Glass
     val haptics = LocalHapticFeedback.current
-    Row(
+    WaveBacked(
+        player.playing,
         modifier
             .widthIn(max = 420.dp)
             .fillMaxWidth()
@@ -881,9 +899,12 @@ fun FloatingPlayerPill(player: BriefingPlayer, haze: HazeState?, modifier: Modif
                 if (haze != null) Modifier.glassSurface(PillShape, fill = Color.Transparent, elevation = 18.dp).frostedGlass(haze)
                 else Modifier.glassSurface(PillShape, fill = g.glassElevated, elevation = 18.dp),
             )
-            .padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(PillShape),
     ) {
+      Row(
+        Modifier.padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
         SkipButton(Icons.Filled.SkipPrevious, tr(R.string.previous_story)) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); player.skipPrevious() }
         Box(
             Modifier.glowShadow(g.accent, 10.dp).size(40.dp).clip(CircleShape).background(g.accent)
@@ -904,14 +925,13 @@ fun FloatingPlayerPill(player: BriefingPlayer, haze: HazeState?, modifier: Modif
                 player.storyTitle ?: listOf(player.title.orEmpty(), player.progress).filter { it.isNotBlank() }.joinToString("  ·  "),
                 style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.height(4.dp))
-            Box(Modifier.height(16.dp)) { Waveform(player.playing) }
         }
         Spacer(Modifier.width(8.dp))
         Box(
             Modifier.size(32.dp).clip(CircleShape).clickable { player.stop() },
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Filled.Close, contentDescription = tr(R.string.cd_close_player), tint = g.textSecondary, modifier = Modifier.size(18.dp)) }
+      }
     }
 }
 

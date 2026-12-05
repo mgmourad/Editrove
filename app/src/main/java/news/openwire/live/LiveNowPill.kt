@@ -86,7 +86,7 @@ fun LiveNowPill(live: LiveController, onOpen: () -> Unit, modifier: Modifier = M
         ) {
             // The spectrum is the pill's backing, not an ornament beside the words: it fills the
             // pill edge to edge, faint enough to read the name straight over it.
-            LiveSpectrum(n.playing, g.accent, Modifier.matchParentSize().alpha(0.20f))
+            news.openwire.ui.home.RibbonWave(n.playing, Modifier.matchParentSize().alpha(0.40f), strands = 5)
             Row(
                 Modifier.padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -117,51 +117,6 @@ fun LiveNowPill(live: LiveController, onOpen: () -> Unit, modifier: Modifier = M
                     )
                 }
             }
-        }
-    }
-}
-
-/**
- * An audio spectrum behind the pill: bands from low to high, each a bar from the foot, each
- * moving at its own rate. Loudness falls away toward the high end as it does in real sound, and
- * a slow sweep travels across the bands, so it reads as an analyser rather than a picket fence.
- */
-@Composable
-private fun LiveSpectrum(playing: Boolean, color: Color, modifier: Modifier = Modifier) {
-    val still = rememberReduceMotion()
-    val clock = remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(playing, still) {
-        if (!playing || still) return@LaunchedEffect
-        val t0 = withFrameMillis { it }
-        while (true) withFrameMillis { clock.floatValue = (it - t0) / 1_000f }
-    }
-    Canvas(modifier) {
-        val gap = 2.dp.toPx()
-        val bw = 5.dp.toPx()
-        val n = ((size.width + gap) / (bw + gap)).toInt().coerceIn(6, 40)
-        val step = (size.width + gap) / n
-        val t = clock.floatValue.toDouble()
-        val radius = CornerRadius(bw / 2, bw / 2)
-        for (i in 0 until n) {
-            val f = (i / (n - 1.0).coerceAtLeast(1.0))
-            // The band's own resting loudness: a low shelf that rolls off toward the top end.
-            val shelf = 0.30 + 0.62 * kotlin.math.exp(-2.1 * f) + 0.10 * kotlin.math.sin(f * 11.0)
-            val level = if (!playing || still) {
-                (shelf * 0.5).toFloat()
-            } else {
-                // Two detunings per band plus a sweep across them: never a repeating pattern.
-                val a = kotlin.math.sin(t * (3.1 + i * 0.47) + i * 1.7)
-                val b = kotlin.math.sin(t * (1.3 + i * 0.19) + i * 0.6)
-                val sweep = 0.5 + 0.5 * kotlin.math.sin(t * 0.9 - f * 3.4)
-                (shelf * (0.42 + 0.38 * sweep) * (0.72 + 0.2 * a + 0.16 * b)).coerceIn(0.06, 1.0).toFloat()
-            }
-            val h = (size.height * level).coerceAtLeast(bw)
-            drawRoundRect(
-                color,
-                topLeft = Offset(i * step, size.height - h),
-                size = Size(bw, h),
-                cornerRadius = radius,
-            )
         }
     }
 }

@@ -5,6 +5,7 @@ Editrove 0.9.9.2
 • Audio: a playing story's buttons sit on a real pill, and Stop shows only while that story is read.
 • Video Moments: the panel behind a title fades in instead of starting on a hard line.
 • Live: a playing stream keeps a pill in the corner wherever you go, carries on when you leave the Live page, and shrinks into Picture-in-Picture (with a Keep Listening button) when you leave the app.
+• One waveform everywhere, drawn from the actual audio: it fills the player it belongs to instead of sitting beside it as a strip of bars.
 • Live: a station's own button pauses and resumes it. Reading a story aloud and a live stream never play at once.
 • Settings no longer shows stray photos from the feed behind it.
 • Folded: back-to-top no longer sits on "Continue on …".

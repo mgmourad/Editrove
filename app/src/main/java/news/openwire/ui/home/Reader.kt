@@ -761,7 +761,6 @@ private fun BodySkeleton() {
 
 // ---- Narrated briefing (on-device TTS) ---------------------------------------------
 
-private val WaveHeights = listOf(35, 65, 90, 50, 80, 100, 60, 40, 85, 70, 95, 45, 75, 60, 85, 50, 70, 90, 40, 65)
 
 @Composable
 private fun AudioBriefingCard(article: Article, content: ArticleContent?) {
@@ -772,8 +771,9 @@ private fun AudioBriefingCard(article: Article, content: ArticleContent?) {
     val narrator = rememberStoryNarrator()
     val playing = narrator.current?.id == article.id && narrator.playing
 
-    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    GlassCard(modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(0.dp)) {
+      WaveBacked(playing, Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.glowShadow(g.accent, 14.dp).size(40.dp).clip(CircleShape).background(g.accent)
                     .clickable {
@@ -802,39 +802,9 @@ private fun AudioBriefingCard(article: Article, content: ArticleContent?) {
                         style = mono(10.sp, tracking = 0.sp), color = g.textPrimary.copy(alpha = 0.6f),
                     )
                 }
-                Spacer(Modifier.height(6.dp))
-                Waveform(playing)
             }
         }
-    }
-}
-
-/** `wavePulse`: bars breathe between 35% and 100% height, staggered 70ms apart. */
-@Composable
-internal fun Waveform(playing: Boolean, modifier: Modifier = Modifier) {
-    val g = Glass
-    val t = rememberInfiniteTransition(label = "wave")
-    // As many 4dp bars (3dp gaps) as fit, spread edge to edge across the container.
-    androidx.compose.foundation.layout.BoxWithConstraints(modifier.height(16.dp).fillMaxWidth()) {
-        val count = ((maxWidth.value + 3f) / 7f).toInt().coerceAtLeast(8)
-        Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.SpaceBetween) {
-            repeat(count) { i ->
-                val h = WaveHeights[(i * 7 + i / WaveHeights.size) % WaveHeights.size]
-                val pulse by t.animateFloat(
-                    0.35f, 1f,
-                    infiniteRepeatable(tween(450), RepeatMode.Reverse, StartOffset((i * 70) % 900)),
-                    label = "bar$i",
-                )
-                Box(
-                    Modifier.width(4.dp).fillMaxHeight(h / 100f)
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin(0.5f, 1f)
-                            scaleY = if (playing) pulse else 1f
-                        }
-                        .clip(PillShape).background(g.accent.copy(alpha = 0.85f)),
-                )
-            }
-        }
+      }
     }
 }
 

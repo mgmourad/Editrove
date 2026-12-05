@@ -212,6 +212,7 @@ class StoryNarrator(
         preloaded = content
         briefing().let { if (it.active) it.stop() }
         stopOthers()
+        WaveLevel.hold(reading)
         current = a
         playing = true
         loading = true
@@ -296,7 +297,11 @@ class StoryNarrator(
         changed()
     }
 
+    /** What the waveform is drawn from while this story is being read. */
+    private val reading = { if (playing) envelope(this) else 0f }
+
     fun stop() {
+        WaveLevel.release(reading)
         session++
         job?.cancel()
         runCatching { tts.stop() }
@@ -594,8 +599,10 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
                 .then(
                     if (haze != null) Modifier.glassSurface(PillShape, fill = Color.Transparent, elevation = 18.dp).frostedGlass(haze)
                     else Modifier.glassSurface(PillShape, fill = g.deviceBg.copy(alpha = 0.96f), elevation = 18.dp),
-                ),
+                ).clip(PillShape),
         ) {
+          WaveBacked(n.playing, Modifier.fillMaxWidth()) {
+            Column {
             Row(Modifier.padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     Modifier.glowShadow(g.accent, 10.dp).size(40.dp).clip(CircleShape).background(g.accent).clickable { n.toggle(story) },
@@ -613,8 +620,6 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
                         style = mono(9.sp, FontWeight.SemiBold, 0.14.em), color = g.accentSoft, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(story.title, style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Spacer(Modifier.height(4.dp))
-                    Box(Modifier.height(16.dp)) { Waveform(n.playing) }
                 }
                 Spacer(Modifier.width(8.dp))
                 // Close: stops the story and puts the player away.
@@ -624,6 +629,8 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
             Box(Modifier.padding(horizontal = 22.dp).padding(bottom = 6.dp).fillMaxWidth().height(2.dp).background(g.hairline)) {
                 Box(Modifier.fillMaxHeight().fillMaxWidth(n.progress).background(g.accent))
             }
+            }
+          }
         }
     }
 }

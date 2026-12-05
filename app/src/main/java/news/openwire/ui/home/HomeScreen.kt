@@ -1018,7 +1018,9 @@ private fun HeadlineBriefingCard(
             refreshNote = (if (added > 0) msgNew(added) else msgSame) to true
         }
     }
-    GlassCard(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), contentPadding = PaddingValues(18.dp)) {
+    GlassCard(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp), contentPadding = PaddingValues(0.dp)) {
+      news.openwire.ui.home.WaveBacked(playing, Modifier.fillMaxWidth()) {
+       Column(Modifier.padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr(R.string.audio_briefing_kicker), style = mono(10.sp, FontWeight.SemiBold, 0.16.sp), color = g.accentSoft, modifier = Modifier.weight(1f))
             Row(
@@ -1089,8 +1091,6 @@ private fun HeadlineBriefingCard(
                 SkipButton(Icons.Filled.SkipPrevious, tr(R.string.previous_story)) { player.skipPrevious() }
                 SkipButton(Icons.Filled.SkipNext, tr(R.string.next_story)) { player.skipNext() }
             }
-            Spacer(Modifier.width(10.dp))
-            Box(Modifier.weight(1f).height(16.dp)) { Waveform(playing) }
         }
         // Something is on its way: the latest stories, the voice, or the next story's text.
         androidx.compose.animation.AnimatedVisibility(updating || refreshing || (mine && player.loading)) {
@@ -1111,6 +1111,8 @@ private fun HeadlineBriefingCard(
             Spacer(Modifier.height(10.dp))
             Text(tr(R.string.briefing_now, player.storyTitle.orEmpty()), style = sans(12.sp, FontWeight.Medium), color = g.textPrimary.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+       }
+      }
     }
 }
 

@@ -45,6 +45,8 @@
             android:name=".EditroveActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+            android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:windowSoftInputMode="adjustResize"
             android:launchMode="singleTop"
             android:theme="@style/Theme.OpenWire">

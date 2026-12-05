@@ -169,6 +169,11 @@ class EditroveActivity : ComponentActivity() {
             LaunchedEffect(Unit) {
                 vm.messages.collect { Toast.makeText(this@EditroveActivity, it, Toast.LENGTH_SHORT).show() }
             }
+            val pip by inPip.collectAsState()
+            if (pip) {
+                OpenWireTheme(darkTheme = true) { news.openwire.live.LivePipContent(container.live) }
+                return@setContent
+            }
             val setup = news.openwire.onboarding.OnboardingGate.showing
             var notice by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
             androidx.compose.animation.AnimatedContent(
@@ -206,6 +211,31 @@ class EditroveActivity : ComponentActivity() {
 
     /** The Daily Brief widget draws its text in the reader's fonts: redraw it when they change. */
     private fun refreshBriefWidget() { runCatching { news.openwire.widget.BriefWidgets.updateAll(applicationContext) } }
+
+    /** True while the window is a Picture-in-Picture tile: it shows the live stream alone. */
+    private val inPip = kotlinx.coroutines.flow.MutableStateFlow(false)
+
+    /**
+     * Leaving the app (Home, Recents) with a stream on the air: the window shrinks to a
+     * Picture-in-Picture tile instead of going away, so live TV keeps its picture and radio keeps
+     * a face. A stream that is only loaded, or paused, is left alone — nothing to watch.
+     */
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return
+        if (isInPictureInPictureMode || isChangingConfigurations) return
+        val now = container.live.now.value ?: return
+        if (!now.playing) return
+        val params = news.openwire.live.livePipParams(now.isVideo) ?: return
+        runCatching { enterPictureInPictureMode(params) }
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        inPip.value = isInPictureInPictureMode
+        // Closing the tile is not a reason to stop the stream: Editrove plays on in the background
+        // either way, with its controls in the notification, as radio already did.
+    }
 
     /**
      * The launcher icon (the chosen one, or for Auto the one for the phone's mode) is switched

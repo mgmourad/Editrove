@@ -1,0 +1,9 @@
+Editrove 0.9.9.2
+• Fixed: editing a built-in topic's sources crashed the app the moment the sheet opened.
+• Headlines too long for their card now scroll gently in place instead of ending in an ellipsis.
+• Instrument Serif and Aref Ruqaa are set a tenth larger: both are condensed and read small beside the other faces.
+• Audio: the buttons on a playing story sit on a real pill, and Stop appears only while that story is being read.
+• Video Moments: the panel behind a title fades in instead of starting on a hard line.
+• Live: a stream keeps a pill in the corner wherever you go, with its name and an ✕, and the window shrinks into Picture-in-Picture when you leave the app.
+• Settings no longer shows stray photos from the feed's slideshow behind it.
+• Folded: back-to-top no longer sits on top of "Continue on …".

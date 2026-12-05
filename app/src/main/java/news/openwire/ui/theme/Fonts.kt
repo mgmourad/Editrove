@@ -40,6 +40,9 @@ private fun singleWeight(@FontRes res: Int, @FontRes italic: Int? = null) = Font
  * Instrument Serif comes in one weight. For Bolder Text it ships thickened at three strengths
  * (made with `tools/fonts/embolden.py`, renamed "Instrument Serif Editrove Bold 1–3" as the
  * OFL asks of modified fonts).
+ *
+ * It is condensed, so matching x-heights alone still reads small next to the other headline
+ * faces: the whole family is normalized to 0.474 rather than the shared 0.431 (a tenth larger).
  */
 private val InstrumentBold = listOf(
     R.font.instrument_serif_b1 to R.font.instrument_serif_italic_b1,
@@ -161,6 +164,9 @@ fun SecondaryFont.cut(w: Int, boost: Int): Cut = when (this) {
  * Arabic (right-to-left) headline fonts. "" is the phone's own Arabic font. Every file is cut
  * down to Arabic and sized to one optical body height (`tools/fonts/normalize.py`), so each
  * reads at the same size as the others and alongside the headline font.
+ *
+ * Aref Ruqaa is the one exception: a Ruqaa hand draws small bodies under tall strokes, so at the
+ * shared 0.420 it reads smaller than the rest. It is normalized to 0.462, a tenth larger.
  */
 enum class ArabicHeadlineFont(val id: String, val label: String) {
     PHONE("", ""),

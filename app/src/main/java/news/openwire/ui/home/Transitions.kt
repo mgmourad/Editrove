@@ -59,6 +59,14 @@ class ImageTransition(
 
 val LocalImageTransition = compositionLocalOf<ImageTransition?> { null }
 
+/**
+ * True while a full-screen overlay (Settings) covers the feed. The feed is still composed
+ * underneath, so anything that animates there has to be held: a shared article photo would
+ * otherwise fly across the shared-transition overlay, which draws above that cover, and the
+ * lead slideshow would keep turning pages — spending work, and setting those photos off.
+ */
+val LocalFeedCovered = compositionLocalOf { false }
+
 /** Opening: the card's photo grows into the reader hero (620 ms, emphasized decelerate). */
 @OptIn(ExperimentalSharedTransitionApi::class)
 private val ImageBounds = BoundsTransform { _: Rect, _: Rect -> tween(620, easing = EmphasizedDecelerate) }

@@ -408,12 +408,20 @@ fun Modifier.storyAudio(article: Article, shape: Shape = RectangleShape, outset:
                     }
                 }
                 // The card's buttons sit on their own dark pill, clear of the tint and the waveform.
+                // The gap left for them is the pill's own shape, not its bounding box: a square
+                // hole would show its corners around the pill and read as a box under it.
                 val hole = audio.buttonsRect?.translate(-cardAt.value.x + o, -cardAt.value.y + o)
+                // No buttons on screen: a zero-size hole, which takes nothing away.
+                val holePath = Path().apply {
+                    addRoundRect(
+                        androidx.compose.ui.geometry.RoundRect(
+                            hole?.left ?: 0f, hole?.top ?: 0f, hole?.right ?: 0f, hole?.bottom ?: 0f,
+                            CornerRadius((hole?.height ?: 0f) / 2f, (hole?.height ?: 0f) / 2f),
+                        ),
+                    )
+                }
                 clipPath(path) {
-                  clipRect(
-                    hole?.left ?: 0f, hole?.top ?: 0f, hole?.right ?: 0f, hole?.bottom ?: 0f,
-                    clipOp = androidx.compose.ui.graphics.ClipOp.Difference,
-                  ) {
+                  clipPath(holePath, clipOp = androidx.compose.ui.graphics.ClipOp.Difference) {
                     // The tint, then the read part a good shade deeper (from the leading edge).
                     drawRect(g.accent.copy(alpha = 0.24f), size = box)
                     val p = n.progress
@@ -527,8 +535,11 @@ private const val FLASH_MS = 700L
 fun AudioCardButtons(article: Article, tint: Color = Glass.textPrimary.copy(alpha = 0.7f), background: Color = Color.Transparent, border: Color = Color.Transparent, padding: Dp = 6.dp, iconSize: Dp = 16.dp, gap: Dp = 0.dp) {
     val audio = LocalStoryAudio.current ?: return
     val on = audio.narrator.current?.id == article.id
-    if (gap > 0.dp) Spacer(Modifier.width(gap))
-    CardIcon(Icons.Filled.Stop, tr(R.string.audio_stop), if (on) Glass.accent else tint.copy(alpha = tint.alpha * 0.55f), background, border, padding, iconSize, enabled = on) { audio.narrator.stop() }
+    // Stop belongs to a story that is actually being read: nothing to stop otherwise.
+    if (on) {
+        if (gap > 0.dp) Spacer(Modifier.width(gap))
+        CardIcon(Icons.Filled.Stop, tr(R.string.audio_stop), Glass.accent, background, border, padding, iconSize) { audio.narrator.stop() }
+    }
     if (gap > 0.dp) Spacer(Modifier.width(gap))
     CardIcon(Icons.AutoMirrored.Outlined.OpenInNew, tr(R.string.audio_open), tint, background, border, padding, iconSize) { audio.open(article) }
 }

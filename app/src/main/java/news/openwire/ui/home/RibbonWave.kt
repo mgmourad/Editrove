@@ -15,6 +15,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import news.openwire.ui.theme.Amber400
+import news.openwire.ui.theme.Fuchsia400
 import news.openwire.ui.theme.Glass
 import news.openwire.ui.theme.rememberReduceMotion
 
@@ -80,7 +82,7 @@ fun WaveBacked(
 @Composable
 fun defaultWaveColors(): List<Color> {
     val g = Glass
-    return listOf(g.indigo, g.accentSoft, g.accent, g.indigo)
+    return listOf(g.indigo, Fuchsia400, g.accent, Amber400, g.accent, Fuchsia400, g.indigo)
 }
 
 private const val POINTS = 56
@@ -119,27 +121,47 @@ private fun DrawScope.drawRibbon(
         wave[i] = (travel * edge * breathe).toFloat()
     }
 
-    fun strand(k: Float): Path = Path().apply {
-        val dx = size.width / POINTS
-        for (i in 0..POINTS) {
+    val dx = size.width / POINTS
+
+    fun trace(path: Path, k: Float, forward: Boolean, start: Boolean) {
+        val range = if (forward) 0..POINTS else POINTS downTo 0
+        var first = true
+        for (i in range) {
             val x = i * dx
             val y = mid + k * amp * wave[i]
-            if (i == 0) moveTo(x, y) else {
+            if (first && start) path.moveTo(x, y) else if (first) path.lineTo(x, y) else {
                 // A smooth join: the control points sit halfway between the samples.
-                val px = (i - 1) * dx
-                val py = mid + k * amp * wave[i - 1]
-                cubicTo(px + dx / 2f, py, x - dx / 2f, y, x, y)
+                val j = if (forward) i - 1 else i + 1
+                val px = j * dx
+                val py = mid + k * amp * wave[j]
+                path.cubicTo((px + x) / 2f, py, (px + x) / 2f, y, x, y)
             }
+            first = false
         }
     }
 
-    // Outermost strands first, so the innermost read brightest.
+    fun strand(k: Float): Path = Path().apply { trace(this, k, forward = true, start = true) }
+
+    /** The sheet of colour between two neighbouring strands. */
+    fun band(kA: Float, kB: Float): Path = Path().apply {
+        trace(this, kA, forward = true, start = true)
+        trace(this, kB, forward = false, start = false)
+        close()
+    }
+
+    // The colour lives between the strands: each gap is filled, and the fills stack toward the
+    // middle, so the figure is a body of light with the lines reading as its grain.
+    val ks = FloatArray(strands) { (it - half) / half.coerceAtLeast(1f) }
+    for (s in 0 until strands - 1) {
+        val mids = kotlin.math.abs((ks[s] + ks[s + 1]) / 2f)
+        drawPath(band(ks[s], ks[s + 1]), brush, alpha = 0.10f + 0.16f * (1f - mids))
+    }
+    // The strands themselves, over their own colour.
     for (s in 0 until strands) {
-        val k = (s - half) / half.coerceAtLeast(1f)
-        val out = kotlin.math.abs(k)
-        val path = strand(k)
+        val out = kotlin.math.abs(ks[s])
+        val path = strand(ks[s])
         // A soft wide pass under a crisp one: a glow without the cost of a blur.
-        drawPath(path, brush, alpha = 0.20f * (1f - out * 0.45f), style = Stroke(thin * 3.4f, cap = StrokeCap.Round))
-        drawPath(path, brush, alpha = 0.40f + 0.35f * (1f - out), style = Stroke(thin, cap = StrokeCap.Round))
+        drawPath(path, brush, alpha = 0.14f * (1f - out * 0.45f), style = Stroke(thin * 3.4f, cap = StrokeCap.Round))
+        drawPath(path, brush, alpha = 0.30f + 0.34f * (1f - out), style = Stroke(thin, cap = StrokeCap.Round))
     }
 }

@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 0.9.10
 
-**The crash while a story was being read, stray photos, and a lighter waveform.**
+**The Headlines Brief, a waveform that is the sound, and the crash while a story was being read.**
 
 - **Fixed: the app crashed when a story was being read aloud and the feed was scrolled.** While a story plays, its card leaves room at the top for the speaker disc, and the width of that room is measured from the card's own buttons. It was measured off their *visible* bounds, which shrink towards nothing as the card scrolls past the edge of the screen — and once they fell below the two points that measurement subtracts, the layout was handed a negative padding and threw. Scrolling the playing card off the top did it every time, which is also the moment the mini player appears, so the mini player looked like the culprit. The buttons' own, unclipped rectangle is now what is kept, and the room left can no longer go below zero. The gap in the card's tint is steadier for it too: it used to shrink with the card as it left the screen.
 - **Photos from the lead slideshow no longer appear over other pages.** The page you are on is not the only one alive: the pager keeps its neighbours composed, so their lead slideshows went on turning, and a turning slideshow hands its photo to the shared-element layer — which draws above everything, including whatever page is actually in front. Off the settled page a feed is now held still and registers no shared photo at all. This covers the Settings case from 0.9.9.2 as well, and at its root rather than by special case.

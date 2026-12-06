@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import news.openwire.ui.home.frostedGlass
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -67,7 +68,13 @@ import news.openwire.ui.theme.rememberReduceMotion
  * clear of the reader's back-to-top button (see the caller's offset).
  */
 @Composable
-fun LiveNowPill(live: LiveController, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+fun LiveNowPill(
+    live: LiveController,
+    onOpen: () -> Unit,
+    modifier: Modifier = Modifier,
+    /** The page behind, for the frosted backing; without one the pill falls back to a fill. */
+    haze: dev.chrisbanes.haze.HazeState? = null,
+) {
     val now by live.now.collectAsState()
     val g = Glass
     AnimatedVisibility(
@@ -80,7 +87,16 @@ fun LiveNowPill(live: LiveController, onOpen: () -> Unit, modifier: Modifier = M
         val band = tr(if (n.isVideo) R.string.live_tv else R.string.live_radio)
         Box(
             Modifier.widthIn(max = 260.dp).clip(PillShape)
-                .glassSurface(PillShape, fill = g.glassElevated, elevation = 16.dp)
+                .then(
+                    // Frosted over whatever it is sitting on, like every other floating pill;
+                    // a flat fill only where there is no page behind to blur.
+                    if (haze != null) {
+                        Modifier.glassSurface(PillShape, fill = Color.Transparent, elevation = 16.dp)
+                            .frostedGlass(haze)
+                    } else {
+                        Modifier.glassSurface(PillShape, fill = g.glassElevated, elevation = 16.dp)
+                    },
+                )
                 .clickable(onClickLabel = band) { onOpen() }
                 .semantics { contentDescription = "$band · ${n.title}" },
         ) {

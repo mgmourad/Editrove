@@ -1,0 +1,6 @@
+Editrove 0.9.11
+• The waveform shows in the light theme: on paper it is laid down as ink rather than as added light, which a pale page swallowed.
+• A standing wave of the app's own now runs over the measured one, which is the part that reads as motion.
+• The range stands about half the height of whatever it fills, and every layer is more opaque.
+• Unfolded, the mini-players and the live pill are frosted over the page behind, as the folded ones already were.
+• The live pill steps clear of the reader's back-to-top button when a story is open.

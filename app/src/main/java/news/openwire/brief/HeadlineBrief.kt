@@ -50,9 +50,14 @@ object HeadlineBrief {
     private const val EXTRA_SLOT = "slot"
     private const val NOTIFICATION_ID = 4500
     private const val GROUP = "editrove_headline_brief"
-    /** Headlines to a card: four whole ones fit an expanded notification on any phone. */
-    private const val PAGE = 4
-    private const val MAX_PAGES = 3
+    /**
+     * Headlines to a card. Three, not four: a headline given as many lines as it needs can run
+     * to three of them, and four such rows with the newsroom under each overrun the height
+     * Android allows an expanded notification — the last row is then simply not drawn.
+     */
+    private const val PAGE = 3
+    /** Twelve headlines at three to a card, and the room to clear a longer brief's leftovers. */
+    private const val MAX_PAGES = 4
 
     /** (Re)books every delivery that is on, and cancels the rest. */
     fun schedule(context: Context, prefs: HeadlineBriefPrefs) {
@@ -164,8 +169,14 @@ object HeadlineBrief {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val nm = NotificationManagerCompat.from(context)
+        val at = System.currentTimeMillis()
         try {
-            pages.forEachIndexed { p, page ->
+            // Posted last page first, and stamped so the first page is the newest. The shade
+            // orders a group by when each card arrived and pays no attention to a sort key, so
+            // posting in reading order puts the brief in the shade upside down — headline one
+            // at the bottom.
+            pages.indices.reversed().forEach { p ->
+                val page = pages[p]
                 val small = RemoteViews(context.packageName, R.layout.notif_brief_small)
                 header(small)
                 small.setTextViewText(R.id.notice_lead, page.first().title)
@@ -182,6 +193,8 @@ object HeadlineBrief {
                     // One sting for the set, sounded by the summary, not one per card.
                     .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
                     .setSortKey("%02d".format(p))
+                    .setWhen(at - p * 1_000L)
+                    .setShowWhen(false)
                     .setContentIntent(open)
                     .setAutoCancel(true)
                     .build()

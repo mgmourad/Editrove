@@ -180,8 +180,13 @@ private class Ridges(val layers: Int) {
     /** The quick shimmer over each dune, each on its own clock. Rad/s: these are a few hertz. */
     val beat = DoubleArray(layers) { 19.0 + 3.1 * it }
     val off = DoubleArray(layers) { it * 1.27 }
-    /** A ripple over the dune's own back, so it is not a bare curve. */
-    val rip = DoubleArray(layers) { 8.0 + 2.4 * it }
+    /**
+     * The ripple across a dune's own back, counted in cycles over the dune — not over the
+     * width of the box. A dune spans about a tenth of the box, so a frequency counted across
+     * the box changes by a fraction of a cycle over the dune and is seen as no ripple at all,
+     * only as the dune quietly growing and shrinking where nobody notices.
+     */
+    val rip = DoubleArray(layers) { 4.6 + 0.9 * it }
     val ripBeat = DoubleArray(layers) { 29.0 + 4.3 * it }
 
     /**
@@ -246,7 +251,7 @@ private fun DrawScope.drawRidges(
         // enough that the eye never mistakes it for the shape itself wallowing, while the band
         // still decides where the dune stands.
         val band = lvl.getOrElse(i) { 0f }.let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) }
-        val breath = 0.90 + 0.10 * kotlin.math.sin(t * shape.beat[i] + shape.off[i])
+        val breath = 0.86 + 0.14 * kotlin.math.sin(t * shape.beat[i] + shape.off[i])
         val ripple = kotlin.math.sin(t * shape.ripBeat[i])
         val h = top * shape.tall[i] * breath * (if (running) 0.06 + 0.94 * band else 0.20)
         for (p in 0..POINTS) {
@@ -257,7 +262,9 @@ private fun DrawScope.drawRidges(
             // Raised to a power below two rather than squared: a squared fall-off is a bell,
             // round at the top, and these want a peak.
             val fall = kotlin.math.exp(-kotlin.math.abs(u).pow(1.25))
-            val ride = 1.0 + 0.17 * kotlin.math.sin(x * shape.rip[i] + shape.off[i]) * ripple
+            // Counted in u, the distance out from this dune's own centre, so the ripple is
+            // actually seen on the dune instead of being spread across the whole box.
+            val ride = 1.0 + 0.22 * kotlin.math.sin(u * shape.rip[i] + shape.off[i]) * ripple
             shape.wave[p] = (base - h * fall * ride).toFloat()
         }
         val path = paths[i]

@@ -58,6 +58,11 @@ class OpenWireApp : Application(), BackgroundRefresher.Provider {
             container.settingsRepository.settings.map { it.briefing.slots }.distinctUntilChanged()
                 .collect { news.openwire.briefing.BriefingReminders.schedule(this@OpenWireApp, it) }
         }
+        // So does the Headlines Brief.
+        appScope.launch {
+            container.settingsRepository.settings.map { it.headlineBrief }.distinctUntilChanged()
+                .collect { news.openwire.brief.HeadlineBrief.schedule(this@OpenWireApp, it) }
+        }
         // Keep the periodic refresh in step with the user's preferences.
         appScope.launch {
             container.settingsRepository.settings

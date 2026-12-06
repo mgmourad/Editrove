@@ -50,6 +50,10 @@ val Indigo400 = Color(0xFF818CF8)
 val Emerald400 = Color(0xFF34D399)
 val Amber400 = Color(0xFFFBBF24)
 val Fuchsia400 = Color(0xFFE879F9)
+
+/** Two bright tones from outside the app's own pink-and-indigo family, for the waveform's light. */
+val Sky300 = Color(0xFF7DD3FC)
+val Orange400 = Color(0xFFFB923C)
 val Slate300 = Color(0xFFCBD5E1)
 val Slate900 = Color(0xFF0F172A)
 

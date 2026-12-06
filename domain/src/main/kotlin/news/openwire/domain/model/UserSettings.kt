@@ -67,6 +67,8 @@ data class UserSettings(
     val alerts: news.openwire.domain.alerts.AlertPrefs = news.openwire.domain.alerts.AlertPrefs(),
     /** Audio briefing voice, speed, length, detail and sound design. */
     val briefing: BriefingPrefs = BriefingPrefs(),
+    /** The Headlines Brief: a digest notification on a clock, off until turned on. */
+    val headlineBrief: HeadlineBriefPrefs = HeadlineBriefPrefs(),
 )
 
 enum class UnfoldedLayout(val label: String) { SPLIT("Split view"), FULL("Full view") }

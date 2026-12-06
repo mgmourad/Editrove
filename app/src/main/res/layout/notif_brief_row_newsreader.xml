@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- One headline in the brief, set in Newsreader.
+     Real text, not a picture of text: only the shade knows how wide its own panel is, so only
+     the shade can decide where a headline has to break or end. There is one of these layouts
+     per headline font the reader can choose, because a RemoteViews carries no typeface across
+     to the system's process — the font has to be named in the layout, where the system can
+     resolve it against this app's resources. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/row_root"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="top"
+    android:paddingTop="7dp" android:paddingBottom="7dp">
+    <TextView android:id="@+id/row_num" android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginEnd="7dp" android:fontFamily="@font/jetbrains_mono"
+        android:textSize="11sp" android:textColor="@color/brief_accent" />
+    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1" android:orientation="vertical">
+        <TextView android:id="@+id/row_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:fontFamily="@font/newsreader" android:textStyle="bold"
+            android:textSize="15sp" android:lineSpacingMultiplier="0.95" android:textColor="@color/brief_text" />
+        <TextView android:id="@+id/row_source" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:fontFamily="@font/jetbrains_mono"
+            android:textSize="9sp" android:letterSpacing="0.08" android:textColor="@color/brief_text_muted"
+            android:maxLines="1" android:ellipsize="end" />
+    </LinearLayout>
+</LinearLayout>

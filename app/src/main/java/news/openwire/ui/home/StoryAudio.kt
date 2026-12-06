@@ -298,7 +298,9 @@ class StoryNarrator(
     }
 
     /** What the waveform is drawn from while this story is being read. */
-    private val reading = { if (playing) envelope(this) else 0f }
+    private val reading = WaveLevel.Source { out ->
+        if (playing) speechBands(out, wordAt, wordMs, wordLevel, loading) else out.fill(0f)
+    }
 
     fun stop() {
         WaveLevel.release(reading)
@@ -326,7 +328,13 @@ class StoryNarrator(
 
 /** On the Audio page: the narrator, and opening a story (a tap plays it instead). */
 class StoryAudio(val narrator: StoryNarrator, val open: (Article) -> Unit) {
-    /** Where the playing card's buttons are (window px), so its overlay leaves them clear. */
+    /**
+     * Where the playing card's buttons are (window px), so its overlay leaves them clear.
+     *
+     * The buttons' own, unclipped rectangle. Their *visible* bounds would be the wrong thing to
+     * keep: as the card scrolls past an edge those shrink towards nothing, and both the hole in
+     * the overlay and the room left for the speaker disc are measured off this.
+     */
     var buttonsRect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
 }
 
@@ -340,7 +348,9 @@ fun Modifier.clearOfSpeaker(article: Article): Modifier = composed {
     // As wide as the disc the card draws, which is as tall as the buttons' pill.
     val density = androidx.compose.ui.platform.LocalDensity.current
     val w = audio.buttonsRect?.height?.let { with(density) { it.toDp() } } ?: 30.dp
-    this.padding(start = w - 2.dp)
+    // Never below zero: a padding that goes negative is thrown out by the layout, and a measured
+    // value has no floor of its own.
+    this.padding(start = (w - 2.dp).coerceAtLeast(0.dp))
 }
 
 /** Inside the playing card's button pill: icons in white. */
@@ -359,7 +369,12 @@ fun AudioButtonsRow(article: Article, content: @Composable androidx.compose.foun
     DisposableEffect(article.id) { onDispose { audio?.buttonsRect = null } }
     androidx.compose.runtime.CompositionLocalProvider(LocalPillTint provides Color.White) {
         Row(
-            Modifier.onGloballyPositioned { audio!!.buttonsRect = it.boundsInWindow() }
+            Modifier.onGloballyPositioned {
+                val at = it.positionInWindow()
+                audio!!.buttonsRect = androidx.compose.ui.geometry.Rect(
+                    at.x, at.y, at.x + it.size.width, at.y + it.size.height,
+                )
+            }
                 .clip(PillShape).background(Color.Black.copy(alpha = 0.50f)).padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically, content = content,
         )

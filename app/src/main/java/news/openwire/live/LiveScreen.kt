@@ -407,7 +407,7 @@ private fun VideoPanel(c: LivePalette, now: NowLive, player: Player?, onClose: (
                 Text(now.title, style = sans(14.sp, FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
                     when { now.error != null -> tr(R.string.live_unavailable); now.buffering -> tr(R.string.live_tuning); else -> tr(R.string.live_on_now) },
-                    style = sans(11.sp), color = if (now.error != null) c.red else c.dim,
+                    style = sans(11.sp).copy(shadow = news.openwire.ui.home.WaveShadow), color = if (now.error != null) c.red else c.dim,
                 )
             }
             Icon(
@@ -448,11 +448,11 @@ private fun RadioNow(c: LivePalette, now: NowLive, onToggle: () -> Unit, onStop:
       Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(Modifier.width(2.dp))
         Column(Modifier.weight(1f)) {
-            Text(tr(R.string.live_now_playing).uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = c.red)
-            Text(now.title, style = serif(20.sp, FontWeight.Bold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tr(R.string.live_now_playing).uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.16.em).copy(shadow = news.openwire.ui.home.WaveShadow), color = c.red)
+            Text(now.title, style = serif(20.sp, FontWeight.Bold).copy(shadow = news.openwire.ui.home.WaveShadow), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (now.error != null || now.buffering) Text(
                 if (now.error != null) tr(R.string.live_unavailable) else tr(R.string.live_tuning),
-                style = sans(11.sp), color = if (now.error != null) c.red else c.dim,
+                style = sans(11.sp).copy(shadow = news.openwire.ui.home.WaveShadow), color = if (now.error != null) c.red else c.dim,
             )
         }
         Box(
@@ -460,7 +460,7 @@ private fun RadioNow(c: LivePalette, now: NowLive, onToggle: () -> Unit, onStop:
             contentAlignment = Alignment.Center,
         ) { Icon(if (now.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, tr(if (now.playing) R.string.action_pause else R.string.live_play), tint = c.onRed) }
         Spacer(Modifier.width(6.dp))
-        Icon(Icons.Filled.Close, tr(R.string.live_stop), tint = c.dim, modifier = Modifier.clip(CircleShape).clickable(onClick = onStop).padding(10.dp).size(20.dp))
+        news.openwire.ui.home.ShadedIcon(Icons.Filled.Close, tr(R.string.live_stop), c.dim, Modifier.clip(CircleShape).clickable(onClick = onStop).padding(10.dp).size(20.dp))
       }
     }
 }

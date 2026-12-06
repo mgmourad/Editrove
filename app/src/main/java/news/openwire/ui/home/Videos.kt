@@ -240,7 +240,7 @@ fun ShortsPlayer(
                         ) { paused = !paused },
                     ) {
                         if (paused) Box(
-                            Modifier.align(Alignment.TopCenter).padding(top = top + vh / 2 - 38.dp).size(76.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)),
+                            Modifier.align(Alignment.TopCenter).padding(top = (top + vh / 2 - 38.dp).coerceAtLeast(0.dp)).size(76.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)),
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Filled.PlayArrow, tr(R.string.reader_play_video), tint = Color.White, modifier = Modifier.size(44.dp)) }
                     }

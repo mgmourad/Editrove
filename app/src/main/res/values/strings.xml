@@ -621,4 +621,20 @@
     <string name="briefing_language_hint">Automatic reads in Editrove’s language, or in Arabic when most stories are in Arabic. Stories in another language are read in their own voice.</string>
     <string name="pip_background">Keep Listening</string>
     <string name="pip_background_hint">Close the window and keep the sound playing</string>
+    <string name="diag_crash">Last Crash Report</string>
+    <string name="diag_crash_hint">Android kept the stack trace from the last time Editrove stopped unexpectedly. It stays on this phone; copy it to send it in.</string>
+    <string name="diag_copy">Copy Report</string>
+    <string name="diag_copied">Crash report copied</string>
+    <!-- Headlines Brief: a digest notification on a clock. -->
+    <string name="brief_notice">Headlines Brief</string>
+    <string name="brief_notice_sub">A set of headlines, delivered at times you choose</string>
+    <string name="brief_notice_channel">Headlines Brief</string>
+    <string name="brief_notice_channel_desc">Your headlines, gathered and delivered at the times you set.</string>
+    <string name="brief_notice_title">%1$d headlines</string>
+    <string name="brief_notice_count">Headlines in each brief</string>
+    <string name="brief_notice_times">Delivery times</string>
+    <string name="brief_notice_times_hint">Up to four a day. Tap a time to change it.</string>
+    <string name="brief_notice_preview">Send one now</string>
+    <string name="brief_notice_sent">Sent</string>
+    <string name="brief_notice_off">Turn on notifications first</string>
 </resources>

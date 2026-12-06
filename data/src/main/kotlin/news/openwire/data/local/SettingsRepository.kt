@@ -106,6 +106,10 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
         val splitDirection: String = "AUTO",
         val briefingVoices: Map<String, String> = emptyMap(),
         val briefingLanguage: String? = null,
+        val briefNotice: Boolean = false,
+        val briefNoticeCount: Int = 8,
+        val briefNoticeTopic: String = "TOP",
+        val briefNoticeSlots: String? = null,
     ) {
         fun toSettings() = UserSettings(
             edition = LocalEdition(city, region, country),
@@ -154,6 +158,12 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
                 voices = briefingVoices,
                 language = briefingLanguage,
             ),
+            headlineBrief = news.openwire.domain.model.HeadlineBriefPrefs(
+                enabled = briefNotice,
+                count = briefNoticeCount.takeIf { it in news.openwire.domain.model.HeadlineBriefPrefs.COUNTS } ?: 8,
+                topicId = briefNoticeTopic,
+                slots = news.openwire.domain.model.BriefDelivery.decode(briefNoticeSlots),
+            ),
         )
 
         companion object {
@@ -188,6 +198,10 @@ class PrefsSettingsRepository(context: Context) : SettingsRepository {
                 s.split.direction.name,
                 s.briefing.voices,
                 s.briefing.language,
+                briefNotice = s.headlineBrief.enabled,
+                briefNoticeCount = s.headlineBrief.count,
+                briefNoticeTopic = s.headlineBrief.topicId,
+                briefNoticeSlots = news.openwire.domain.model.BriefDelivery.encode(s.headlineBrief.slots),
             )
         }
     }

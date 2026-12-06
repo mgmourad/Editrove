@@ -1,7 +1,9 @@
 Editrove 0.9.9.3
 • Fixed: the app crashed when a story was being read aloud and the feed was scrolled. The room a playing card leaves for its speaker disc was measured off the buttons' visible bounds, which shrink to nothing as the card scrolls off — and the layout was handed a negative value.
 • Fixed: photos from the lead slideshow could appear over other pages. A page the pager keeps alive beside yours went on turning its slideshow, and its photos flew through the layer that draws above everything.
-• The waveform is redrawn as layers of liquid: five smooth ridges filled one in front of another, one colour family from pale crest to deep foot, nothing stroked. It still moves with what is actually playing.
+• The waveform is redrawn as a range of six dunes of light, added one over another so crossings brighten, nothing stroked.
+• It is now a spectrum: a live stream is put through a Fourier transform and each dune is one frequency band, bass at the left. No permission, nothing recorded. A reading aloud is modelled instead — Android gives an app no access to its own text-to-speech audio.
+• The briefing card's play and skip buttons are much bigger, with the story being read set between them.
 • The waveform costs a quarter of what it did — drawn about thirty times a second with its brush and paths reused, rather than rebuilt on every frame. It looks the same.
 • Unfolded: the Audio Briefing label no longer breaks across lines in the narrowest split.
 • Settings › About shows the last crash report when Android has one, with a button to copy it. Nothing is sent anywhere.

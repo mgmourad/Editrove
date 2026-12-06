@@ -130,12 +130,12 @@ fun defaultWaveColors(): List<Color> {
         // seam, and they are added to one another, so the brightness is where the peaks are
         // and where they cross. Nothing gathers along the foot, which is what used to take the
         // whole lower half of a short panel to white.
-        lerp(Sky300, Color.White, 0.06f).copy(alpha = 0.52f),
-        lerp(g.accentSoft, Color.White, 0.35f).copy(alpha = 0.40f),
-        lerp(Orange400, Color.White, 0.04f).copy(alpha = 0.50f),
-        Fuchsia400.copy(alpha = 0.46f),
-        g.accent.copy(alpha = 0.46f),
-        lerp(g.indigo, Fuchsia400, 0.40f).copy(alpha = 0.46f),
+        lerp(Sky300, Color.White, 0.06f).copy(alpha = 0.62f),
+        lerp(g.accentSoft, Color.White, 0.35f).copy(alpha = 0.48f),
+        lerp(Orange400, Color.White, 0.04f).copy(alpha = 0.60f),
+        Fuchsia400.copy(alpha = 0.55f),
+        g.accent.copy(alpha = 0.55f),
+        lerp(g.indigo, Fuchsia400, 0.40f).copy(alpha = 0.55f),
     )
 }
 

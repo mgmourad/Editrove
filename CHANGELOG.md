@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### 0.9.9.3
+### 0.9.10
 
 **The crash while a story was being read, stray photos, and a lighter waveform.**
 

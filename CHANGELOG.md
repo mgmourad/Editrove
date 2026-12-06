@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **The waveform shows in the light theme.** It was all but invisible there, and for a reason: the dunes are added to what is behind them, and adding a pale wash to a pale page changes almost nothing. On paper they are laid down as ink instead — deeper colours, over rather than added — so the figure reads against the page as it does against the dark.
 - **A wave of the app's own, over the measured one.** The bands say how tall each dune stands; a standing wave of three components now says what its surface is doing, and that is the part the eye reads as motion. It stands rather than travels, so the figure still never slides along its own length. Measured sound alone gave a range that changed shape but looked carved.
-- **It stands taller and carries more colour.** The range reaches about half the height of whatever it fills even in a quiet passage, and every layer is laid down more opaque.
+- **It fills half of whatever it is in.** The range rests at about half the height of its card, pill or panel whatever the sound is doing, and the loud passages carry it above that. Every layer is also laid down more opaque, and the whole figure moves at about a third of the speed it was first set to.
 - **The floating pills are frosted everywhere.** Unfolded, the briefing mini-player, the story mini-player and the live pill were drawn on a flat fill while the folded ones were frosted over the page behind. They all take the page's blur now.
 - **The live pill no longer sits on the reader's back-to-top button.** With a story open it steps well above it, including when that button has itself lifted over the "Continue on …" card.
 

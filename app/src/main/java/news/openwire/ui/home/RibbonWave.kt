@@ -246,7 +246,7 @@ private fun DrawScope.drawRidges(
     // dune's fill overlaps every other, and because they are added that strip goes to white — a
     // seam is wanted there, not a bar.
     val base = size.height * 0.975f
-    val top = size.height * 0.80f * s
+    val top = size.height * 0.95f * s
     // A wave of the app's own, laid over the measured range and running right across it.
     //
     // The band data says how tall each dune stands; this says what its surface is doing, and
@@ -278,9 +278,10 @@ private fun DrawScope.drawRidges(
         val band = lvl.getOrElse(i) { 0f }.let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) }
         val breath = 0.86 + 0.14 * kotlin.math.sin(t * shape.beat[i] + shape.off[i])
         val ripple = kotlin.math.sin(t * shape.ripBeat[i])
-        // A floor under the band, so even a quiet passage carries the range about half way up
-        // the box rather than leaving a seam along the bottom.
-        val h = top * shape.tall[i] * breath * (if (running) 0.38 + 0.62 * band else 0.30)
+        // The floor is set so that a quiet passage still covers the lower half of whatever
+        // the figure fills, and a loud one about three quarters of it: half is the resting
+        // state, not the ceiling. Nothing playing rests at the same half.
+        val h = top * shape.tall[i] * breath * (if (running) 0.50 + 0.26 * band else 0.52)
         for (p in 0..POINTS) {
             val x = p / POINTS.toDouble()
             val u = (x - shape.at[i]) / shape.wide[i]

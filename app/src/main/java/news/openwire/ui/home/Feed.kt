@@ -1459,6 +1459,13 @@ private const val HOLD_AFTER_TOUCH_MS = 10_000L
 @Composable
 private fun LeadSlideshow(stories: List<Article>, dotsAtStart: Boolean = false, card: @Composable (Article) -> Unit) {
     if (stories.size <= 1) { stories.firstOrNull()?.let { card(it) }; return }
+    // An Arabic topic reads right to left even where the app's own language does not, so its
+    // slideshow has to turn that way too: the next story comes in from the left, as the next
+    // page of an Arabic paper does. The app's layout direction follows its language, not the
+    // story's, which is why this is decided from the headlines themselves.
+    val rtl = remember(stories.map { it.id }) {
+        stories.count { news.openwire.domain.engine.TopicRegistry.isArabic(it.title) } * 2 > stories.size
+    }
     val reduce = news.openwire.ui.theme.rememberReduceMotion()
     val covered = LocalFeedCovered.current
     val pager = androidx.compose.foundation.pager.rememberPagerState { stories.size }
@@ -1475,6 +1482,7 @@ private fun LeadSlideshow(stories: List<Article>, dotsAtStart: Boolean = false, 
             if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % stories.size, animationSpec = tween(650, easing = EmphasizedDecelerate))
         }
     }
+    val cardDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
     Box(
         Modifier.pointerInput(Unit) {
             // Any touch on the card counts (a press, a swipe), without taking it from the card.
@@ -1486,13 +1494,28 @@ private fun LeadSlideshow(stories: List<Article>, dotsAtStart: Boolean = false, 
             }
         },
     ) {
-        androidx.compose.foundation.pager.HorizontalPager(
-            state = pager, pageSpacing = 12.dp, beyondViewportPageCount = 1,
-            key = { stories[it].id },
-        ) { page -> card(stories[page]) }
-        // Position dots inside the card, bottom corner (clear of the headline and the top pills).
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                if (rtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.platform.LocalLayoutDirection.current,
+        ) {
+            androidx.compose.foundation.pager.HorizontalPager(
+                state = pager, pageSpacing = 12.dp, beyondViewportPageCount = 1,
+                key = { stories[it].id },
+            ) { page ->
+                // The card itself is laid out the page's own way, not the pager's.
+                androidx.compose.runtime.CompositionLocalProvider(
+                    androidx.compose.ui.platform.LocalLayoutDirection provides cardDirection,
+                ) { card(stories[page]) }
+            }
+        }
+        // Inside the card, in the bottom corner the headline does not start from: a headline
+        // set right to left begins at the right, so the dots go left, and the other way about.
+        // Put them on the side the text starts and they sit on the first word of every line.
+        //
+        // They also sit low, inside the sixteen points of margin the card's text block keeps
+        // clear, so they are beside no line of it rather than over one.
         Row(
-            Modifier.align(if (dotsAtStart) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = 14.dp).clip(PillShape)
+            Modifier.align(if (rtl != dotsAtStart) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = 4.dp).clip(PillShape)
                 .background(Color.Black.copy(alpha = .35f)).padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

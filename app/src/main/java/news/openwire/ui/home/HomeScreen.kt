@@ -838,6 +838,7 @@ private fun TabFeed(
                 padding = padding, live = app.container.live, radio = app.container.radioBrowser,
                 appLanguage = news.openwire.domain.engine.Languages.effective(userSettings.language),
                 country = userSettings.edition.country,
+                compact = compact,
             )
             return@HorizontalPager
         }

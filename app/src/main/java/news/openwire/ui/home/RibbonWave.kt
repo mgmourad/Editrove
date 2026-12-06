@@ -22,7 +22,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import kotlin.math.pow
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import news.openwire.ui.theme.Fuchsia400
 import news.openwire.ui.theme.Orange400
@@ -324,10 +326,23 @@ private fun DrawScope.drawRidges(
                 x, y2,
             )
         }
+        // The crest, before the path is closed into a shape: stroked on its own below, so the
+        // line follows the dune's top edge and nothing else.
+        val crest = Path().also { it.addPath(path) }
         path.lineTo(size.width, size.height)
         path.lineTo(0f, size.height)
         path.close()
-        drawPath(path, shape.brush[i], blendMode = if (lit) BlendMode.Plus else BlendMode.SrcOver)
+        val blend = if (lit) BlendMode.Plus else BlendMode.SrcOver
+        drawPath(path, shape.brush[i], blendMode = blend)
+        // A bright outline along the top of each dune. The body is a soft wash and the eye
+        // loses the shapes where they overlap; the line gives each one an edge to be read by.
+        drawPath(
+            crest,
+            lerp(tint.getOrElse(i) { Color.Transparent }, if (lit) Color.White else Color.Black, 0.45f)
+                .copy(alpha = if (lit) 0.72f else 0.55f),
+            style = Stroke(width = (size.height * 0.012f).coerceIn(1.1f, 2.6f), cap = StrokeCap.Round),
+            blendMode = blend,
+        )
     }
 }
 

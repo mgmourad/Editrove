@@ -190,7 +190,7 @@ private class Ridges(val layers: Int) {
     val wide = DoubleArray(layers) { 0.118 + 0.034 * kotlin.math.sin(it * 2.07 + 0.4) }
     val tall = DoubleArray(layers) { 0.84 + 0.16 * kotlin.math.sin(it * 1.73 + 0.6) }
     /** The quick shimmer over each dune, each on its own clock. Rad/s: these are a few hertz. */
-    val beat = DoubleArray(layers) { 12.3 + 2.0 * it }
+    val beat = DoubleArray(layers) { 6.15 + 1.0 * it }
     val off = DoubleArray(layers) { it * 1.27 }
     /**
      * The ripple across a dune's own back, counted in cycles over the dune — not over the
@@ -199,7 +199,7 @@ private class Ridges(val layers: Int) {
      * only as the dune quietly growing and shrinking where nobody notices.
      */
     val rip = DoubleArray(layers) { 4.6 + 0.9 * it }
-    val ripBeat = DoubleArray(layers) { 18.8 + 2.8 * it }
+    val ripBeat = DoubleArray(layers) { 9.4 + 1.4 * it }
 
     /**
      * Each dune is filled with its colour at the crest fading to nothing at the seam, not with
@@ -250,13 +250,13 @@ private fun DrawScope.drawRidges(
     // A wave of the app's own, laid over the measured range and running right across it.
     //
     // The band data says how tall each dune stands; this says what its surface is doing, and
-    // it is the part the eye reads as motion. Three standing components at about two hertz —
+    // it is the part the eye reads as motion. Three standing components at about one hertz —
     // standing, so the figure never slides along its own length and is never taken for a
     // progress bar. Measured sound on its own gives a range that changes shape but looks
     // carved; this is what makes it look alive.
-    val q0 = kotlin.math.sin(t * 11.0)
-    val q1 = kotlin.math.sin(t * 15.0 + 1.1)
-    val q2 = kotlin.math.sin(t * 20.0 + 2.3)
+    val q0 = kotlin.math.sin(t * 5.5)
+    val q1 = kotlin.math.sin(t * 7.5 + 1.1)
+    val q2 = kotlin.math.sin(t * 10.0 + 2.3)
     val synthAmp = size.height * 0.085f * s
     shape.fades(size.height, base - top, base, tint)
 

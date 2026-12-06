@@ -177,12 +177,12 @@ private class Ridges(val layers: Int) {
     /** Broad enough that neighbours overlap; no two quite alike. */
     val wide = DoubleArray(layers) { 0.118 + 0.034 * kotlin.math.sin(it * 2.07 + 0.4) }
     val tall = DoubleArray(layers) { 0.74 + 0.26 * kotlin.math.sin(it * 1.73 + 0.6) }
-    /** Each dune rises and falls on its own clock, so the skyline is never twice the same. */
-    val beat = DoubleArray(layers) { 2.35 + 0.52 * it }
+    /** The quick shimmer over each dune, each on its own clock. Rad/s: these are a few hertz. */
+    val beat = DoubleArray(layers) { 11.0 + 1.9 * it }
     val off = DoubleArray(layers) { it * 1.27 }
     /** A ripple over the dune's own back, so it is not a bare curve. */
     val rip = DoubleArray(layers) { 8.0 + 2.4 * it }
-    val ripBeat = DoubleArray(layers) { 2.9 + 0.47 * it }
+    val ripBeat = DoubleArray(layers) { 17.0 + 2.8 * it }
 
     /**
      * Each dune is filled with its colour at the crest fading to nothing at the seam, not with
@@ -239,12 +239,15 @@ private fun DrawScope.drawRidges(
         // the right, which is the order a spectrum is read in. Its height is that band and
         // nothing else.
         //
-        // There was a slow breath over it and a ripple across its back, to keep it alive
-        // between words. Both are gone. Motion that the sound did not cause reads as jelly,
-        // and worse, it hides the motion the sound did cause — which is the whole point of
-        // measuring in the first place. When nothing is playing the range simply rests.
+        // Over that sits a shimmer the sound did not cause: a shallow breath on the height and
+        // a ripple across the dune's back. It was there before at under a hertz, and slow
+        // motion of that kind reads as jelly and smothers the motion the sound did cause. At a
+        // few hertz it does the opposite — it gives the figure a surface, and the band still
+        // decides where the dune stands. Both are kept small for that reason.
         val band = lvl.getOrElse(i) { 0f }.let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) }
-        val h = top * shape.tall[i] * (if (running) 0.06 + 0.94 * band else 0.20)
+        val breath = 0.93 + 0.07 * kotlin.math.sin(t * shape.beat[i] + shape.off[i])
+        val ripple = kotlin.math.sin(t * shape.ripBeat[i])
+        val h = top * shape.tall[i] * breath * (if (running) 0.06 + 0.94 * band else 0.20)
         for (p in 0..POINTS) {
             val x = p / POINTS.toDouble()
             val u = (x - shape.at[i]) / shape.wide[i]
@@ -253,7 +256,8 @@ private fun DrawScope.drawRidges(
             // Raised to a power below two rather than squared: a squared fall-off is a bell,
             // round at the top, and these want a peak.
             val fall = kotlin.math.exp(-kotlin.math.abs(u).pow(1.25))
-            shape.wave[p] = (base - h * fall).toFloat()
+            val ride = 1.0 + 0.13 * kotlin.math.sin(x * shape.rip[i] + shape.off[i]) * ripple
+            shape.wave[p] = (base - h * fall * ride).toFloat()
         }
         val path = paths[i]
         path.rewind()

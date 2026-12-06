@@ -290,18 +290,26 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                                 transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0.5f)
                             },
                         ) {
-                            CompositionLocalProvider(LocalImageTransition provides if (settingsOpen) null else ImageTransition(this@SharedTransitionLayout, null, openId)) {
-                                TabFeed(
-                                    pager = pager, vm = vm, tab = tab, compact = false, stateFor = stateFor,
-                                    ui = FeedUi(savedIds, liked, null),
-                                    onOpen = { vm.openArticle(it) },
-                                    bottomPadding = 40.dp,
-                                    columns = columns,
-                                    magazine = true, horizontalPadding = 28.dp,
-                                )
+                            // The pane's own blur source: the feed and nothing else. A pill
+                            // cannot be blurred against a source it is itself inside — haze
+                            // then draws nothing and the pill comes out merely see-through —
+                            // so the feed is wrapped and the pills sit beside it, which is
+                            // how the folded layout has always been put together.
+                            val paneHaze = rememberHazeState()
+                            Box(Modifier.fillMaxSize().hazeSource(paneHaze)) {
+                                CompositionLocalProvider(LocalImageTransition provides if (settingsOpen) null else ImageTransition(this@SharedTransitionLayout, null, openId)) {
+                                    TabFeed(
+                                        pager = pager, vm = vm, tab = tab, compact = false, stateFor = stateFor,
+                                        ui = FeedUi(savedIds, liked, null),
+                                        onOpen = { vm.openArticle(it) },
+                                        bottomPadding = 40.dp,
+                                        columns = columns,
+                                        magazine = true, horizontalPadding = 28.dp,
+                                    )
+                                }
                             }
-                            PaneMiniPlayer(briefing, Modifier.align(Alignment.BottomCenter))
-                            StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter))
+                            PaneMiniPlayer(briefing, Modifier.align(Alignment.BottomCenter), paneHaze)
+                            StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter), haze = paneHaze)
                         }
                     }
                 }
@@ -385,17 +393,22 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 }
                 val feedPane: @Composable (Modifier, Boolean, Boolean) -> Unit = { mod, top, bottom ->
                     Box(mod) {
-                        TabFeed(
-                            pager = pager, vm = vm, tab = tab, compact = false, stateFor = stateFor,
-                            ui = FeedUi(savedIds, liked, selected?.id),
-                            onOpen = { vm.showInPane(it) },
-                            bottomPadding = if (bottom) 32.dp else 16.dp,
-                            onFirstArticle = { vm.ensureSelection(it) },
-                            columns = if (live) 2 else columns,
-                            insetTop = top, insetBottom = bottom,
-                        )
-                        PaneMiniPlayer(briefing, Modifier.align(Alignment.BottomCenter))
-                        StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter))
+                        // This pane's own blur source: the feed alone, with the pills outside
+                        // it. See the full view above for why they cannot be inside it.
+                        val paneHaze = rememberHazeState()
+                        Box(Modifier.fillMaxSize().hazeSource(paneHaze)) {
+                            TabFeed(
+                                pager = pager, vm = vm, tab = tab, compact = false, stateFor = stateFor,
+                                ui = FeedUi(savedIds, liked, selected?.id),
+                                onOpen = { vm.showInPane(it) },
+                                bottomPadding = if (bottom) 32.dp else 16.dp,
+                                onFirstArticle = { vm.ensureSelection(it) },
+                                columns = if (live) 2 else columns,
+                                insetTop = top, insetBottom = bottom,
+                            )
+                        }
+                        PaneMiniPlayer(briefing, Modifier.align(Alignment.BottomCenter), paneHaze)
+                        StoryMiniPlayer(rememberStoryNarrator(), Modifier.align(Alignment.BottomCenter), haze = paneHaze)
                     }
                 }
                 val readerPane: @Composable (Modifier, Boolean, Boolean) -> Unit = { mod, top, bottom ->
@@ -492,7 +505,21 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     (briefing != null && briefing.active && !(tab == NavTab.AUDIO && briefingCard)) ||
                         (narrator.current != null && !narrator.cardOnScreen)
                     )
-                val bottom by androidx.compose.animation.core.animateDpAsState(if (stackUp) 170.dp else 96.dp, label = "livePillBottom")
+                // Above whatever else is in that corner: the mini players when they are
+                // stacked there, and the reader's back-to-top button when a story is open —
+                // the pill used to sit on top of it.
+                val bottom by androidx.compose.animation.core.animateDpAsState(
+                    when {
+                        stackUp -> 170.dp
+                        // Clear of the reader's back-to-top button, which sits in the same
+                        // corner — and well clear, because that button lifts again when it
+                        // steps over the "Continue on …" card at the foot of a story, which
+                        // carries it higher than its own resting place.
+                        readerUp -> 212.dp
+                        else -> 96.dp
+                    },
+                    label = "livePillBottom",
+                )
                 news.openwire.live.LiveNowPill(
                     app.container.live,
                     onOpen = { vm.selectTab(NavTab.LIVE) },
@@ -1427,13 +1454,13 @@ private fun LinkDialog(onOpen: (String) -> Unit, onDismiss: () -> Unit) {
 
 /** Unfolded posture: the mini-player floats at the bottom of the feed pane. */
 @Composable
-private fun PaneMiniPlayer(player: BriefingPlayer, modifier: Modifier) {
+private fun PaneMiniPlayer(player: BriefingPlayer, modifier: Modifier, haze: HazeState? = null) {
     AnimatedVisibility(
         player.active,
         enter = slideInVertically(springTween(420)) { it } + fadeIn(),
         exit = slideOutVertically(springTween(320)) { it } + fadeOut(),
         modifier = modifier,
     ) {
-        FloatingPlayerPill(player, haze = null, modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp))
+        FloatingPlayerPill(player, haze, modifier = Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 16.dp))
     }
 }

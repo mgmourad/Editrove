@@ -94,7 +94,8 @@ fun RibbonWave(
             }
         }
     }
-    Canvas(modifier) { drawRidges(clock.floatValue.toDouble(), running, lvl, tint, paths, shape, swell) }
+    val lit = Glass.isDark
+    Canvas(modifier) { drawRidges(clock.floatValue.toDouble(), running, lvl, tint, paths, shape, swell, lit) }
 }
 
 /** The ribbon behind [content], filling it: the way every player and card wears it. */
@@ -125,17 +126,28 @@ fun WaveBacked(
 @Composable
 fun defaultWaveColors(): List<Color> {
     val g = Glass
+    // On paper the figure is laid down as ink, not as light, so the colours have to be deep
+    // enough to read against it. Adding a pale wash to a pale page changes nothing, which is
+    // why the waveform was all but invisible in the light theme.
+    if (!g.isDark) return listOf(
+        lerp(Sky300, Color.Black, 0.34f).copy(alpha = 0.60f),
+        lerp(g.accentSoft, Color.Black, 0.20f).copy(alpha = 0.52f),
+        lerp(Orange400, Color.Black, 0.26f).copy(alpha = 0.60f),
+        lerp(Fuchsia400, Color.Black, 0.30f).copy(alpha = 0.58f),
+        lerp(g.accent, Color.Black, 0.12f).copy(alpha = 0.58f),
+        lerp(g.indigo, Color.Black, 0.22f).copy(alpha = 0.58f),
+    )
     return listOf(
         // Each is laid down as its own colour at the crest fading away to nothing at the
         // seam, and they are added to one another, so the brightness is where the peaks are
         // and where they cross. Nothing gathers along the foot, which is what used to take the
         // whole lower half of a short panel to white.
-        lerp(Sky300, Color.White, 0.06f).copy(alpha = 0.62f),
-        lerp(g.accentSoft, Color.White, 0.35f).copy(alpha = 0.48f),
-        lerp(Orange400, Color.White, 0.04f).copy(alpha = 0.60f),
-        Fuchsia400.copy(alpha = 0.55f),
-        g.accent.copy(alpha = 0.55f),
-        lerp(g.indigo, Fuchsia400, 0.40f).copy(alpha = 0.55f),
+        lerp(Sky300, Color.White, 0.06f).copy(alpha = 0.78f),
+        lerp(g.accentSoft, Color.White, 0.35f).copy(alpha = 0.60f),
+        lerp(Orange400, Color.White, 0.04f).copy(alpha = 0.76f),
+        Fuchsia400.copy(alpha = 0.70f),
+        g.accent.copy(alpha = 0.70f),
+        lerp(g.indigo, Fuchsia400, 0.40f).copy(alpha = 0.70f),
     )
 }
 
@@ -176,9 +188,9 @@ private class Ridges(val layers: Int) {
     val at = DoubleArray(layers) { 0.13 + 0.74 * it / (layers - 1).coerceAtLeast(1).toDouble() }
     /** Broad enough that neighbours overlap; no two quite alike. */
     val wide = DoubleArray(layers) { 0.118 + 0.034 * kotlin.math.sin(it * 2.07 + 0.4) }
-    val tall = DoubleArray(layers) { 0.74 + 0.26 * kotlin.math.sin(it * 1.73 + 0.6) }
+    val tall = DoubleArray(layers) { 0.84 + 0.16 * kotlin.math.sin(it * 1.73 + 0.6) }
     /** The quick shimmer over each dune, each on its own clock. Rad/s: these are a few hertz. */
-    val beat = DoubleArray(layers) { 19.0 + 3.1 * it }
+    val beat = DoubleArray(layers) { 6.15 + 1.0 * it }
     val off = DoubleArray(layers) { it * 1.27 }
     /**
      * The ripple across a dune's own back, counted in cycles over the dune — not over the
@@ -187,7 +199,7 @@ private class Ridges(val layers: Int) {
      * only as the dune quietly growing and shrinking where nobody notices.
      */
     val rip = DoubleArray(layers) { 4.6 + 0.9 * it }
-    val ripBeat = DoubleArray(layers) { 29.0 + 4.3 * it }
+    val ripBeat = DoubleArray(layers) { 9.4 + 1.4 * it }
 
     /**
      * Each dune is filled with its colour at the crest fading to nothing at the seam, not with
@@ -220,6 +232,8 @@ private fun DrawScope.drawRidges(
     paths: Array<Path>,
     shape: Ridges,
     swell: Float,
+    /** Dark theme: the dunes are light and are added together. Light theme: they are ink. */
+    lit: Boolean,
 ) {
     if (size.width <= 0f || size.height <= 0f) return
     val layers = shape.layers
@@ -232,7 +246,18 @@ private fun DrawScope.drawRidges(
     // dune's fill overlaps every other, and because they are added that strip goes to white — a
     // seam is wanted there, not a bar.
     val base = size.height * 0.975f
-    val top = size.height * 0.66f * s
+    val top = size.height * 0.95f * s
+    // A wave of the app's own, laid over the measured range and running right across it.
+    //
+    // The band data says how tall each dune stands; this says what its surface is doing, and
+    // it is the part the eye reads as motion. Three standing components at about one hertz —
+    // standing, so the figure never slides along its own length and is never taken for a
+    // progress bar. Measured sound on its own gives a range that changes shape but looks
+    // carved; this is what makes it look alive.
+    val q0 = kotlin.math.sin(t * 5.5)
+    val q1 = kotlin.math.sin(t * 7.5 + 1.1)
+    val q2 = kotlin.math.sin(t * 10.0 + 2.3)
+    val synthAmp = size.height * 0.085f * s
     shape.fades(size.height, base - top, base, tint)
 
     // Added, not laid over. Each dune is a thin wash of light, and where two of them cross the
@@ -253,7 +278,10 @@ private fun DrawScope.drawRidges(
         val band = lvl.getOrElse(i) { 0f }.let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) }
         val breath = 0.86 + 0.14 * kotlin.math.sin(t * shape.beat[i] + shape.off[i])
         val ripple = kotlin.math.sin(t * shape.ripBeat[i])
-        val h = top * shape.tall[i] * breath * (if (running) 0.06 + 0.94 * band else 0.20)
+        // The floor is set so that a quiet passage still covers the lower half of whatever
+        // the figure fills, and a loud one about three quarters of it: half is the resting
+        // state, not the ceiling. Nothing playing rests at the same half.
+        val h = top * shape.tall[i] * breath * (if (running) 0.50 + 0.26 * band else 0.52)
         for (p in 0..POINTS) {
             val x = p / POINTS.toDouble()
             val u = (x - shape.at[i]) / shape.wide[i]
@@ -265,7 +293,15 @@ private fun DrawScope.drawRidges(
             // Counted in u, the distance out from this dune's own centre, so the ripple is
             // actually seen on the dune instead of being spread across the whole box.
             val ride = 1.0 + 0.22 * kotlin.math.sin(u * shape.rip[i] + shape.off[i]) * ripple
-            shape.wave[p] = (base - h * fall * ride).toFloat()
+            // The shared wave, carrying this dune's own phase so no two ride it together, and
+            // eased away at the ends of the box so it never meets an edge square on.
+            val sx = x * 2.0 * Math.PI
+            val o = shape.off[i]
+            val swell = 0.50 * kotlin.math.sin(sx * 2.0 + o) * q0 +
+                0.32 * kotlin.math.sin(sx * 3.0 + o * 1.4) * q1 +
+                0.18 * kotlin.math.sin(sx * 5.0 + o * 0.7) * q2
+            val ease = kotlin.math.sin(Math.PI * x).pow(0.5)
+            shape.wave[p] = (base - h * fall * ride - synthAmp * ease * swell).toFloat()
         }
         val path = paths[i]
         path.rewind()
@@ -291,7 +327,7 @@ private fun DrawScope.drawRidges(
         path.lineTo(size.width, size.height)
         path.lineTo(0f, size.height)
         path.close()
-        drawPath(path, shape.brush[i], blendMode = BlendMode.Plus)
+        drawPath(path, shape.brush[i], blendMode = if (lit) BlendMode.Plus else BlendMode.SrcOver)
     }
 }
 

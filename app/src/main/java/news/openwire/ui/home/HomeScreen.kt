@@ -1036,7 +1036,7 @@ private fun HeadlineBriefingCard(
         val angle by spin.animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "angle")
         val kicker: @androidx.compose.runtime.Composable (Modifier) -> Unit = { m ->
             Text(
-                tr(R.string.audio_briefing_kicker), style = mono(10.sp, FontWeight.SemiBold, 0.16.sp),
+                tr(R.string.audio_briefing_kicker), style = mono(10.sp, FontWeight.SemiBold, 0.16.sp).copy(shadow = WaveShadow),
                 color = g.accentSoft, maxLines = 1, modifier = m,
             )
         }
@@ -1046,11 +1046,11 @@ private fun HeadlineBriefingCard(
                     Modifier.clip(PillShape).background(g.chipFill).clickable(onClick = onSettings).padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(androidx.compose.material.icons.Icons.Outlined.Tune, null, tint = g.textSecondary, modifier = Modifier.size(14.dp))
+                    ShadedIcon(androidx.compose.material.icons.Icons.Outlined.Tune, null, g.textSecondary, Modifier.size(14.dp))
                     Spacer(Modifier.width(4.dp))
                     Text(
                         "${prefs.detail.text} · ${"%.2g".format(prefs.speed).trimEnd('0').trimEnd('.')}×",
-                        style = sans(11.sp, FontWeight.Medium), color = g.textSecondary, maxLines = 1,
+                        style = sans(11.sp, FontWeight.Medium).copy(shadow = WaveShadow), color = g.textSecondary, maxLines = 1,
                     )
                 }
                 Spacer(Modifier.width(8.dp))
@@ -1060,10 +1060,10 @@ private fun HeadlineBriefingCard(
                         .then(Modifier.semantics { contentDescription = tr(R.string.briefing_refresh) }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
+                    ShadedIcon(
                         Icons.Filled.Refresh, null,
-                        tint = if (refreshing) g.accent else g.textSecondary,
-                        modifier = Modifier.size(16.dp).graphicsLayer { rotationZ = if (refreshing) angle else 0f },
+                        if (refreshing) g.accent else g.textSecondary,
+                        Modifier.size(16.dp).graphicsLayer { rotationZ = if (refreshing) angle else 0f },
                     )
                 }
             }
@@ -1092,16 +1092,19 @@ private fun HeadlineBriefingCard(
                 news.openwire.domain.model.BriefingDetail.SUMMARIES -> tr(R.string.briefing_card_summaries, topicLabel, count)
                 news.openwire.domain.model.BriefingDetail.FULL -> tr(R.string.briefing_card_full, topicLabel, count)
             },
-            style = serif(22.sp, FontWeight.Bold, lineHeight = 26.sp), color = g.textPrimary,
+            style = serif(22.sp, FontWeight.Bold, lineHeight = 26.sp).copy(shadow = WaveShadow), color = g.textPrimary,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             if (mine && player.progress.isNotBlank()) player.progress + " · " + tr(R.string.briefing_keep_scrolling)
             else tr(R.string.briefing_card_body),
-            style = sans(12.sp, lineHeight = 18.sp), color = g.textPrimary.copy(alpha = 0.6f),
+            style = sans(12.sp, lineHeight = 18.sp).copy(shadow = WaveShadow), color = g.textPrimary.copy(alpha = 0.75f),
         )
         Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        // Play, and then the story being read with a skip either side of it, the next one hard
+        // against the right edge. Folded there is no room for all of that on one line, so the
+        // skips and the headline take a line of their own beneath the button.
+        val playPill: @androidx.compose.runtime.Composable () -> Unit = {
             Row(
                 Modifier.glowShadow(g.accent).clip(PillShape).background(g.accent)
                     .clickable(enabled = player.ready && !updating) {
@@ -1115,18 +1118,42 @@ private fun HeadlineBriefingCard(
                             player.play(topicLabel, latest, topicId)
                         }
                     }
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 20.dp, vertical = 15.dp)
                     .animateContentSize(springTween(260)),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(tr(if (updating) R.string.briefing_getting_latest else if (playing) R.string.action_pause else if (mine) R.string.action_resume else R.string.briefing_play), style = sans(12.sp, FontWeight.SemiBold), color = Color.White)
+                Icon(if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(tr(if (updating) R.string.briefing_getting_latest else if (playing) R.string.action_pause else if (mine) R.string.action_resume else R.string.briefing_play), style = sans(14.sp, FontWeight.SemiBold), color = Color.White)
             }
-            if (mine) {
-                Spacer(Modifier.width(6.dp))
-                SkipButton(Icons.Filled.SkipPrevious, tr(R.string.previous_story)) { player.skipPrevious() }
-                SkipButton(Icons.Filled.SkipNext, tr(R.string.next_story)) { player.skipNext() }
+        }
+        val transport: @androidx.compose.runtime.Composable (Modifier) -> Unit = { m ->
+            Row(m, verticalAlignment = Alignment.CenterVertically) {
+                SkipButton(Icons.Filled.SkipPrevious, tr(R.string.previous_story), box = 54.dp, glyph = 34.dp) { player.skipPrevious() }
+                Text(
+                    player.storyTitle.orEmpty(),
+                    style = sans(15.sp, FontWeight.Medium, lineHeight = 20.sp).copy(shadow = WaveShadow),
+                    color = g.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+                )
+                SkipButton(Icons.Filled.SkipNext, tr(R.string.next_story), box = 54.dp, glyph = 34.dp) { player.skipNext() }
+            }
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            if (!mine) {
+                playPill()
+            } else if (maxWidth >= 430.dp) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    playPill()
+                    Spacer(Modifier.width(10.dp))
+                    transport(Modifier.weight(1f))
+                }
+            } else {
+                Column(Modifier.fillMaxWidth()) {
+                    playPill()
+                    Spacer(Modifier.height(12.dp))
+                    transport(Modifier.fillMaxWidth())
+                }
             }
         }
         // Something is on its way: the latest stories, the voice, or the next story's text.
@@ -1144,10 +1171,7 @@ private fun HeadlineBriefingCard(
                 Text(note?.first.orEmpty(), style = sans(12.sp, FontWeight.Medium), color = g.textPrimary)
             }
         }
-        if (mine && player.storyTitle != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(tr(R.string.briefing_now, player.storyTitle.orEmpty()), style = sans(12.sp, FontWeight.Medium), color = g.textPrimary.copy(alpha = 0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
+
        }
       }
     }

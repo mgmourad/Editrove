@@ -298,7 +298,9 @@ class StoryNarrator(
     }
 
     /** What the waveform is drawn from while this story is being read. */
-    private val reading = { if (playing) envelope(this) else 0f }
+    private val reading = WaveLevel.Source { out ->
+        if (playing) speechBands(out, wordAt, wordMs, wordLevel, loading) else out.fill(0f)
+    }
 
     fun stop() {
         WaveLevel.release(reading)

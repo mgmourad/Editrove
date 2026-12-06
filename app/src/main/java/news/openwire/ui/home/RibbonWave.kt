@@ -4,6 +4,8 @@ package news.openwire.ui.home
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
@@ -11,67 +13,85 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import kotlin.math.pow
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import news.openwire.ui.theme.Amber400
+import androidx.compose.ui.graphics.lerp
 import news.openwire.ui.theme.Fuchsia400
+import news.openwire.ui.theme.Orange400
+import news.openwire.ui.theme.Sky300
 import news.openwire.ui.theme.Glass
 import news.openwire.ui.theme.rememberReduceMotion
 
 /**
- * Editrove's waveform: a bundle of strands tracing one standing wave, each at a little more
- * amplitude than the last, so they fan apart at the crests and pinch back together at the nodes,
- * with the gaps between them filled. The nodes stay where they are and the figure swells and
- * settles between them — it never slides along its own length, which would read as a progress
- * bar rather than as sound. Colour runs along its length, cool at the ends and warm in the middle.
+ * Editrove's waveform: layers of liquid, one in front of the other.
  *
- * It is the only waveform in the app, and it is always a backing: it fills whatever card, pill
- * or player it belongs to, behind the words, at an alpha the caller sets.
+ * Each layer is a smooth ridge filled solid from its own crest all the way down, drawn from the
+ * back forward, so what you see between two ridges is a band of the colour behind. The ridges
+ * are not one curve scaled up and down — each carries its own swell, so they cross and part and
+ * overlap the way poured light does, rather than fanning open and shut about a centre line.
+ *
+ * Nothing here is stroked. A waveform drawn in lines reads as a bundle of wires; drawn in fills
+ * it reads as a substance, which is what the eye wants from sound.
+ *
+ * The colour is one family running from pale at the crest to deep at the foot, in the app's own
+ * tones — not a spectrum across the width, which fights the shape instead of describing it.
+ *
+ * It never slides along its own length: every component stands still and swings in place, so the
+ * figure swells and settles where it is rather than reading as a progress bar.
  *
  * Its swell is measured, not invented — see [WaveLevel].
  *
- * Drawn at [FrameMs] rather than on every frame, with its brush and its paths kept and reused.
- * Several of these can be on screen at once (a card, a player, the corner pill); at a phone's
- * full refresh rate, rebuilding a brush and a dozen paths for each of them every frame is felt
- * in the battery and in the smoothness of a scroll.
+ * Drawn at [FrameMs] with its paths kept and reused: several of these can be on screen at once,
+ * and rebuilding them at a phone's full refresh rate is felt in the battery and in a scroll.
  */
 @Composable
 fun RibbonWave(
     active: Boolean,
     modifier: Modifier = Modifier,
-    /** Along the wave's length. Two or more; the middle of the run is the hot core. */
+    /** Crest to foot. Two or more; the first is the colour of the topmost ridge. */
     colors: List<Color> = defaultWaveColors(),
-    strands: Int = 7,
-    /** How much of the box the crests use. */
+    /** How many ridges are stacked. */
+    strands: Int = 6,
+    /** How much of the box the ridges range over. */
     swell: Float = 1f,
 ) {
     val still = rememberReduceMotion()
     val running = active && !still
     val clock = remember { mutableFloatStateOf(0f) }
-    // The measured loudness, followed quickly on the way up and let down gently, so a crest
-    // lands on the beat of the voice instead of lagging it.
-    val loud = remember { mutableFloatStateOf(0f) }
-    val brush = remember(colors) { Brush.horizontalGradient(colors) }
-    val paths = remember(strands) { RibbonPaths(strands) }
+    // The spectrum, band by band, followed quickly on the way up and let down gently, so a
+    // crest lands on the beat instead of lagging it. Written on the frame clock and read by the
+    // draw on the same frame, so neither needs to be snapshot state.
+    val heard = remember { FloatArray(WaveLevel.BANDS) }
+    val lvl = remember { FloatArray(WaveLevel.BANDS) }
+    val layers = strands.coerceAtLeast(2)
+    val paths = remember(layers) { Array(layers) { Path() } }
+    val shape = remember(layers) { Ridges(layers) }
+    val tint = remember(colors, layers) { ramp(colors, layers) }
     LaunchedEffect(running) {
-        if (!running) { loud.floatValue = 0f; return@LaunchedEffect }
+        if (!running) { lvl.fill(0f); heard.fill(0f); return@LaunchedEffect }
         val t0 = withFrameMillis { it }
         var last = 0L
         while (true) withFrameMillis { ms ->
             if (ms - last >= FrameMs) {
                 last = ms
-                val m = WaveLevel.now()
-                val was = loud.floatValue
-                loud.floatValue = if (m > was) was + (m - was) * 0.45f else was + (m - was) * 0.12f
+                WaveLevel.read(heard)
+                for (b in lvl.indices) {
+                    val m = heard[b]
+                    val was = lvl[b]
+                    lvl[b] = if (m > was) was + (m - was) * 0.52f else was + (m - was) * 0.15f
+                }
                 clock.floatValue = (ms - t0) / 1_000f
             }
         }
     }
-    Canvas(modifier) { drawRibbon(clock.floatValue.toDouble(), running, loud.floatValue, brush, paths, swell) }
+    Canvas(modifier) { drawRidges(clock.floatValue.toDouble(), running, lvl, tint, paths, shape, swell) }
 }
 
 /** The ribbon behind [content], filling it: the way every player and card wears it. */
@@ -79,9 +99,9 @@ fun RibbonWave(
 fun WaveBacked(
     active: Boolean,
     modifier: Modifier = Modifier,
-    alpha: Float = 0.8f,
+    alpha: Float = 1f,
     colors: List<Color> = defaultWaveColors(),
-    strands: Int = 7,
+    strands: Int = 6,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(modifier) {
@@ -90,103 +110,164 @@ fun WaveBacked(
     }
 }
 
-/** Indigo through the accent to a warm edge: the app's own colours along the wave. */
+/**
+ * Light at the crest, deep at the foot. Mostly the app's own pink and indigo, but a bright sky
+ * blue sits on top and a bright orange runs through the middle: two tones from outside the
+ * family, which is what stops a stack of near neighbours reading as one flat wash and gives the
+ * figure something to glow with.
+ *
+ * They are part-transparent on purpose — these ridges carry words on top of them, and where they
+ * lie over one another the colour gathers. That gathering is the light.
+ */
 @Composable
 fun defaultWaveColors(): List<Color> {
     val g = Glass
-    return listOf(g.indigo, Fuchsia400, g.accent, Amber400, g.accent, Fuchsia400, g.indigo)
+    return listOf(
+        // Thin washes. They are added to one another, so the figure's brightness comes from
+        // where they cross — and the six of them together must still come to about one, or on a
+        // short panel, where every dune overlaps every other, the whole thing burns out white.
+        lerp(Sky300, Color.White, 0.10f).copy(alpha = 0.18f),
+        lerp(g.accentSoft, Color.White, 0.50f).copy(alpha = 0.13f),
+        lerp(Orange400, Color.White, 0.08f).copy(alpha = 0.17f),
+        lerp(Fuchsia400, Color.White, 0.06f).copy(alpha = 0.16f),
+        g.accent.copy(alpha = 0.16f),
+        lerp(g.indigo, Fuchsia400, 0.30f).copy(alpha = 0.16f),
+    )
 }
 
-/** About thirty redraws a second: enough for the eye, a quarter of the work at 120 Hz. */
-private const val FrameMs = 33L
-private const val POINTS = 40
+/**
+ * Redrawn on every frame the display offers, which on a 120 Hz panel is 120 a second.
+ *
+ * It was held to about thirty for the sake of the battery, and at thirty a figure this smooth
+ * stutters visibly — the whole point of it is that it flows. The cost is kept down instead by
+ * what is drawn: six filled paths and no strokes, no blur and no offscreen layer, with the
+ * paths kept and rewound rather than built afresh.
+ */
+private const val FrameMs = 0L
+// Enough samples that the steep taper at either end of the mountain reads as a curve. At 64 the
+// slopes came out faceted, which is the one place this drawing cannot afford a straight line.
+private const val POINTS = 120
 
-/** Kept and rewound each frame; building these fresh every time is what costs. */
-private class RibbonPaths(strands: Int) {
-    val strand = Array(strands.coerceAtLeast(1)) { Path() }
-    val band = Array((strands - 1).coerceAtLeast(1)) { Path() }
+/** The given colours spread over however many ridges there are. */
+private fun ramp(colors: List<Color>, layers: Int): List<Color> {
+    if (colors.isEmpty()) return List(layers) { Color.Transparent }
+    if (colors.size == 1) return List(layers) { colors[0] }
+    return List(layers) { i ->
+        val at = i.toFloat() / (layers - 1) * (colors.size - 1)
+        val lo = at.toInt().coerceAtMost(colors.size - 2)
+        lerp(colors[lo], colors[lo + 1], at - lo)
+    }
+}
+
+/**
+ * Where each dune of the range stands.
+ *
+ * Every one is a hill of its own at its own place along the width, not the whole width scaled
+ * up and down: that is what lets them overlap in part, pass across one another, and leave the
+ * ragged skyline of a range rather than the tidy contour lines of one shape drawn six times.
+ */
+private class Ridges(val layers: Int) {
     val wave = FloatArray(POINTS + 1)
+    /** Spread across the width, the first and last set in from the edges. */
+    val at = DoubleArray(layers) { 0.13 + 0.74 * it / (layers - 1).coerceAtLeast(1).toDouble() }
+    /** Broad enough that neighbours overlap; no two quite alike. */
+    val wide = DoubleArray(layers) { 0.165 + 0.055 * kotlin.math.sin(it * 2.07 + 0.4) }
+    val tall = DoubleArray(layers) { 0.74 + 0.26 * kotlin.math.sin(it * 1.73 + 0.6) }
+    /** Each dune rises and falls on its own clock, so the skyline is never twice the same. */
+    val beat = DoubleArray(layers) { 2.35 + 0.52 * it }
+    val off = DoubleArray(layers) { it * 1.27 }
+    /** A ripple over the dune's own back, so it is not a bare bell curve. */
+    val rip = DoubleArray(layers) { 8.0 + 2.4 * it }
+    val ripBeat = DoubleArray(layers) { 2.9 + 0.47 * it }
 }
 
-private fun DrawScope.drawRibbon(
+private fun DrawScope.drawRidges(
     t: Double,
     running: Boolean,
-    /** The measured loudness of what is playing, 0..1. */
-    loud: Float,
-    brush: Brush,
-    paths: RibbonPaths,
+    /** The spectrum of what is playing: one figure per band, low to high, 0..1. */
+    lvl: FloatArray,
+    tint: List<Color>,
+    paths: Array<Path>,
+    shape: Ridges,
     swell: Float,
 ) {
     if (size.width <= 0f || size.height <= 0f) return
-    val strands = paths.strand.size
-    val mid = size.height / 2f
-    val amp = size.height / 2f * swell
-    val thin = (size.height * 0.035f).coerceIn(1.2f, 3.2f)
-    val half = (strands - 1) / 2f
-
-    // A standing wave, not a travelling one: each component is a shape fixed along the width
-    // (its nodes always in the same places) swinging up and down on its own clock.
-    val swing1 = kotlin.math.sin(t * 1.90)
-    val swing2 = kotlin.math.sin(t * 1.27 + 1.1)
-    val swing3 = kotlin.math.sin(t * 2.90 + 0.4)
-    // A floor so the figure never collapses to a line between words, and the rest of the height
-    // earned by how loud it actually is. A level that is not a number must not reach the
-    // geometry: one NaN would spread into every point of every path.
-    val safe = if (loud.isNaN()) 0f else loud.coerceIn(0f, 1f)
-    val gain = if (running) 0.46 + 0.54 * safe else 0.40
-    val wave = paths.wave
-    for (i in 0..POINTS) {
-        val x = i / POINTS.toDouble()
-        val a = kotlin.math.sin(x * 9.4) * swing1
-        val b = kotlin.math.sin(x * 5.1 + 0.7) * swing2
-        val c = kotlin.math.sin(x * 15.3 + 1.9) * swing3
-        val amplitude = ((0.54 * a + 0.32 * b + 0.14 * c) * 2.3).coerceIn(-1.0, 1.0)
-        // Eased at the ends rather than pinched to nothing, so colour reaches both edges.
-        val edge = 0.45 + 0.55 * kotlin.math.sin(Math.PI * x)
-        wave[i] = (amplitude * edge * gain).toFloat()
-    }
-
+    val layers = shape.layers
+    // A level that is not a number must not reach the geometry: one NaN would spread into
+    // every point of every path. Guarded where each band is read, below.
     val dx = size.width / POINTS
+    val s = swell.coerceIn(0.1f, 1f)
+    // One line near the foot of the box that every dune rises from, so the figure reads as a
+    // range standing on ground rather than as bands filling a panel. It sits low: below it every
+    // dune's fill overlaps every other, and because they are added that strip goes to white — a
+    // seam is wanted there, not a bar.
+    val base = size.height * 0.975f
+    val top = size.height * 0.66f * s
 
-    fun trace(path: Path, k: Float, forward: Boolean, start: Boolean) {
-        val range = if (forward) 0..POINTS else POINTS downTo 0
-        var first = true
-        for (i in range) {
-            val x = i * dx
-            val y = mid + k * amp * wave[i]
-            if (first && start) path.moveTo(x, y) else if (first) path.lineTo(x, y) else {
-                // A smooth join: the control points sit halfway between the samples.
-                val j = if (forward) i - 1 else i + 1
-                val px = j * dx
-                val py = mid + k * amp * wave[j]
-                path.cubicTo((px + x) / 2f, py, (px + x) / 2f, y, x, y)
-            }
-            first = false
+    // Added, not laid over. Each dune is a thin wash of light, and where two of them cross the
+    // light gathers and brightens instead of the nearer one hiding the further. That is the
+    // whole difference between a stack of coloured paper and water with a lamp under it — and
+    // it is why no dune needs an edge drawn round it to be seen.
+    for (i in 0 until layers) {
+        // Each dune stands for one band of the sound, the bass at the left and the top end at
+        // the right, which is the order a spectrum is read in. Its height is that band, with a
+        // floor under it and a slow breath over it so the range is alive rather than frozen
+        // between words.
+        val band = lvl.getOrElse(i) { 0f }.let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) }
+        val breath = 0.88 + 0.12 * kotlin.math.sin(t * shape.beat[i] + shape.off[i])
+        val lift = shape.tall[i] * breath * (if (running) 0.16 + 0.84 * band else 0.26)
+        val h = top * lift
+        val ripple = kotlin.math.sin(t * shape.ripBeat[i])
+        for (p in 0..POINTS) {
+            val x = p / POINTS.toDouble()
+            val u = (x - shape.at[i]) / shape.wide[i]
+            // The dune itself, and a ripple over its back that swells in place and never slides
+            // along it — a figure that travels sideways reads as a progress bar, not as sound.
+            val ride = 1.0 + 0.20 * kotlin.math.sin(x * shape.rip[i] + shape.off[i]) * ripple
+            shape.wave[p] = (base - h * kotlin.math.exp(-u * u) * ride).toFloat()
         }
+        val path = paths[i]
+        path.rewind()
+        path.moveTo(0f, shape.wave[0])
+        val wv = shape.wave
+        for (p in 1..POINTS) {
+            val x = p * dx
+            val px = (p - 1) * dx
+            // A Catmull-Rom spline, written as a Bezier: each sample's tangent is the slope
+            // through its neighbours, so the curve leaves a point at the angle it arrived.
+            // Control points parked on the midpoint are cheaper but meet at a corner on every
+            // sample, and on a steep flank those corners read as stair steps.
+            val y0 = wv[(p - 2).coerceAtLeast(0)]
+            val y1 = wv[p - 1]
+            val y2 = wv[p]
+            val y3 = wv[(p + 1).coerceAtMost(POINTS)]
+            path.cubicTo(
+                px + dx / 3f, y1 + (y2 - y0) / 6f,
+                x - dx / 3f, y2 - (y3 - y1) / 6f,
+                x, y2,
+            )
+        }
+        path.lineTo(size.width, size.height)
+        path.lineTo(0f, size.height)
+        path.close()
+        drawPath(path, tint[i], blendMode = BlendMode.Plus)
     }
+}
 
-    val ks = FloatArray(strands) { (it - half) / half.coerceAtLeast(1f) }
-    for (s in 0 until strands) {
-        paths.strand[s].rewind()
-        trace(paths.strand[s], ks[s], forward = true, start = true)
-    }
-    // The colour lives between the strands: each gap is filled, and the fills stack toward the
-    // middle, so the figure is a body of light with the lines reading as its grain.
-    for (s in 0 until strands - 1) {
-        val p = paths.band[s]
-        p.rewind()
-        trace(p, ks[s], forward = true, start = true)
-        trace(p, ks[s + 1], forward = false, start = false)
-        p.close()
-        val mids = kotlin.math.abs((ks[s] + ks[s + 1]) / 2f)
-        drawPath(p, brush, alpha = 0.20f + 0.26f * (1f - mids))
-    }
-    // The strands themselves, over their own colour.
-    for (s in 0 until strands) {
-        val out = kotlin.math.abs(ks[s])
-        val path = paths.strand[s]
-        // A soft wide pass under a crisp one: a glow without the cost of a blur.
-        drawPath(path, brush, alpha = 0.22f * (1f - out * 0.45f), style = Stroke(thin * 3.4f, cap = StrokeCap.Round))
-        drawPath(path, brush, alpha = 0.42f + 0.38f * (1f - out), style = Stroke(thin, cap = StrokeCap.Round))
+/**
+ * A soft dark shadow for anything laid over the waveform.
+ *
+ * The ridges are bright and they move, so a word on top of them has no fixed contrast to lean
+ * on: a line that reads against the deep foot of the stack can be sitting on a lit crest a
+ * second later. The shadow gives it one that does not depend on what is underneath.
+ */
+val WaveShadow = Shadow(Color.Black.copy(alpha = 0.62f), Offset(0f, 2f), 7f)
+
+/** The same shadow for a glyph: the icon laid down in black a hair below itself. */
+@Composable
+fun ShadedIcon(icon: ImageVector, description: String?, tint: Color, modifier: Modifier = Modifier) {
+    Box {
+        Icon(icon, null, tint = Color.Black.copy(alpha = 0.52f), modifier = modifier.offset(y = 1.5.dp))
+        Icon(icon, description, tint = tint, modifier = modifier)
     }
 }

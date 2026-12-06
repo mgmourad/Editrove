@@ -93,7 +93,9 @@ class BriefingPlayer(
     private var wordAt = 0L
     private var wordMs = 300L
     private var wordLevel = 0f
-    private val reading = { if (playing) spokenEnvelope(wordAt, wordMs, wordLevel, loading) else 0f }
+    private val reading = WaveLevel.Source { out ->
+        if (playing) speechBands(out, wordAt, wordMs, wordLevel, loading) else out.fill(0f)
+    }
 
     /** A briefing is loaded (playing or paused). */
     val active: Boolean get() = title != null
@@ -937,11 +939,17 @@ fun FloatingPlayerPill(player: BriefingPlayer, haze: HazeState?, modifier: Modif
 
 
 @Composable
-internal fun SkipButton(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, onClick: () -> Unit) {
+internal fun SkipButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    description: String,
+    box: androidx.compose.ui.unit.Dp = 34.dp,
+    glyph: androidx.compose.ui.unit.Dp = 20.dp,
+    onClick: () -> Unit,
+) {
     Box(
-        Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onClick),
+        Modifier.size(box).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, contentDescription = description, tint = Glass.textPrimary, modifier = Modifier.size(20.dp)) }
+    ) { ShadedIcon(icon, description, Glass.textPrimary, Modifier.size(glyph)) }
 }
 
 // Compiled once: Android compiles regexes natively (ICU), so building them per call is costly.

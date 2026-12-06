@@ -2,41 +2,82 @@
 package news.openwire.ui.home
 
 /**
- * How loud the thing on the air is, right now, between 0 and 1 — what the waveform is drawn
+ * What the thing on the air sounds like, right now, band by band — what the waveform is drawn
  * from, so the figure is the sound rather than a loop playing beside it.
  *
- * One source at a time, which is already how the app behaves: a live stream, a briefing and a
- * story read aloud each close the others. A stream reports the real thing, measured off the
- * samples on their way to the speaker ([news.openwire.live.StreamLevel]). Speech reports the
- * energy of the word being spoken — Android gives an app no access to what its own text-to-speech
- * voice is putting out, and Editrove will not take the microphone permission that would be the
- * only way around that, so the word is as close to the sound as it can honestly get.
+ * [BANDS] figures, low frequency first, each between 0 and 1. One source holds the air at a
+ * time, which is already how the app behaves: a live stream, a briefing and a story read aloud
+ * each close the others.
+ *
+ * A live stream reports the real thing: its samples are read on their way to the speaker and
+ * put through a Fourier transform, so every band is measured
+ * ([news.openwire.live.StreamLevel]).
+ *
+ * Speech read aloud cannot be. Android hands an app no audio from its own text-to-speech voice,
+ * and the only way to the output mix is the microphone permission, which Editrove does not take
+ * and will not. What a reading reports is therefore modelled, not measured — see
+ * [speechBands] — and it is the one place in this app where the figure is an estimate of the
+ * sound instead of the sound itself.
  */
 object WaveLevel {
-    /** Asked for the current loudness each frame; null when nothing is playing. */
+
+    /** Low to high. Six is what the drawing uses, one to a dune. */
+    const val BANDS = 6
+
+    fun interface Source {
+        /** Fill [out] with [BANDS] figures, 0..1, lowest frequency first. */
+        fun read(out: FloatArray)
+    }
+
     @Volatile
-    private var source: (() -> Float)? = null
+    private var source: Source? = null
 
     /** Whoever starts playing takes the air; [release] only gives it up if it is still theirs. */
-    fun hold(of: () -> Float) { source = of }
+    fun hold(of: Source) { source = of }
 
-    fun release(of: () -> Float) { if (source === of) source = null }
+    fun release(of: Source) { if (source === of) source = null }
 
-    fun now(): Float = runCatching { source?.invoke() ?: 0f }.getOrDefault(0f).coerceIn(0f, 1f)
+    /** The current spectrum, or silence when nothing is playing. */
+    fun read(out: FloatArray) {
+        val s = source
+        if (s == null) { out.fill(0f); return }
+        runCatching { s.read(out) }.onFailure { out.fill(0f) }
+        for (i in out.indices) {
+            val v = out[i]
+            out[i] = if (v.isNaN()) 0f else v.coerceIn(0f, 1f)
+        }
+    }
 }
 
 /**
- * A spoken word's swell: it rises and falls across the word and goes quiet between words, so a
- * reading looks like speech rather than a tone. [level] is the word's own weight (longer and
- * stressed words carry more), [at] when it started and [ms] how long it is expected to last.
+ * A spoken word's shape across the bands — modelled, because Android gives an app no access to
+ * what its own text-to-speech voice is putting out (see [WaveLevel]).
+ *
+ * It is built from what is actually known about the word being spoken: when it started, how
+ * long it is expected to last and how much weight it carries. Energy rises and falls across the
+ * word and goes quiet between words, and it is tilted the way speech is — most of the power
+ * low, a second rise where the vowels sit, little at the top — with the upper bands flickering
+ * faster, as consonants do.
  */
-fun spokenEnvelope(at: Long, ms: Long, level: Float, loading: Boolean): Float {
-    if (loading) return 0.06f
+fun speechBands(out: FloatArray, at: Long, ms: Long, level: Float, loading: Boolean) {
     val t = android.os.SystemClock.elapsedRealtime() - at
     val d = ms.coerceAtLeast(120)
-    if (t < 0 || t > d) return 0.05f
-    val x = t.toFloat() / d
-    val swell = kotlin.math.sqrt(kotlin.math.sin(Math.PI * x).toFloat())
-    val flutter = 0.74f + 0.26f * kotlin.math.abs(kotlin.math.sin(t / 55.0)).toFloat()
-    return (level * swell * flutter).coerceIn(0f, 1f)
+    val body = when {
+        loading -> 0.06f
+        t < 0 || t > d -> 0.05f
+        else -> {
+            val x = t.toFloat() / d
+            (level * kotlin.math.sqrt(kotlin.math.sin(Math.PI * x).toFloat())).coerceIn(0f, 1f)
+        }
+    }
+    // The tilt of a voice: strongest in the low-mid, thinning towards the top.
+    val tilt = floatArrayOf(0.78f, 1.00f, 0.92f, 0.70f, 0.48f, 0.33f)
+    val now = android.os.SystemClock.elapsedRealtime()
+    for (b in out.indices) {
+        // The higher the band the faster it flutters, which is roughly how consonants sit on
+        // top of a vowel.
+        val rate = 0.004 + 0.0032 * b
+        val flutter = 0.70f + 0.30f * kotlin.math.abs(kotlin.math.sin(now * rate + b)).toFloat()
+        out[b] = (body * tilt[b % tilt.size] * flutter).coerceIn(0f, 1f)
+    }
 }

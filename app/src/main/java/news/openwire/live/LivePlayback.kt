@@ -35,8 +35,9 @@ class LivePlaybackService : MediaSessionService() {
 
     override fun onCreate() {
         super.onCreate()
-        // The waveform is drawn from the stream itself: a meter sits in the audio path and
-        // reports its loudness, passing every sample through untouched.
+        // The waveform is drawn from the stream itself: a meter sits in the audio path, puts
+        // its samples through a Fourier transform and reports the spectrum band by band,
+        // passing every sample on untouched.
         val meter = StreamLevel()
         val renderers = object : androidx.media3.exoplayer.DefaultRenderersFactory(this) {
             override fun buildAudioSink(
@@ -54,8 +55,10 @@ class LivePlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
-        // While something is loaded here, the waveform is this stream's own loudness.
-        val reading = { if (player.isPlaying) meter.level else 0f }
+        // While something is loaded here, the waveform is this stream's own spectrum, measured.
+        val reading = news.openwire.ui.home.WaveLevel.Source { out ->
+            if (player.isPlaying) meter.bands(out) else out.fill(0f)
+        }
         player.addListener(object : Player.Listener {
             override fun onEvents(p: Player, events: Player.Events) {
                 if (p.mediaItemCount == 0) news.openwire.ui.home.WaveLevel.release(reading)

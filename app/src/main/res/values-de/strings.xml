@@ -623,4 +623,16 @@
     <string name="diag_crash_hint">Android hat den Stack-Trace des letzten unerwarteten Beendens aufbewahrt. Er bleibt auf diesem Telefon; kopieren Sie ihn zum Senden.</string>
     <string name="diag_copy">Bericht kopieren</string>
     <string name="diag_copied">Bericht kopiert</string>
+    <!-- Headlines Brief -->
+    <string name="brief_notice">Schlagzeilen-Brief</string>
+    <string name="brief_notice_sub">Eine Auswahl von Schlagzeilen, zu Zeiten Ihrer Wahl</string>
+    <string name="brief_notice_channel">Schlagzeilen-Brief</string>
+    <string name="brief_notice_channel_desc">Ihre Schlagzeilen, gesammelt und zu den von Ihnen gewählten Zeiten zugestellt.</string>
+    <string name="brief_notice_title">%1$d Schlagzeilen</string>
+    <string name="brief_notice_count">Schlagzeilen pro Brief</string>
+    <string name="brief_notice_times">Zustellzeiten</string>
+    <string name="brief_notice_times_hint">Bis zu vier am Tag. Tippen Sie auf eine Zeit, um sie zu ändern.</string>
+    <string name="brief_notice_preview">Jetzt einen senden</string>
+    <string name="brief_notice_sent">Gesendet</string>
+    <string name="brief_notice_off">Schalten Sie zuerst Mitteilungen ein</string>
 </resources>

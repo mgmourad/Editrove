@@ -1681,6 +1681,7 @@ private fun NotificationsPage(vm: SettingsViewModel, onHub: () -> Unit) {
                 style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary,
             )
         }
+        HeadlineBriefSection(vm, s)
         Section {
             Label(tr(R.string.breaking_news))
             SwitchRow(
@@ -1875,6 +1876,68 @@ private fun AlertsQuietSection(vm: SettingsViewModel, s: news.openwire.domain.mo
         }
         Spacer(Modifier.height(6.dp))
         Text(tr(R.string.alerts_quiet_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+    }
+}
+
+/**
+ * The Headlines Brief: how many headlines go in it, and when it arrives.
+ *
+ * It sits under the master notification switch like everything else here — a digest the reader
+ * asked for is still a notification, and turning notifications off turns this off with them.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HeadlineBriefSection(vm: SettingsViewModel, s: news.openwire.domain.model.UserSettings) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val b = s.headlineBrief
+    Section {
+        Label(tr(R.string.brief_notice))
+        SwitchRow(
+            tr(R.string.brief_notice), tr(R.string.brief_notice_sub),
+            b.enabled, enabled = s.notificationsEnabled,
+        ) { on -> vm.setHeadlineBrief { it.copy(enabled = on) } }
+        if (b.enabled) {
+            Spacer(Modifier.height(12.dp))
+            Label(tr(R.string.brief_notice_count))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                news.openwire.domain.model.HeadlineBriefPrefs.COUNTS.forEach { n ->
+                    Chip(n.toString(), selected = n == b.count) { vm.setHeadlineBrief { it.copy(count = n) } }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Label(tr(R.string.brief_notice_times))
+            // Four deliveries at most, each with its own switch and its own time, shown the
+            // way this phone shows the time.
+            fun clockOf(minute: Int) = java.time.format.DateTimeFormatter
+                .ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+                .format(java.time.LocalTime.of(minute / 60, minute % 60))
+            fun pick(minute: Int, set: (Int) -> Unit) = android.app.TimePickerDialog(
+                context, { _, h, m -> set(h * 60 + m) }, minute / 60, minute % 60, android.text.format.DateFormat.is24HourFormat(context),
+            ).show()
+            b.slots.forEach { slot ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Chip(clockOf(slot.minuteOfDay), selected = slot.enabled) {
+                        pick(slot.minuteOfDay) { v ->
+                            vm.setHeadlineBrief { p -> p.copy(slots = p.slots.map { if (it.index == slot.index) it.copy(minuteOfDay = v, enabled = true) else it }) }
+                        }
+                    }
+                    Spacer(Modifier.weight(1f))
+                    GlassSwitch(slot.enabled) { on ->
+                        vm.setHeadlineBrief { p -> p.copy(slots = p.slots.map { if (it.index == slot.index) it.copy(enabled = on) else it }) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(tr(R.string.brief_notice_times_hint), style = sans(11.sp, lineHeight = 16.sp), color = Glass.textSecondary)
+            Spacer(Modifier.height(10.dp))
+            OutlineButton(tr(R.string.brief_notice_preview), icon = null) {
+                scope.launch {
+                    news.openwire.brief.HeadlineBrief.post(context, b)
+                    Toast.makeText(context, tr(R.string.brief_notice_sent), Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 }
 

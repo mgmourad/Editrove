@@ -11,4 +11,6 @@
     <color name="brief_text_muted">#64748B</color>
     <color name="brief_chip">#1AFFFFFF</color>
     <color name="brief_wave">#D9FB3768</color>
+    <color name="notice_bg">#0B0C12</color>
+    <color name="notice_rule">#1AFFFFFF</color>
 </resources>

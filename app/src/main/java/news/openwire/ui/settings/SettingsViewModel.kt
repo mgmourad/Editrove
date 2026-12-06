@@ -731,6 +731,10 @@ class SettingsViewModel(
     fun setRefreshMinutes(m: Int) = settingsRepo.update { it.copy(refreshMinutes = news.openwire.domain.engine.validRefresh(m)) }
     fun setBreakingEnabled(on: Boolean) = settingsRepo.update { it.copy(breakingEnabled = on) }
 
+    /** The Headlines Brief: the digest notification on a clock. */
+    fun setHeadlineBrief(transform: (news.openwire.domain.model.HeadlineBriefPrefs) -> news.openwire.domain.model.HeadlineBriefPrefs) =
+        settingsRepo.update { it.copy(headlineBrief = transform(it.headlineBrief)) }
+
     fun setRealtimeAlerts(on: Boolean) = settingsRepo.update { it.copy(realtimeAlerts = on) }
 
     /** Alerts from one followed writer, account or opinion topic, on or off (Notification Hub). */

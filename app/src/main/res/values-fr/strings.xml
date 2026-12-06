@@ -623,4 +623,16 @@
     <string name="diag_crash_hint">Android a conservé la trace du dernier arrêt inattendu d’Editrove. Elle reste sur ce téléphone ; copiez-la pour l’envoyer.</string>
     <string name="diag_copy">Copier le rapport</string>
     <string name="diag_copied">Rapport copié</string>
+    <!-- Headlines Brief -->
+    <string name="brief_notice">Brief de titres</string>
+    <string name="brief_notice_sub">Une série de titres, livrée aux heures que vous choisissez</string>
+    <string name="brief_notice_channel">Brief de titres</string>
+    <string name="brief_notice_channel_desc">Vos titres, rassemblés et livrés aux heures que vous fixez.</string>
+    <string name="brief_notice_title">%1$d titres</string>
+    <string name="brief_notice_count">Titres par brief</string>
+    <string name="brief_notice_times">Heures de livraison</string>
+    <string name="brief_notice_times_hint">Jusqu’à quatre par jour. Touchez une heure pour la changer.</string>
+    <string name="brief_notice_preview">En envoyer un maintenant</string>
+    <string name="brief_notice_sent">Envoyé</string>
+    <string name="brief_notice_off">Activez d’abord les notifications</string>
 </resources>

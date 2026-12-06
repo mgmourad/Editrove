@@ -505,18 +505,23 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     (briefing != null && briefing.active && !(tab == NavTab.AUDIO && briefingCard)) ||
                         (narrator.current != null && !narrator.cardOnScreen)
                     )
-                // Above whatever else is in that corner: the mini players when they are
-                // stacked there, and the reader's back-to-top button when a story is open —
-                // the pill used to sit on top of it.
+                // The pill lives in the bottom right corner and stays there. It steps up only
+                // for what actually turns up beneath it: the mini players when they stack
+                // there, and the reader's back-to-top button while that button is on screen —
+                // and then only as far as the button's own top edge, which is usually no step
+                // at all, since the button normally sits lower than the pill anyway.
+                val density = androidx.compose.ui.platform.LocalDensity.current
+                val screenPx = with(density) { maxHeight.toPx() }
+                val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                val overToTop = if (news.openwire.ui.home.BackToTopPerch.showing) {
+                    with(density) { (screenPx - news.openwire.ui.home.BackToTopPerch.topPx).toDp() } - navBar + 10.dp
+                } else {
+                    0.dp
+                }
                 val bottom by androidx.compose.animation.core.animateDpAsState(
                     when {
                         stackUp -> 170.dp
-                        // Clear of the reader's back-to-top button, which sits in the same
-                        // corner — and well clear, because that button lifts again when it
-                        // steps over the "Continue on …" card at the foot of a story, which
-                        // carries it higher than its own resting place.
-                        readerUp -> 212.dp
-                        else -> 96.dp
+                        else -> maxOf(96.dp, overToTop)
                     },
                     label = "livePillBottom",
                 )

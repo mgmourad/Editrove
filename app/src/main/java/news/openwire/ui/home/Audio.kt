@@ -74,6 +74,13 @@ class BriefingPlayer(
     private val storyContext: suspend (List<news.openwire.domain.model.Article>) -> Map<String, Pair<news.openwire.domain.engine.BriefingScript.Scope?, news.openwire.domain.engine.BriefingScript.Category?>> = { emptyMap() },
     /** The edition's country, for finding a story at other outlets. */
     private val country: () -> String = { "US" },
+    /**
+     * Closes whatever else is on the air. One thing holds it at a time: a live stream, a
+     * briefing and a story read aloud each shut the others, and their pills never appear
+     * together. The stream already stops a briefing and a story, and a story already stops the
+     * stream; this is the fourth side of that, which was missing.
+     */
+    private val stopOthers: () -> Unit = {},
 ) {
     private val app = context.applicationContext
     var title by mutableStateOf<String?>(null)
@@ -247,6 +254,7 @@ class BriefingPlayer(
      * the presenter name a built-in topic in the briefing's own language.
      */
     fun play(topicLabel: String, articles: List<news.openwire.domain.model.Article>, topicId: String? = null) {
+        stopOthers()
         WaveLevel.hold(reading)
         stopAudio()
         val p = prefs()
@@ -365,6 +373,8 @@ class BriefingPlayer(
 
     fun resume() {
         if (segs.isEmpty() || playing) return
+        // Picking a paused briefing back up takes the air too, so it closes the others.
+        stopOthers()
         audio?.requestAudioFocus(focus)
         playing = true
         session++

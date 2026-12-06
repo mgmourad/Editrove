@@ -65,7 +65,9 @@ class AppContainer(context: Context) {
      */
     val live: news.openwire.live.LiveController by lazy {
         news.openwire.live.LiveController(context) {
-            if (briefingPlayer.playing) briefingPlayer.pause()
+            // Closed, not merely paused. A paused briefing keeps its mini-player on screen, and
+            // the rule is that the stream's pill and a player's pill never appear together.
+            if (briefingPlayer.active) briefingPlayer.stop()
             if (storyNarrator.active) storyNarrator.stop()
         }
     }
@@ -86,6 +88,7 @@ class AppContainer(context: Context) {
             normalizeDomain = { domainRegistry.normalizeDomain(it) },
             storyContext = { stories -> briefingContext(stories) },
             country = { settingsRepository.settings.value.edition.country },
+            stopOthers = { live.stop() },
         )
             .also { news.openwire.widget.WidgetSync.attach(context, it) }
     }

@@ -272,6 +272,22 @@ fun ReaderSheet(
  * screen that card is full width, so at the foot of the article the button would sit on top of
  * it: it steps up above the card instead, and settles back down once the card scrolls away.
  */
+/**
+ * Where a reader's back-to-top button is, for anything else that shares that corner.
+ *
+ * The live pill sits there too. It cannot simply be moved up whenever a story is open: the
+ * button is usually low enough that the pill clears it, and lifting the pill regardless left
+ * it floating high for no reason. It only has to move when the button is actually showing, and
+ * only as far as the button's own top edge — which the button is the only thing that knows,
+ * because it lifts again as it steps over the "Continue on …" card.
+ */
+object BackToTopPerch {
+    /** On screen right now. */
+    var showing by mutableStateOf(false)
+    /** The top edge of the button as drawn, in window pixels. */
+    var topPx by androidx.compose.runtime.mutableFloatStateOf(0f)
+}
+
 @Composable
 internal fun BackToTop(
     scroll: androidx.compose.foundation.ScrollState,
@@ -298,9 +314,16 @@ internal fun BackToTop(
         val gap = with(density) { 12.dp.toPx() }
         val want = seat?.let { s -> (s.bottom - tailTop + gap).coerceIn(0f, s.bottom) } ?: 0f
         val lift by androidx.compose.animation.core.animateFloatAsState(want, springTween(320), label = "toTopLift")
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            BackToTopPerch.showing = true
+            onDispose { BackToTopPerch.showing = false }
+        }
         Box(Modifier.onGloballyPositioned { seat = it.boundsInWindow() }) {
             Box(
-                Modifier.graphicsLayer { translationY = -lift }
+                Modifier
+                    // Its seat, less the lift it is drawn with: where the button actually is.
+                    .onGloballyPositioned { BackToTopPerch.topPx = it.boundsInWindow().top - lift }
+                    .graphicsLayer { translationY = -lift }
                     .shadow(if (g.paper) 0.dp else 12.dp, Corner(26.dp), ambientColor = g.shadow, spotColor = g.shadow)
                     .size(52.dp).clip(Corner(26.dp)).background(g.accent)
                     .then(if (g.paper) Modifier.border(1.dp, g.textPrimary.copy(alpha = 0.3f), Corner(26.dp)) else Modifier)

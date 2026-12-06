@@ -62,9 +62,11 @@ class StreamLevel : BaseAudioProcessor() {
             var sum = 0.0
             var n = 0
             var i = from
-            // Every fourth frame: enough to fill a window often, little enough to stay out of
-            // the audio thread's way.
-            val stride = 2 * 4
+            // Every frame. Taking one in four stretched the window over 93 ms of audio, so
+            // the spectrum only told the drawing anything about eleven times a second and
+            // everything it showed was an average of the last tenth of a second — which is
+            // exactly how a figure comes to look like jelly.
+            val stride = 2
             while (i + 1 < to) {
                 val s = ((inputBuffer.get(i + 1).toInt() shl 8) or (inputBuffer.get(i).toInt() and 0xFF)).toShort().toInt()
                 sum += s.toDouble() * s
@@ -96,9 +98,7 @@ class StreamLevel : BaseAudioProcessor() {
         val lo = 55.0
         val hi = (rate / 2.0).coerceAtMost(11_000.0)
         val step = (hi / lo).pow(1.0 / WaveLevel.BANDS)
-        // Every fourth input frame was kept, so the window covers four times the span and the
-        // bins sit a quarter as far apart as the raw rate would suggest.
-        val binHz = (rate / 4.0) / N
+        val binHz = rate.toDouble() / N
         var edge = lo
         for (b in 0 until WaveLevel.BANDS) {
             val next = edge * step
@@ -112,7 +112,9 @@ class StreamLevel : BaseAudioProcessor() {
             // -62 dB to -14 dB covers quiet speech up to a loud passage.
             val v = ((db + 62.0) / 48.0).coerceIn(0.0, 1.0).toFloat()
             // Quick up, gentle down, so a beat lands on time and does not flicker away.
-            held[b] = if (v > held[b]) held[b] + (v - held[b]) * 0.65f else held[b] + (v - held[b]) * 0.22f
+            // Straight up, eased down: a peak should land on the beat, and only the fall needs
+            // smoothing to stop the figure flickering.
+            held[b] = if (v > held[b]) v else held[b] + (v - held[b]) * 0.40f
             edge = next
         }
         out = held.copyOf()
@@ -170,8 +172,12 @@ class StreamLevel : BaseAudioProcessor() {
     }
 
     private companion object {
-        /** A power of two, and long enough that the lowest band has bins of its own. */
-        const val N = 1024
+        /**
+         * A power of two. At 44.1 kHz this is a window of 12 ms, so the spectrum is reported
+         * about eighty times a second — quick enough that the figure moves with the sound
+         * rather than after it, and still long enough to tell the bands apart.
+         */
+        const val N = 512
     }
 }
 

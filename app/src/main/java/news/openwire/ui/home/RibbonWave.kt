@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -82,10 +83,12 @@ fun RibbonWave(
             if (ms - last >= FrameMs) {
                 last = ms
                 WaveLevel.read(heard)
+                // Close to the measurement: enough to carry a value smoothly between one
+                // window of audio and the next, not enough to lag behind the sound.
                 for (b in lvl.indices) {
                     val m = heard[b]
                     val was = lvl[b]
-                    lvl[b] = if (m > was) was + (m - was) * 0.52f else was + (m - was) * 0.15f
+                    lvl[b] = if (m > was) was + (m - was) * 0.80f else was + (m - was) * 0.34f
                 }
                 clock.floatValue = (ms - t0) / 1_000f
             }
@@ -123,15 +126,16 @@ fun WaveBacked(
 fun defaultWaveColors(): List<Color> {
     val g = Glass
     return listOf(
-        // Thin washes. They are added to one another, so the figure's brightness comes from
-        // where they cross — and the six of them together must still come to about one, or on a
-        // short panel, where every dune overlaps every other, the whole thing burns out white.
-        lerp(Sky300, Color.White, 0.10f).copy(alpha = 0.18f),
-        lerp(g.accentSoft, Color.White, 0.50f).copy(alpha = 0.13f),
-        lerp(Orange400, Color.White, 0.08f).copy(alpha = 0.17f),
-        lerp(Fuchsia400, Color.White, 0.06f).copy(alpha = 0.16f),
-        g.accent.copy(alpha = 0.16f),
-        lerp(g.indigo, Fuchsia400, 0.30f).copy(alpha = 0.16f),
+        // Each is laid down as its own colour at the crest fading away to nothing at the
+        // seam, and they are added to one another, so the brightness is where the peaks are
+        // and where they cross. Nothing gathers along the foot, which is what used to take the
+        // whole lower half of a short panel to white.
+        lerp(Sky300, Color.White, 0.06f).copy(alpha = 0.52f),
+        lerp(g.accentSoft, Color.White, 0.35f).copy(alpha = 0.40f),
+        lerp(Orange400, Color.White, 0.04f).copy(alpha = 0.50f),
+        Fuchsia400.copy(alpha = 0.46f),
+        g.accent.copy(alpha = 0.46f),
+        lerp(g.indigo, Fuchsia400, 0.40f).copy(alpha = 0.46f),
     )
 }
 
@@ -171,14 +175,35 @@ private class Ridges(val layers: Int) {
     /** Spread across the width, the first and last set in from the edges. */
     val at = DoubleArray(layers) { 0.13 + 0.74 * it / (layers - 1).coerceAtLeast(1).toDouble() }
     /** Broad enough that neighbours overlap; no two quite alike. */
-    val wide = DoubleArray(layers) { 0.165 + 0.055 * kotlin.math.sin(it * 2.07 + 0.4) }
+    val wide = DoubleArray(layers) { 0.118 + 0.034 * kotlin.math.sin(it * 2.07 + 0.4) }
     val tall = DoubleArray(layers) { 0.74 + 0.26 * kotlin.math.sin(it * 1.73 + 0.6) }
     /** Each dune rises and falls on its own clock, so the skyline is never twice the same. */
     val beat = DoubleArray(layers) { 2.35 + 0.52 * it }
     val off = DoubleArray(layers) { it * 1.27 }
-    /** A ripple over the dune's own back, so it is not a bare bell curve. */
+    /** A ripple over the dune's own back, so it is not a bare curve. */
     val rip = DoubleArray(layers) { 8.0 + 2.4 * it }
     val ripBeat = DoubleArray(layers) { 2.9 + 0.47 * it }
+
+    /**
+     * Each dune is filled with its colour at the crest fading to nothing at the seam, not with
+     * a flat wash down to it. Flat, every dune's fill lies over every other one near the foot,
+     * and six of them added together take that whole strip to white whatever their colour. The
+     * fade puts the light where the sound is and leaves the foot alone. Built once per size,
+     * since a gradient made on every frame is a shader made on every frame.
+     */
+    var brush: Array<Brush> = emptyArray()
+    private var builtFor = 0f
+    private var builtTint: List<Color>? = null
+
+    fun fades(height: Float, from: Float, to: Float, tint: List<Color>) {
+        if (builtFor == height && builtTint === tint && brush.size == layers) return
+        builtFor = height
+        builtTint = tint
+        brush = Array(layers) { i ->
+            val c = tint.getOrElse(i) { Color.Transparent }
+            Brush.verticalGradient(0f to c, 1f to c.copy(alpha = 0f), startY = from, endY = to)
+        }
+    }
 }
 
 private fun DrawScope.drawRidges(
@@ -203,6 +228,7 @@ private fun DrawScope.drawRidges(
     // seam is wanted there, not a bar.
     val base = size.height * 0.975f
     val top = size.height * 0.66f * s
+    shape.fades(size.height, base - top, base, tint)
 
     // Added, not laid over. Each dune is a thin wash of light, and where two of them cross the
     // light gathers and brightens instead of the nearer one hiding the further. That is the
@@ -210,21 +236,24 @@ private fun DrawScope.drawRidges(
     // it is why no dune needs an edge drawn round it to be seen.
     for (i in 0 until layers) {
         // Each dune stands for one band of the sound, the bass at the left and the top end at
-        // the right, which is the order a spectrum is read in. Its height is that band, with a
-        // floor under it and a slow breath over it so the range is alive rather than frozen
-        // between words.
+        // the right, which is the order a spectrum is read in. Its height is that band and
+        // nothing else.
+        //
+        // There was a slow breath over it and a ripple across its back, to keep it alive
+        // between words. Both are gone. Motion that the sound did not cause reads as jelly,
+        // and worse, it hides the motion the sound did cause — which is the whole point of
+        // measuring in the first place. When nothing is playing the range simply rests.
         val band = lvl.getOrElse(i) { 0f }.let { if (it.isNaN()) 0f else it.coerceIn(0f, 1f) }
-        val breath = 0.88 + 0.12 * kotlin.math.sin(t * shape.beat[i] + shape.off[i])
-        val lift = shape.tall[i] * breath * (if (running) 0.16 + 0.84 * band else 0.26)
-        val h = top * lift
-        val ripple = kotlin.math.sin(t * shape.ripBeat[i])
+        val h = top * shape.tall[i] * (if (running) 0.06 + 0.94 * band else 0.20)
         for (p in 0..POINTS) {
             val x = p / POINTS.toDouble()
             val u = (x - shape.at[i]) / shape.wide[i]
             // The dune itself, and a ripple over its back that swells in place and never slides
             // along it — a figure that travels sideways reads as a progress bar, not as sound.
-            val ride = 1.0 + 0.20 * kotlin.math.sin(x * shape.rip[i] + shape.off[i]) * ripple
-            shape.wave[p] = (base - h * kotlin.math.exp(-u * u) * ride).toFloat()
+            // Raised to a power below two rather than squared: a squared fall-off is a bell,
+            // round at the top, and these want a peak.
+            val fall = kotlin.math.exp(-kotlin.math.abs(u).pow(1.25))
+            shape.wave[p] = (base - h * fall).toFloat()
         }
         val path = paths[i]
         path.rewind()
@@ -250,7 +279,7 @@ private fun DrawScope.drawRidges(
         path.lineTo(size.width, size.height)
         path.lineTo(0f, size.height)
         path.close()
-        drawPath(path, tint[i], blendMode = BlendMode.Plus)
+        drawPath(path, shape.brush[i], blendMode = BlendMode.Plus)
     }
 }
 

@@ -66,18 +66,13 @@ fun speechBands(out: FloatArray, at: Long, ms: Long, level: Float, loading: Bool
         loading -> 0.06f
         t < 0 || t > d -> 0.05f
         else -> {
+            // Straight up on the word and falling away across it, the shape a syllable makes.
             val x = t.toFloat() / d
-            (level * kotlin.math.sqrt(kotlin.math.sin(Math.PI * x).toFloat())).coerceIn(0f, 1f)
+            val shape = if (x < 0.18f) x / 0.18f else kotlin.math.exp(-2.6f * (x - 0.18f))
+            (level * shape).coerceIn(0f, 1f)
         }
     }
     // The tilt of a voice: strongest in the low-mid, thinning towards the top.
-    val tilt = floatArrayOf(0.78f, 1.00f, 0.92f, 0.70f, 0.48f, 0.33f)
-    val now = android.os.SystemClock.elapsedRealtime()
-    for (b in out.indices) {
-        // The higher the band the faster it flutters, which is roughly how consonants sit on
-        // top of a vowel.
-        val rate = 0.004 + 0.0032 * b
-        val flutter = 0.70f + 0.30f * kotlin.math.abs(kotlin.math.sin(now * rate + b)).toFloat()
-        out[b] = (body * tilt[b % tilt.size] * flutter).coerceIn(0f, 1f)
-    }
+    val tilt = floatArrayOf(0.80f, 1.00f, 0.90f, 0.66f, 0.44f, 0.30f)
+    for (b in out.indices) out[b] = (body * tilt[b % tilt.size]).coerceIn(0f, 1f)
 }

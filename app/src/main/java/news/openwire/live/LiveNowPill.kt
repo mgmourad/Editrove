@@ -98,11 +98,11 @@ fun LiveNowPill(live: LiveController, onOpen: () -> Unit, modifier: Modifier = M
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.foundation.layout.Column(Modifier.widthIn(max = 158.dp)) {
                     Text(
-                        band.uppercase(), style = mono(8.5.sp, FontWeight.SemiBold, 0.16.sp),
+                        band.uppercase(), style = mono(8.5.sp, FontWeight.SemiBold, 0.16.sp).copy(shadow = news.openwire.ui.home.WaveShadow),
                         color = g.accentSoft, maxLines = 1,
                     )
                     Text(
-                        n.title, style = sans(12.5.sp, FontWeight.SemiBold), color = g.textPrimary,
+                        n.title, style = sans(12.5.sp, FontWeight.SemiBold).copy(shadow = news.openwire.ui.home.WaveShadow), color = g.textPrimary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }

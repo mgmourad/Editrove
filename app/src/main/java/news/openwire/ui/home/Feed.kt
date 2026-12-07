@@ -14,6 +14,8 @@ import news.openwire.i18n.text
 import news.openwire.R
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.animateColorAsState
@@ -195,7 +197,11 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
                 .copy(fontFamily = news.openwire.ui.theme.VariableType.headline(700 + ink * 20))
         if (title == WORDMARK) {
             // The Editrove logo: a fixed size, whatever the reader's font or text size.
-            BrandLogo(Modifier.padding(top = 8.dp).height(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 66.dp else 58.dp))
+            BrandLogo(
+                Modifier.padding(top = 8.dp)
+                    .height(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 66.dp else 58.dp)
+                    .mastheadPerch(logo = true),
+            )
         } else Text(
             title,
             style = if (title == WORDMARK) wordmark(style, 700 + ink * 20) else style,
@@ -309,6 +315,24 @@ fun BrandLogo(modifier: Modifier = Modifier) {
 
 /** Width ÷ height of the logo artwork. */
 const val LOGO_ASPECT = 1200f / 365f
+
+/**
+ * Where the front page's nameplate sits, in window pixels, for the opening animation to fly to.
+ *
+ * On Today the nameplate is the logo artwork itself, so the splash's wordmark and the page's
+ * are the same picture and land on one another exactly — there is no cap height to measure and
+ * no font to match. In the Newspaper theme it is set as type instead, and what is reported is
+ * the band the capitals occupy, not the line box, so the two still meet.
+ */
+object MastheadPerch {
+    var rect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    /** True while the nameplate is the logo picture rather than type. */
+    var isLogo by mutableStateOf(true)
+}
+
+/** Reports this nameplate's resting place to [MastheadPerch] while it is on screen. */
+fun Modifier.mastheadPerch(logo: Boolean): Modifier = this
+    .onGloballyPositioned { MastheadPerch.rect = it.boundsInWindow(); MastheadPerch.isLogo = logo }
 
 /** The app's name as it appears in the masthead. */
 const val WORDMARK = "Editrove"

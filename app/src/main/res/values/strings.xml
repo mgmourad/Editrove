@@ -637,4 +637,11 @@
     <string name="brief_notice_preview">Send one now</string>
     <string name="brief_notice_sent">Sent</string>
     <string name="brief_notice_off">Turn on notifications first</string>
+    <!-- The opening animation. -->
+    <string name="splash_morning">The morning edition</string>
+    <string name="splash_afternoon">The afternoon edition</string>
+    <string name="splash_evening">The evening edition</string>
+    <string name="splash_late">The late edition</string>
+    <string name="splash_new_since">%1$d NEW SINCE %2$s</string>
+    <string name="splash_up_to_date">UP TO DATE SINCE %1$s</string>
 </resources>

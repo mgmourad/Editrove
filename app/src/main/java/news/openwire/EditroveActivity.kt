@@ -11,6 +11,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
@@ -98,6 +99,9 @@ class EditroveActivity : ComponentActivity() {
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(news.openwire.i18n.AppLocale.wrap(newBase))
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before anything else: the system splash is ours to hand off from, and it can only be
+        // taken over before super.onCreate.
+        val system = installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         news.openwire.i18n.L10n.init(this)
@@ -156,6 +160,38 @@ class EditroveActivity : ComponentActivity() {
                 .collect { if (it != arabicNow) { refreshBriefWidget(); recreate() } }
         }
 
+        // Which opening plays is settled here, before a frame is drawn, so the overlay never
+        // changes its mind part way through. The first screens of a new install come first.
+        val fromLauncher = intent?.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        news.openwire.splash.SplashState.decide(
+            this,
+            fromLauncher = fromLauncher,
+            coldStart = savedInstanceState == null,
+            otherScreenShowing = gate.showing || news.openwire.guide.Guide.showing,
+        )
+        // The exact rectangle the system drew its icon in, so the first frame of ours sits on
+        // top of the last frame of theirs rather than near it.
+        system.setOnExitAnimationListener { provider ->
+            val v = provider.iconView
+            val at = IntArray(2).also { v.getLocationInWindow(it) }
+            news.openwire.splash.SplashState.iconRect = androidx.compose.ui.geometry.Rect(
+                at[0].toFloat(), at[1].toFloat(),
+                (at[0] + v.width).toFloat(), (at[1] + v.height).toFloat(),
+            )
+            provider.remove()
+        }
+        // What arrived since the last visit, counted off the main thread. If it is not ready
+        // by the time the line would show, the splash shows the dateline instead.
+        if (news.openwire.splash.SplashState.kind != news.openwire.domain.motion.SplashChoice.Kind.NONE) {
+            lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val topic = container.settingsRepository.settings.value.let { "TOP" }
+                val keys = runCatching {
+                    container.database.articleDao().getByTopic(topic)
+                        .map { news.openwire.domain.motion.NewSince.key(it.title) }
+                }.getOrDefault(emptyList())
+                news.openwire.splash.SplashState.measureNew(this@EditroveActivity, keys)
+            }
+        }
         setContent {
             val mode by vm.themeMode.collectAsState()
             val dark = when (mode) {
@@ -206,6 +242,15 @@ class EditroveActivity : ComponentActivity() {
                         androidx.compose.foundation.layout.Box {
                             HomeScreen(vm, settingsVm)
                             news.openwire.onboarding.SetupNotice(notice, onPlay = { notice = null; playTopBriefing() }, onDismiss = { notice = null })
+                            // Over the front page, which is laying itself out underneath from
+                            // the first frame. It takes itself off the screen when it lands.
+                            var opening by androidx.compose.runtime.remember {
+                                androidx.compose.runtime.mutableStateOf(news.openwire.splash.SplashState.kind)
+                            }
+                            news.openwire.splash.SplashOverlay(opening) {
+                                news.openwire.splash.SplashState.finished()
+                                opening = news.openwire.domain.motion.SplashChoice.Kind.NONE
+                            }
                         }
                     }
                 }

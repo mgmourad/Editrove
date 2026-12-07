@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.12
+
+**An opening of its own, lit crests on the waveform, and a few things put back where they belong.**
+
+- **New: Editrove opens with its own animation.** On the first start of each day the paper is printed — the monogram gives way to a bloom of the icon's own gradient, a rose rule shoots out from the centre, a bar of light sweeps across and leaves the wordmark behind it, and the edition and dateline arrive underneath. Every start after that gets the short version, which opens out of the fold and says how much has come in since you last looked. Then the wordmark flies up and becomes the front page's own nameplate. It plays only on a cold start from the launcher: opened from a notification, a widget or a link, the app goes straight there; a tap skips to the landing; with animations switched off there is none; and it never, at any point, waits for the network or holds the page back.
+- **Each dune of the waveform carries a lit crest.** The bodies are soft washes and where they crossed the eye lost which shape was which. The line gives every one an edge to be read by — white in the dark theme, ink on paper.
+- **Folded, a television channel opens in its own place.** It used to open in a panel above the grid, which on a two-column folded phone pushed every channel off the screen and lost your place in the list. Unfolded there is room, so that is unchanged.
+- **An Arabic topic's slideshow turns the right way.** The app's layout direction follows its own language, not the story's, so an Arabic topic inside an English app turned the wrong way and put its dots exactly where an Arabic headline begins. The direction now comes from the headlines themselves, the dots sit in the opposite corner, and they sit low enough to stand beside no line of the text.
+
 ### 0.9.11
 
 **A waveform you can see in daylight, and pills that sit where they should.**

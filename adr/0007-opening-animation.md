@@ -50,4 +50,10 @@ two nameplates on screen at once, out of register.
 - "N new since" is honest or absent: the count comes from comparing the cached headlines with
   the ones kept from the last visit, and when there is nothing to compare against the splash
   shows the dateline instead. It never shows an estimate.
-- The animation reads one clock in the draw phase, so no frame of it costs a recomposition.
+- The animation reads one clock in the layer and draw phases, so no frame of it costs a
+  recomposition. The monogram and the wordmark are layers rather than canvas drawings because
+  they need what only a layer gives: a camera, for the fold's hinge, and a blur.
+- The hand-off is guarded. `SplashScreenViewProvider.iconView` throws on devices where the
+  system splash has no icon view, and a throw on that path would leave the system splash on
+  screen for good. It is wrapped, `remove()` is in a `finally`, and the animation falls back
+  to the size and place the system would have used.

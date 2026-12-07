@@ -172,13 +172,24 @@ class EditroveActivity : ComponentActivity() {
         // The exact rectangle the system drew its icon in, so the first frame of ours sits on
         // top of the last frame of theirs rather than near it.
         system.setOnExitAnimationListener { provider ->
-            val v = provider.iconView
-            val at = IntArray(2).also { v.getLocationInWindow(it) }
-            news.openwire.splash.SplashState.iconRect = androidx.compose.ui.geometry.Rect(
-                at[0].toFloat(), at[1].toFloat(),
-                (at[0] + v.width).toFloat(), (at[1] + v.height).toFloat(),
-            )
-            provider.remove()
+            // Asking for the icon can fail — there is not always one, and the library throws
+            // rather than returning null. Whatever happens here the splash must come down, so
+            // the whole of it is guarded and remove() is in a finally: a throw on this path
+            // would otherwise leave the system splash on screen for good.
+            try {
+                val v = provider.iconView
+                val at = IntArray(2).also { v.getLocationInWindow(it) }
+                if (v.width > 0 && v.height > 0) {
+                    news.openwire.splash.SplashState.iconRect = androidx.compose.ui.geometry.Rect(
+                        at[0].toFloat(), at[1].toFloat(),
+                        (at[0] + v.width).toFloat(), (at[1] + v.height).toFloat(),
+                    )
+                }
+            } catch (e: Throwable) {
+                // No icon to measure: the animation falls back to its own centred frame.
+            } finally {
+                provider.remove()
+            }
         }
         // What arrived since the last visit, counted off the main thread. If it is not ready
         // by the time the line would show, the splash shows the dateline instead.

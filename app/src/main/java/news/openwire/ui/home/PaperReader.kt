@@ -32,6 +32,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -404,4 +406,51 @@ internal fun PaperColumnsPage(
 @Composable
 internal fun PaperFill(modifier: Modifier = Modifier) {
     Box(modifier.fillMaxSize().background(Glass.canvas))
+}
+
+/**
+ * Newspaper: the pages change as sheets in a pile, not as one long strip.
+ *
+ * A pager slides everything together — both pages move, and the whole app reads as one wide
+ * sheet being dragged sideways past a window. A newspaper is not one sheet. It is a stack, and
+ * turning to the next page means the next sheet coming across the one you were reading, which
+ * stays exactly where it is until it is covered.
+ *
+ * So the page on the left is held still, the page on the right is let slide over it, and the
+ * one on top is the one with the higher number. The sheet coming across lays a line of shadow
+ * along its leading edge, which is the whole of what says one is above the other.
+ *
+ * All of it is read in the layer and draw phases, so turning a page costs no recomposition.
+ */
+@Composable
+fun Modifier.stackSlide(state: androidx.compose.foundation.pager.PagerState, page: Int): Modifier {
+    if (!Glass.paper) return this
+    val dark = Glass.isDark
+    val shade = remember(dark) {
+        if (dark) Color.Black.copy(alpha = 0.60f) else Color.Black.copy(alpha = 0.32f)
+    }
+    val density = LocalDensity.current
+    val edge = with(density) { 26.dp.toPx() }
+    fun offsetOf() = (page - state.currentPage) - state.currentPageOffsetFraction
+    return this
+        // The higher-numbered sheet lies on top of the lower one, going either way.
+        .zIndex(page.toFloat())
+        .graphicsLayer {
+            val off = offsetOf()
+            // Underneath: pinned where it is while the sheet above travels over it.
+            if (off < 0f) translationX = -off.coerceAtLeast(-1f) * size.width
+        }
+        .drawWithContent {
+            drawContent()
+            val off = offsetOf()
+            if (off > 0f && off < 1f) {
+                drawRect(
+                    Brush.horizontalGradient(
+                        listOf(shade.copy(alpha = shade.alpha * (1f - off)), Color.Transparent),
+                        startX = 0f, endX = edge,
+                    ),
+                    size = Size(edge, size.height),
+                )
+            }
+        }
 }

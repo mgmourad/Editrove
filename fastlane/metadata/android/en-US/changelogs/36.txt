@@ -1,6 +1,12 @@
 Editrove 0.9.12
-• New: Editrove opens with an animation of its own — the paper being printed on the first start of each day, the fold opening on every start after, and the wordmark flying up to become the front page's nameplate. It never delays the page, never waits for the network, and plays only on a cold start from the launcher.
+• New: Editrove opens with an animation of its own — the paper being printed on the first start of each day, the fold opening on every start after, and the wordmark flying up to become the front page's nameplate. It never delays the page and never waits for the network.
 • The opening's dateline carries the day and your own edition's city.
-• Each dune of the waveform carries a lit crest, so the shapes read against one another.
-• Folded, a television channel opens in its own place in the grid instead of a panel above it.
+• A story opens as a page of a newspaper: the headline first, the photograph square-cut, and unfolded the page runs sideways in columns like a broadsheet.
+• The Newspaper theme is a leaf of newsprint lying on a darker surface — the cut edge catches the light and the page curves away at both sides, in daylight and in the dark.
+• Pages turn like sheets in a pile: the next one comes across the one you are reading instead of both sliding together.
+• A wash under the words wherever a waveform carries them, so the text has a settled ground.
+• Each dune of the waveform carries a lit crest.
+• Folded, a television channel opens in its own place in the grid.
 • An Arabic topic's lead slideshow turns right to left, with its dots in the opposite corner.
+• The clock and system icons follow the app's theme rather than the phone's.
+• The back-to-top button no longer covers the last lines of a story.

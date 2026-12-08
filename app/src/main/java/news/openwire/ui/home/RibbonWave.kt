@@ -394,18 +394,26 @@ private fun DrawScope.drawRidges(
     }
 }
 
+private val DarkWaveShadow = Shadow(Color.Black.copy(alpha = 0.62f), Offset(0f, 2f), 7f)
+
 /**
- * A soft dark shadow for anything laid over the waveform.
+ * A soft dark shadow for anything laid over the waveform — in the dark themes only.
  *
- * The ridges are bright and they move, so a word on top of them has no fixed contrast to lean
- * on: a line that reads against the deep foot of the stack can be sitting on a lit crest a
- * second later. The shadow gives it one that does not depend on what is underneath.
+ * There the ridges are bright and they move, so a word on top of them has no fixed contrast to
+ * lean on: a line that reads against the deep foot of the stack can be sitting on a lit crest
+ * a second later. The shadow gives it a ground that does not depend on what is underneath.
+ *
+ * On paper none of that holds. The figure is laid down as ink, not light, the words over it
+ * are dark on a pale page, and a black shadow under dark type does not lift it off anything —
+ * it only thickens and dirties the letters. So on paper there is no shadow at all.
  */
-val WaveShadow = Shadow(Color.Black.copy(alpha = 0.62f), Offset(0f, 2f), 7f)
+val WaveShadow: Shadow?
+    @Composable get() = if (Glass.isDark) DarkWaveShadow else null
 
 /** The same shadow for a glyph: the icon laid down in black a hair below itself. */
 @Composable
 fun ShadedIcon(icon: ImageVector, description: String?, tint: Color, modifier: Modifier = Modifier) {
+    if (!Glass.isDark) { Icon(icon, description, tint = tint, modifier = modifier); return }
     Box {
         Icon(icon, null, tint = Color.Black.copy(alpha = 0.52f), modifier = modifier.offset(y = 1.5.dp))
         Icon(icon, description, tint = tint, modifier = modifier)

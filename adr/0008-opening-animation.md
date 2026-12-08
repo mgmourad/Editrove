@@ -1,4 +1,4 @@
-# 7. The opening animation
+# 8. The opening animation
 
 Date: 2026-12-07
 
@@ -102,3 +102,7 @@ What is planned, and not yet built:
 
 The quick version (the fold) needs no new design: halves parting and a sheet unfolding is
 already a paper idea and reads correctly on newsprint.
+- The opening's own colours are fixed to the obsidian it is drawn on, not taken from the
+  reader's theme. The system splash hands over on obsidian in every theme; choosing the
+  wordmark, the rule and the kicker by the theme meant that on paper all three were ink on
+  black, and the opening showed nothing at all.

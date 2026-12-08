@@ -1,6 +1,6 @@
 # The opening animation, recorded
 
-What is here, and on what. See [ADR 0007](../../adr/0007-opening-animation.md) for the design.
+What is here, and on what. See [ADR 0008](../../adr/0008-opening-animation.md) for the design.
 
 ## On a real phone — Galaxy Z Fold (SM-F976U), Android 16, folded
 

@@ -39,6 +39,14 @@ object SplashState {
     @Volatile
     var newCount: Int? = null
 
+    /**
+     * The reader's own edition, for the dateline — the city the front page is printed for, the
+     * same one the masthead names. Read in `onCreate` from settings already in memory, so the
+     * dateline never waits on a repository.
+     */
+    @Volatile
+    var city: String = ""
+
     private fun store(context: Context) = context.getSharedPreferences(STORE, Context.MODE_PRIVATE)
 
     /** The system's animation scale; zero means the reader wants no animation at all. */
@@ -47,11 +55,24 @@ object SplashState {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
         }.getOrDefault(true)
 
+    /**
+     * When the animation in flight began, on the elapsed-real-time clock. A rotation or a fold
+     * rebuilds the activity in the middle of it; the overlay picks the clock up from here
+     * rather than starting over, which is the difference between weathering the change and
+     * playing the whole opening again.
+     */
+    @Volatile
+    var startedAt: Long = 0L
+        private set
+
     /** Called from `onCreate` before `setContent`. */
     fun decide(context: Context, fromLauncher: Boolean, coldStart: Boolean, otherScreenShowing: Boolean) {
         val p = store(context)
         val today = LocalDate.now().toString()
         lastOpenedAt = p.getLong(LAST_OPENED, 0L)
+        // The activity was rebuilt under an animation that is still running — a rotation, or
+        // the phone being opened or shut. It carries on from where it was.
+        if (!coldStart && kind != SplashChoice.Kind.NONE && startedAt > 0L) return
         kind = SplashChoice.choose(
             fromLauncher = fromLauncher,
             coldStart = coldStart,
@@ -61,10 +82,15 @@ object SplashState {
             lastPressDate = p.getString(LAST_PRESS, null),
         )
         if (kind == SplashChoice.Kind.PRESS) p.edit().putString(LAST_PRESS, today).apply()
+        startedAt = if (kind == SplashChoice.Kind.NONE) 0L else android.os.SystemClock.elapsedRealtime()
     }
 
+    /** How far into the animation we are; zero on a fresh start. */
+    fun elapsed(): Int =
+        if (startedAt <= 0L) 0 else (android.os.SystemClock.elapsedRealtime() - startedAt).toInt().coerceAtLeast(0)
+
     /** The overlay is finished: it does not play again until the next cold start. */
-    fun finished() { kind = SplashChoice.Kind.NONE }
+    fun finished() { kind = SplashChoice.Kind.NONE; startedAt = 0L }
 
     /**
      * Counts what arrived since the last visit and remembers today's headlines for the next

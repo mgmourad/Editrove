@@ -23,6 +23,7 @@ import androidx.compose.animation.togetherWith
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import news.openwire.data.local.ThemeMode
 import news.openwire.ui.home.HomeScreen
 import news.openwire.ui.home.HomeViewModel
@@ -169,6 +170,8 @@ class EditroveActivity : ComponentActivity() {
             coldStart = savedInstanceState == null,
             otherScreenShowing = gate.showing || news.openwire.guide.Guide.showing,
         )
+        // The dateline names the edition this paper is printed for, the same city as the masthead.
+        news.openwire.splash.SplashState.city = container.settingsRepository.settings.value.edition.city
         // The exact rectangle the system drew its icon in, so the first frame of ours sits on
         // top of the last frame of theirs rather than near it.
         system.setOnExitAnimationListener { provider ->
@@ -251,12 +254,24 @@ class EditroveActivity : ComponentActivity() {
                 } else {
                     OpenWireTheme(darkTheme = dark) {
                         androidx.compose.foundation.layout.Box {
-                            HomeScreen(vm, settingsVm)
-                            news.openwire.onboarding.SetupNotice(notice, onPlay = { notice = null; playTopBriefing() }, onDismiss = { notice = null })
                             // Over the front page, which is laying itself out underneath from
                             // the first frame. It takes itself off the screen when it lands.
                             var opening by androidx.compose.runtime.remember {
                                 androidx.compose.runtime.mutableStateOf(news.openwire.splash.SplashState.kind)
+                            }
+                            val covered = opening != news.openwire.domain.motion.SplashChoice.Kind.NONE
+                            // While it plays, the page behind it is not there to be read: a
+                            // screen reader should hear "Editrove" once, not the whole front
+                            // page through an animation that is about to replace it.
+                            androidx.compose.foundation.layout.Box(
+                                if (covered) {
+                                    androidx.compose.ui.Modifier.clearAndSetSemantics { }
+                                } else {
+                                    androidx.compose.ui.Modifier
+                                },
+                            ) {
+                                HomeScreen(vm, settingsVm)
+                                news.openwire.onboarding.SetupNotice(notice, onPlay = { notice = null; playTopBriefing() }, onDismiss = { notice = null })
                             }
                             news.openwire.splash.SplashOverlay(opening) {
                                 news.openwire.splash.SplashState.finished()

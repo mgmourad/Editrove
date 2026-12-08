@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -111,17 +112,26 @@ private object Fold {
  * layers rather than canvas drawings because they need what only a layer gives: a camera for
  * the fold's hinge, and a blur for the hand-offs.
  */
+/** How a test finds the overlay; the masthead underneath is also named "Editrove". */
+const val TAG: String = "splash-overlay"
+
 @Composable
 fun SplashOverlay(kind: SplashChoice.Kind, onFinished: () -> Unit) {
     if (kind == SplashChoice.Kind.NONE) return
     val press = kind == SplashChoice.Kind.PRESS
     val total = if (press) Press.TOTAL else Fold.TOTAL
     val landStart = if (press) Press.LAND_START else Fold.LAND_START
-    val clock = remember { Animatable(0f) }
+    // A rotation or a fold rebuilds the activity mid-flight: the clock starts where the last
+    // one left off rather than at zero, so the opening weathers the change instead of
+    // playing again from the top.
+    val from = remember { SplashState.elapsed().coerceIn(0, total) }
+    val clock = remember { Animatable(from.toFloat()) }
     var skipped by remember { mutableStateOf(false) }
 
     LaunchedEffect(kind) {
-        clock.animateTo(total.toFloat(), tween(total, easing = LinearEasing))
+        val left = total - from
+        if (left <= 0) { onFinished(); return@LaunchedEffect }
+        clock.animateTo(total.toFloat(), tween(left, easing = LinearEasing))
         onFinished()
     }
     LaunchedEffect(skipped) {
@@ -135,6 +145,9 @@ fun SplashOverlay(kind: SplashChoice.Kind, onFinished: () -> Unit) {
         Modifier
             .fillMaxSize()
             .pointerInput(Unit) { detectTapGestures { skipped = true } }
+            // Announced once, by name. None of the animated text below is read: it is all
+            // drawn on a canvas and carries no semantics of its own.
+            .testTag(TAG)
             .semantics { contentDescription = "Editrove" },
     ) {
         val density = LocalDensity.current
@@ -148,7 +161,7 @@ fun SplashOverlay(kind: SplashChoice.Kind, onFinished: () -> Unit) {
         var root by remember { mutableStateOf(Rect.Zero) }
 
         val kicker = remember { editionWord() }
-        val dateline = remember { datelineText() }
+        val dateline = remember { datelineText(SplashState.city) }
         val newCount = remember { SplashState.newCount }
 
         val w = with(density) { maxWidth.toPx() }
@@ -459,7 +472,7 @@ private fun DrawScope.drawLines(
         val style = mono.copy(color = accent.copy(alpha = alpha))
         when {
             newCount == null -> {
-                val r = measurer.measure(datelineText(), style)
+                val r = measurer.measure(dateline, style)
                 drawText(r, topLeft = Offset(mark.center.x - r.size.width / 2f, y))
             }
             newCount <= 0 -> {
@@ -541,8 +554,20 @@ private fun editionWord(): String {
 private fun clockWord(): String =
     java.time.LocalTime.now().format(java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT))
 
-private fun datelineText(): String =
-    java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("EEEE • MMM d")).uppercase()
+/**
+ * The day and the edition, the way a front page carries them: SUNDAY • DEC 6 · WASHINGTON.
+ *
+ * The day and month come from the reader's own locale, so Arabic gets Arabic names and the
+ * split-flap runs right to left over them. The city is the edition the paper is printed for —
+ * only the city itself, not the region the masthead appends, because the dateline is one line.
+ */
+private fun datelineText(city: String): String {
+    val locale = java.util.Locale.getDefault()
+    val day = java.time.LocalDate.now()
+        .format(java.time.format.DateTimeFormatter.ofPattern("EEEE • MMM d", locale))
+    val where = city.substringBefore(',').trim()
+    return (if (where.isEmpty()) day else "$day · $where").uppercase(locale)
+}
 
 private fun lerpRect(a: Rect, b: Rect, t: Float): Rect {
     if (t <= 0f) return a

@@ -52,6 +52,13 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
 
     buildTypes {
+        debug {
+            // A debug build is signed with the debug key, so it can never be installed over a
+            // release one. Giving it its own id lets both sit on the same phone at once —
+            // which is the only way to try a change on a device that carries real settings,
+            // and the only honest way to test a release APK without first wiping them.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

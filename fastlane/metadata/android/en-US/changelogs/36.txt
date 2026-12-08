@@ -1,5 +1,6 @@
 Editrove 0.9.12
 • New: Editrove opens with an animation of its own — the paper being printed on the first start of each day, the fold opening on every start after, and the wordmark flying up to become the front page's nameplate. It never delays the page, never waits for the network, and plays only on a cold start from the launcher.
+• The opening's dateline carries the day and your own edition's city.
 • Each dune of the waveform carries a lit crest, so the shapes read against one another.
 • Folded, a television channel opens in its own place in the grid instead of a panel above it.
 • An Arabic topic's lead slideshow turns right to left, with its dots in the opposite corner.

@@ -57,3 +57,10 @@ two nameplates on screen at once, out of register.
   system splash has no icon view, and a throw on that path would leave the system splash on
   screen for good. It is wrapped, `remove()` is in a `finally`, and the animation falls back
   to the size and place the system would have used.
+- The dateline is the day and the edition's city, read in `onCreate` from settings already in
+  memory. It is the one piece of real data the full version shows, and like the count it never
+  waits: there is always a date, and the city falls away when there is none.
+- Testing a release build on a phone that holds real settings used to be impossible — a debug
+  build cannot be installed over a release one, and uninstalling takes the settings with it.
+  The debug build type now carries its own application id, so the two live side by side. This
+  is why the verification below could be done on a real phone at all.

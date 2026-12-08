@@ -20,6 +20,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import news.openwire.ui.home.waveScrim
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -103,6 +104,8 @@ fun LiveNowPill(
             // The spectrum is the pill's backing, not an ornament beside the words: it fills the
             // pill edge to edge, faint enough to read the name straight over it.
             news.openwire.ui.home.RibbonWave(n.playing, Modifier.matchParentSize().alpha(0.40f), strands = 5)
+            // Over the figure, under the name: the same wash every waveform carries.
+            Box(Modifier.matchParentSize().waveScrim())
             Row(
                 Modifier.padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,

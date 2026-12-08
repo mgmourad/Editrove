@@ -267,7 +267,11 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
                 // folded it sits centred at a fixed size.
                 if (title == WORDMARK) BrandLogo(
                     Modifier.align(Alignment.CenterHorizontally).padding(vertical = 2.dp)
-                        .then(if (wide) Modifier.fillMaxWidth(0.62f).heightIn(max = 150.dp) else Modifier.height(64.dp)),
+                        .then(if (wide) Modifier.fillMaxWidth(0.62f).heightIn(max = 150.dp) else Modifier.height(64.dp))
+                        // The opening flies its wordmark to this nameplate. Without this the
+                        // Newspaper theme reported no nameplate at all, and the figure had
+                        // nowhere to land: it stayed in the middle of the screen and faded.
+                        .mastheadPerch(logo = true),
                 ) else Text(
                     title,
                     style = style.let {
@@ -609,7 +613,7 @@ fun LazyGridScope.feedItems(
     val leads = articles.take(LEAD_SLIDES)
     fullRow("hero-slides") {
         // The magazine card has its buttons bottom-right: dots go bottom-left, over the photo.
-        LeadSlideshow(leads, dotsAtStart = magazine) { hero ->
+        LeadSlideshow(leads, topic = category, dotsAtStart = magazine) { hero ->
             Box(Modifier.landing(hero.id).storyAudio(hero, Corner(BentoRadius))) {
                 if (magazine) LeadStoryCard(
                     article = hero.withArchive(state(hero)),
@@ -1481,29 +1485,50 @@ private const val HOLD_AFTER_TOUCH_MS = 10_000L
  * position; with animations off it doesn't advance on its own.
  */
 @Composable
-private fun LeadSlideshow(stories: List<Article>, dotsAtStart: Boolean = false, card: @Composable (Article) -> Unit) {
+private fun LeadSlideshow(
+    stories: List<Article>,
+    topic: String,
+    dotsAtStart: Boolean = false,
+    card: @Composable (Article) -> Unit,
+) {
     if (stories.size <= 1) { stories.firstOrNull()?.let { card(it) }; return }
     // An Arabic topic reads right to left even where the app's own language does not, so its
     // slideshow has to turn that way too: the next story comes in from the left, as the next
     // page of an Arabic paper does. The app's layout direction follows its language, not the
-    // story's, which is why this is decided from the headlines themselves.
-    val rtl = remember(stories.map { it.id }) {
-        stories.count { news.openwire.domain.engine.TopicRegistry.isArabic(it.title) } * 2 > stories.size
+    // topic's, which is why this is decided here rather than taken from the layout.
+    //
+    // The topic's own name settles it first. Counting the headlines alone was not enough: an
+    // Arabic topic can carry a run of stories whose titles arrive in English, and then the
+    // vote goes the wrong way and the tab turns like an English one all day.
+    val rtl = remember(topic, stories.map { it.id }) {
+        news.openwire.domain.engine.TopicRegistry.isArabic(topic) ||
+            stories.count { news.openwire.domain.engine.TopicRegistry.isArabic(it.title) } * 2 > stories.size
     }
     val reduce = news.openwire.ui.theme.rememberReduceMotion()
     val covered = LocalFeedCovered.current
-    val pager = androidx.compose.foundation.pager.rememberPagerState { stories.size }
+    val count = stories.size
+    // Turning the pager right to left is done by hand, by laying the stories into it backwards
+    // and stepping back through them, rather than by handing it a right-to-left layout
+    // direction. The direction reverses the swipe but not the order the pages are laid in, so
+    // the slideshow went on turning the English way whatever it was told — which is why this
+    // looked fixed twice and was not.
+    fun storyAt(page: Int) = if (rtl) count - 1 - page else page
+    val pager = androidx.compose.foundation.pager.rememberPagerState(
+        initialPage = if (rtl) count - 1 else 0,
+    ) { count }
     var lastTouch by remember { mutableStateOf(0L) }
     val dragged by pager.interactionSource.collectIsDraggedAsState()
     LaunchedEffect(dragged) { if (dragged) lastTouch = System.currentTimeMillis() }
     // Held while Settings covers the feed, and taken up again when it closes.
-    LaunchedEffect(stories.map { it.id }, covered) {
+    LaunchedEffect(stories.map { it.id }, covered, rtl) {
         if (reduce || covered) return@LaunchedEffect
         while (true) {
             kotlinx.coroutines.delay(SLIDE_MS)
             val held = System.currentTimeMillis() - lastTouch
             if (held < HOLD_AFTER_TOUCH_MS) { kotlinx.coroutines.delay(HOLD_AFTER_TOUCH_MS - held); continue }
-            if (!pager.isScrollInProgress) pager.animateScrollToPage((pager.currentPage + 1) % stories.size, animationSpec = tween(650, easing = EmphasizedDecelerate))
+            // Back a page in Arabic, so the story coming in arrives from the left.
+            val next = if (rtl) (pager.currentPage - 1 + count) % count else (pager.currentPage + 1) % count
+            if (!pager.isScrollInProgress) pager.animateScrollToPage(next, animationSpec = tween(650, easing = EmphasizedDecelerate))
         }
     }
     val cardDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
@@ -1518,33 +1543,37 @@ private fun LeadSlideshow(stories: List<Article>, dotsAtStart: Boolean = false, 
             }
         },
     ) {
-        androidx.compose.runtime.CompositionLocalProvider(
-            androidx.compose.ui.platform.LocalLayoutDirection provides
-                if (rtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.platform.LocalLayoutDirection.current,
-        ) {
-            androidx.compose.foundation.pager.HorizontalPager(
-                state = pager, pageSpacing = 12.dp, beyondViewportPageCount = 1,
-                key = { stories[it].id },
-            ) { page ->
-                // The card itself is laid out the page's own way, not the pager's.
-                androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.ui.platform.LocalLayoutDirection provides cardDirection,
-                ) { card(stories[page]) }
-            }
-        }
+        androidx.compose.foundation.pager.HorizontalPager(
+            state = pager, pageSpacing = 12.dp, beyondViewportPageCount = 1,
+            key = { stories[storyAt(it)].id },
+        ) { page -> card(stories[storyAt(page)]) }
         // Inside the card, in the bottom corner the headline does not start from: a headline
         // set right to left begins at the right, so the dots go left, and the other way about.
         // Put them on the side the text starts and they sit on the first word of every line.
+        // The magazine card also keeps its buttons in the bottom corner at the layout's end,
+        // and the dots may not share it.
+        //
+        // Both can want the same corner, and they used to be weighed against each other —
+        // which sent an Arabic story's dots to the right in the unfolded layout, onto the very
+        // words they were meant to clear. Either reason is now enough on its own.
+        //
+        // The corner is named left or right outright, not start or end: start follows the
+        // app's own language, and the question here is about the story's.
         //
         // They also sit low, inside the sixteen points of margin the card's text block keeps
         // clear, so they are beside no line of it rather than over one.
+        val buttonsOnTheRight = cardDirection == androidx.compose.ui.unit.LayoutDirection.Ltr
+        val dotsLeft = rtl || (dotsAtStart && buttonsOnTheRight)
         Row(
-            Modifier.align(if (rtl != dotsAtStart) Alignment.BottomStart else Alignment.BottomEnd).padding(start = 16.dp, end = 16.dp, bottom = 4.dp).clip(PillShape)
+            Modifier.align(androidx.compose.ui.BiasAbsoluteAlignment(if (dotsLeft) -1f else 1f, 1f)).padding(start = 16.dp, end = 16.dp, bottom = 4.dp).clip(PillShape)
                 .background(Color.Black.copy(alpha = .35f)).padding(horizontal = 6.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            repeat(stories.size) { i ->
-                val on = pager.currentPage == i
+            // The dots are in the stories' own order, and the strip runs the way the
+            // slideshow does, so the first story's dot is where the reader starts looking.
+            repeat(count) { n ->
+                val i = if (rtl) count - 1 - n else n
+                val on = storyAt(pager.currentPage) == i
                 val w by androidx.compose.animation.core.animateDpAsState(if (on) 14.dp else 5.dp, tween(300), label = "dot")
                 Box(
                     Modifier.padding(horizontal = 2.dp).height(5.dp).width(w).clip(PillShape)

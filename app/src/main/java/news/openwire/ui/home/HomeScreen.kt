@@ -329,6 +329,8 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     likedIds = liked,
                     actions = actions,
                     onClose = { vm.closeSheet() },
+                    // Analysis & Opinion reads as a paper whatever the theme is.
+                    asPaper = news.openwire.ui.theme.UiStyle.newspaper || tab == NavTab.OPINION,
                 )
             } else if (expanded) {
                 val haze = rememberHazeState()
@@ -419,6 +421,8 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                         liked = selected?.id in liked,
                         actions = actions,
                         modifier = mod.then(if (top) Modifier.statusBarsPadding() else Modifier).then(if (bottom) Modifier.navigationBarsPadding() else Modifier),
+                        // Analysis & Opinion reads as a paper whatever the theme is.
+                        asPaper = news.openwire.ui.theme.UiStyle.newspaper || tab == NavTab.OPINION,
                     )
                 }
                 Box(Modifier.fillMaxSize().hazeSource(haze)) {
@@ -486,6 +490,8 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     likedIds = liked,
                     actions = actions,
                     onClose = { vm.closeSheet() },
+                    // Analysis & Opinion reads as a paper whatever the theme is.
+                    asPaper = news.openwire.ui.theme.UiStyle.newspaper || tab == NavTab.OPINION,
                 )
             }
 
@@ -630,6 +636,8 @@ private fun SharedTransitionScope.ReaderSheetHost(
     likedIds: Set<String>,
     actions: ReaderActions,
     onClose: () -> Unit,
+    /** Set the story as a page of a newspaper. */
+    asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
     val backProgress = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -672,7 +680,7 @@ private fun SharedTransitionScope.ReaderSheetHost(
                     ReaderSheet(
                         article = a, category = category,
                         saved = a.id in savedIds, liked = a.id in likedIds,
-                        actions = actions, onClose = onClose,
+                        actions = actions, onClose = onClose, asPaper = asPaper,
                     )
                 }
             }
@@ -1247,7 +1255,10 @@ private fun BottomNavPill(
                     .padding(horizontal = if (active) (if (narrow) 13.dp else 18.dp) else (if (narrow) 10.dp else 14.dp), vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(20.dp))
+                // The same motion the rail's glyphs have: a page turning, the magnifier
+                // sweeping, the speaker beating. The bar a folded phone uses should not be
+                // the quiet one.
+                Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(20.dp).railMotion(tab.glyph, active, enabled = active))
                 AnimatedVisibility(
                     active,
                     enter = expandHorizontally(springTween(360)) + fadeIn(springTween(360)),
@@ -1283,7 +1294,7 @@ private fun PaperNavBar(selectedTab: NavTab, onSelectTab: (NavTab) -> Unit, modi
                 ) {
                     Box(Modifier.width(28.dp).height(3.dp).background(if (active) g.accent else Color.Transparent))
                     Spacer(Modifier.weight(1f))
-                    Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(20.dp))
+                    Icon(tab.icon, contentDescription = tab.label, tint = tint, modifier = Modifier.size(20.dp).railMotion(tab.glyph, active, enabled = active))
                     Spacer(Modifier.height(3.dp))
                     Text(
                         tab.label.uppercase(), style = mono(8.5.sp, if (active) FontWeight.Bold else FontWeight.Medium, 0.08.em),

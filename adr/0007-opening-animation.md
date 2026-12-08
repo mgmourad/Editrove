@@ -64,3 +64,41 @@ two nameplates on screen at once, out of register.
   build cannot be installed over a release one, and uninstalling takes the settings with it.
   The debug build type now carries its own application id, so the two live side by side. This
   is why the verification below could be done on a real phone at all.
+
+## Planned: an opening for the Newspaper theme
+
+The opening as built assumes Editrove's own theme: obsidian, the icon's gradient blooming
+behind the monogram, a rose hairline, light sweeping across a cream wordmark. In the Newspaper
+theme the front page it lands on is newsprint — ink on paper, rules instead of glows — and the
+same motion arrives as a different app's.
+
+Two things were wrong rather than merely unsuited, and both are fixed:
+
+- The Newspaper nameplate never reported where it sat, so the landing had nothing to fly to:
+  the wordmark stayed in the middle of the screen and faded. It reports now.
+- It is the same logo artwork in both themes, so the figure and the page's own nameplate are
+  one picture and still meet exactly.
+
+What is planned, and not yet built:
+
+1. **The handoff cannot change.** The system splash is obsidian whatever the theme, so the
+   first frame is obsidian in both. The difference begins after it.
+2. **The press becomes a press.** Instead of the gradient blooming, the obsidian lifts to
+   newsprint over the first 400 ms — the paper arriving under the ink — and the monogram
+   resolves into ink on it rather than light over it. The grain stays; on paper it is the
+   paper's own tooth rather than film grain, so it goes up from 0.05 to about 0.09.
+3. **Rules instead of glows.** The rose hairline becomes the masthead's own pair of rules,
+   heavy over light, drawn out from the centre to the page's full measure rather than to 82%
+   of it. No light bar sweeps: the wordmark is *printed*, struck on in one impression with a
+   3 dp settle, the way a plate meets paper.
+4. **The dateline is already a newspaper's.** It keeps the split-flap, but lands between the
+   rules in the dateline strip's own place rather than floating under the wordmark.
+5. **The landing.** The page is already paper by then, so the backdrop does not fade away —
+   it has nothing to fade to. Instead the rules travel with the wordmark and become the
+   masthead's rules, and the dateline strip settles into the strip Home already draws. The
+   nameplate itself is one picture in both, so that part is unchanged.
+6. **Light and dark.** In the light Newspaper theme the obsidian lifts to cream; in the dark
+   one, to the newsprint night. The ink colour follows the theme, never the other way about.
+
+The quick version (the fold) needs no new design: halves parting and a sheet unfolding is
+already a paper idea and reads correctly on newsprint.

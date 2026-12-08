@@ -29,6 +29,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -168,6 +169,8 @@ fun ReaderPane(
     liked: Boolean,
     actions: ReaderActions,
     modifier: Modifier = Modifier,
+    /** Set the story as a page of a newspaper: columns, read sideways. */
+    asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
     AnimatedContent(
         targetState = article,
@@ -187,6 +190,37 @@ fun ReaderPane(
             val scroll = rememberScrollState()
             var summaryBottom by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
             var tailTop by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
+            // Newspaper, with room: the story is set in columns and the page runs sideways,
+            // the way a broadsheet is read — turned across, not scrolled down.
+            if (asPaper) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val pad = 22.dp
+                    val colHeight = maxHeight - pad * 2
+                    // Columns of about three hundred points: narrow enough that the eye drops
+                    // to the next line without hunting for it, which is why a paper sets them.
+                    val colWidth = 300.dp
+                    val across = rememberScrollState()
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxSize().background(paperGround())
+                            .horizontalScroll(across),
+                    ) {
+                        // The page begins here: its left edge, and the ground beyond it.
+                        PaperEdge(start = true)
+                        Box(
+                            Modifier.fillMaxHeight().background(Glass.canvas)
+                                .padding(horizontal = 24.dp, vertical = pad),
+                        ) {
+                            ArticleBody(
+                                a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions,
+                                onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it },
+                                paperColumns = 2, paperColumnWidth = colWidth, paperColumnHeight = colHeight,
+                                asPaper = true,
+                            )
+                        }
+                        PaperEdge(start = false)
+                    }
+                }
+            } else {
             Box(Modifier.fillMaxSize()) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 28.dp, vertical = 20.dp),
@@ -195,6 +229,7 @@ fun ReaderPane(
                     ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it })
                 }
                 BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
+            }
             }
         }
     }
@@ -212,6 +247,8 @@ fun ReaderSheet(
     liked: Boolean,
     actions: ReaderActions,
     onClose: () -> Unit,
+    /** Set the story as a page of a newspaper: the headline first, the photograph square. */
+    asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
     val g = Glass
     val haze = rememberHazeState()
@@ -220,14 +257,30 @@ fun ReaderSheet(
     var loading by remember(article.id) { mutableStateOf(true) }
     var summaryBottom by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
     var tailTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
-    Box(Modifier.fillMaxSize().background(g.deviceBg)) {
+    // Newspaper: the story is read off a sheet lying on a darker surface, so the page keeps a
+    // margin either side and the light falls away down both of its long edges.
+    val paper = asPaper
+    val ground = if (paper) paperGround() else g.deviceBg
+    val body: @Composable () -> Unit = {
+        ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it }, asPaper = paper)
+    }
+    Box(Modifier.fillMaxSize().background(ground)) {
         // Scrolling body is the blur source; the top bar floats over it as frosted glass.
         Column(
-            Modifier.fillMaxSize().hazeSource(haze).background(g.deviceBg).verticalScroll(scroll)
+            Modifier.fillMaxSize().hazeSource(haze).background(ground).verticalScroll(scroll)
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = headerHeight + 20.dp, bottom = 64.dp),
+                .then(
+                    if (paper) Modifier
+                    else Modifier.padding(start = 20.dp, end = 20.dp, top = headerHeight + 20.dp, bottom = 64.dp),
+                ),
         ) {
-            ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it })
+            if (paper) {
+                PaperSheet(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(start = 18.dp, end = 18.dp, top = headerHeight + 20.dp, bottom = 64.dp)) { body() }
+                }
+            } else {
+                body()
+            }
         }
         // Faded glass behind the header (no rule), matching the feed's top and bottom fades.
         StatusBarGlass(haze, extra = headerHeight + 18.dp)
@@ -360,6 +413,19 @@ internal fun ArticleBody(
     onTailTop: ((Float) -> Unit)? = null,
     /** Hides the meta bar's own controls (Full view shows them pinned in its top bar instead). */
     metaControlsHidden: Boolean = false,
+    /**
+     * Newspaper, unfolded: how many columns of type the page is set in, and their size. One
+     * (the default) sets the story down a single column, as every other reading view does.
+     */
+    paperColumns: Int = 1,
+    paperColumnWidth: androidx.compose.ui.unit.Dp = 300.dp,
+    paperColumnHeight: androidx.compose.ui.unit.Dp = 0.dp,
+    /**
+     * Set this story the way a newspaper sets one: the headline first and the photograph
+     * square-cut beneath it. True for the Newspaper theme, and for Analysis & Opinion, which
+     * keeps Editrove's own colours but is laid out as a page of a paper.
+     */
+    asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
     val g = Glass
     val url = article.originalUrl ?: article.targetUrl ?: ""
@@ -412,9 +478,16 @@ internal fun ArticleBody(
     ) {
     var columnWidthDp by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val densityNow = androidx.compose.ui.platform.LocalDensity.current
-    Column(Modifier.widthIn(max = 672.dp).fillMaxWidth().onSizeChanged { columnWidthDp = with(densityNow) { it.width.toDp().value.toInt() } }) {
-        // The story's main photo leads the page (the card's photo grows into it).
-        if (showFeatureImage) HeroPhoto(article, content, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 24.dp, captionGap = 20.dp)
+    val context = LocalContext.current
+    // How this story is unlocked, if it is: wanted by the furniture, the body and the tail.
+    val service = remember(article.id) { actions.router.serviceFor(article) }
+    val paper = news.openwire.ui.theme.UiStyle.newspaper
+    // The page in three pieces. Set down a column they follow one another, as they always
+    // have; set in columns the middle piece is not stacked at all but measured into them,
+    // so the same furniture and the same tail serve both and neither is written twice.
+    val furniture: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        // Editrove: the story's main photo leads the page (the card's photo grows into it).
+        if (showFeatureImage && !paper) HeroPhoto(article, content, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 24.dp, captionGap = 20.dp)
         if (showMetaBar) {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 12.dp).cascadeIn(0, settled)
@@ -449,8 +522,6 @@ internal fun ArticleBody(
         }
 
         // Reader-service pill: tells you how this story is unlocked and opens that page.
-        val context = LocalContext.current
-        val service = remember(article.id) { actions.router.serviceFor(article) }
         Row(Modifier.fillMaxWidth().cascadeIn(1, settled), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -495,9 +566,21 @@ internal fun ArticleBody(
             Spacer(Modifier.height(20.dp))
         }
 
+        // Newspaper: the headline leads and the photograph follows it, square-cut, the
+        // way a page is made up. In Editrove the photograph leads instead — it is emitted
+        // above, before the headline. In columns it is neither: it spans the head of the
+        // first two columns of text, and the page draws it there.
+        if (showFeatureImage && paper && paperColumns <= 1) {
+            HeroPhoto(article, content, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 0.dp, captionGap = 20.dp)
+        }
+
         // Byline (on a narrow screen, the other-outlets pill sits just under the source instead).
         // Narrow column (the cover screen, or the reader beside the feed): the pill goes under the source.
-        val narrowByline = columnWidthDp in 1..559
+        // Set in columns the page never measures itself — the column's width is given, not
+        // discovered — and without this the byline thought it had a full page and crushed the
+        // reading time into a box four characters wide.
+        val measure = if (paperColumns > 1) paperColumnWidth.value.toInt() else columnWidthDp
+        val narrowByline = measure in 1..559
         Row(Modifier.fillMaxWidth().padding(bottom = if (narrowByline) 10.dp else 20.dp).cascadeIn(5, settled), verticalAlignment = Alignment.CenterVertically) {
             SourceRing(start = settled, size = 36.dp) { SourceLogo(article.domain, article.source, size = 22.dp) }
             Spacer(Modifier.width(12.dp))
@@ -550,6 +633,8 @@ internal fun ArticleBody(
         else LaunchedEffect(Unit) { summaryDone = true }
         Spacer(Modifier.height(16.dp))
 
+    }
+    val bodySection: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         if (noOthers) Text(tr(R.string.reader_other_none), style = sans(13.sp, lineHeight = 20.sp), color = g.indigo, modifier = Modifier.padding(bottom = 16.dp))
         if (useOthers) OtherOutletsView(others, original = article.source ?: article.domain ?: "", onBack = { useOthers = false }, loadPost = actions.loadPost)
         else when (val s = state) {
@@ -624,6 +709,8 @@ internal fun ArticleBody(
                 }
             }
         }
+    }
+    val tailSection: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
 
         Spacer(Modifier.height(8.dp))
         GlassCard(modifier = if (onTailTop != null) Modifier.onGloballyPositioned { onTailTop(it.positionInWindow().y) } else Modifier, onClick = {
@@ -642,6 +729,20 @@ internal fun ArticleBody(
                 )
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = g.accentSoft, modifier = Modifier.size(16.dp))
             }
+        }
+    }
+    if (paperColumns > 1) {
+        PaperStory(
+            article = article, content = content, loading = state is BodyState.Loading,
+            showFeatureImage = showFeatureImage,
+            columnWidth = paperColumnWidth, columnHeight = paperColumnHeight,
+            furniture = furniture, tail = tailSection,
+        )
+    } else {
+        Column(Modifier.widthIn(max = 672.dp).fillMaxWidth().onSizeChanged { columnWidthDp = with(densityNow) { it.width.toDp().value.toInt() } }) {
+            furniture()
+            bodySection()
+            tailSection()
         }
     }
     }
@@ -1144,4 +1245,63 @@ internal fun HeroPhoto(
         modifier = modifier.fillMaxWidth().padding(top = 8.dp),
     )
     Spacer(Modifier.height(captionGap))
+}
+
+/**
+ * The story made up as a page of a broadsheet, for the unfolded screen.
+ *
+ * It hands [PaperColumnsPage] the three things a compositor needs — the furniture, the text,
+ * and the pictures — and keeps the decisions about them here, where the story is: which
+ * photograph leads, how tall to cut the space it takes, and which way the columns run.
+ */
+@Composable
+private fun PaperStory(
+    article: Article,
+    content: news.openwire.data.remote.ArticleContent?,
+    loading: Boolean,
+    showFeatureImage: Boolean,
+    columnWidth: androidx.compose.ui.unit.Dp,
+    columnHeight: androidx.compose.ui.unit.Dp,
+    furniture: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    tail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val text = remember(content) {
+        buildString {
+            content?.pullQuote?.let { append(it).append("\n\n") }
+            content?.paragraphs?.joinToString("\n\n")?.let { append(it) }
+        }
+    }
+    // The columns run the way the story does, not the way the app does.
+    val rtl = remember(text, article.title) {
+        RX_RTL.containsMatchIn(article.title.take(40)) || RX_RTL.containsMatchIn(text.take(80))
+    }
+    val gap = 18.dp * 2 + 1.dp
+    val heroWidth = columnWidth * 2 + gap
+    // 16:9 for the lead across two columns, 4:3 for a single-column picture, each with the
+    // room its credit line needs under it.
+    val heroHeight = heroWidth * 9f / 16f + 30.dp
+    val pictureHeight = columnWidth * 3f / 4f + 30.dp
+    val pictures = content?.media.orEmpty()
+        .filter { it.kind == news.openwire.data.remote.ArticleMedia.Kind.IMAGE }
+        .take(6)
+        .map { m -> @Composable { w: androidx.compose.ui.unit.Dp -> Column(Modifier.width(w)) { StoryMedia(m) } } }
+    PaperColumnsPage(
+        columnWidth = columnWidth,
+        columnHeight = columnHeight,
+        bodyText = text,
+        style = bodyStyle.reading(),
+        rtl = rtl,
+        hero = if (!showFeatureImage) null else { w ->
+            // HeroPhoto emits the picture, its credit line and a gap one after another, so it
+            // needs a column of its own; in a box the three would land on top of each other.
+            Column(Modifier.width(w)) {
+                HeroPhoto(article, content, loading = loading, aspect = 16f / 9f, radius = 0.dp, captionGap = 0.dp)
+            }
+        },
+        heroHeight = heroHeight,
+        pictures = pictures,
+        pictureHeight = pictureHeight,
+        furniture = furniture,
+        tail = tail,
+    )
 }

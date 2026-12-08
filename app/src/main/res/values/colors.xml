@@ -3,4 +3,8 @@
     <color name="obsidian">#090A0F</color>
     <color name="paper">#F6F5F0</color>
     <color name="icon_background">#010101</color>
+    <!-- The launcher icon's gradient, which the splash blooms behind the monogram. -->
+    <color name="splash_rose">#9B1450</color>
+    <color name="splash_plum">#54196D</color>
+    <color name="splash_ink">#120F3B</color>
 </resources>

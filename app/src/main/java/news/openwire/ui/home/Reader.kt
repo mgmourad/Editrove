@@ -29,6 +29,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -168,6 +169,8 @@ fun ReaderPane(
     liked: Boolean,
     actions: ReaderActions,
     modifier: Modifier = Modifier,
+    /** Set the story as a page of a newspaper: columns, read sideways. */
+    asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
     AnimatedContent(
         targetState = article,
@@ -186,15 +189,44 @@ fun ReaderPane(
         } else {
             val scroll = rememberScrollState()
             var summaryBottom by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
-            var tailTop by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
+            // Newspaper, with room: the story is set in columns and the page runs sideways,
+            // the way a broadsheet is read — turned across, not scrolled down.
+            if (asPaper) {
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val pad = 22.dp
+                    val colHeight = maxHeight - pad * 2
+                    // Columns of about three hundred points: narrow enough that the eye drops
+                    // to the next line without hunting for it, which is why a paper sets them.
+                    val colWidth = 300.dp
+                    val across = rememberScrollState()
+                    androidx.compose.foundation.layout.Row(
+                        Modifier.fillMaxSize().background(Glass.canvas)
+                            .horizontalScroll(across),
+                    ) {
+                        Box(
+                            Modifier.fillMaxHeight().background(Glass.canvas)
+                                .padding(horizontal = 24.dp, vertical = pad),
+                        ) {
+                            ArticleBody(
+                                a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions,
+                                onSummaryBottom = { summaryBottom = it },
+                                paperColumns = 2, paperColumnWidth = colWidth, paperColumnHeight = colHeight,
+                                asPaper = true,
+                            )
+                        }
+                    }
+                }
+            } else {
             Box(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 28.dp, vertical = 20.dp),
+                    Modifier.fillMaxSize().verticalScroll(scroll)
+                        .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = TO_TOP_CLEARANCE),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it })
+                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it })
                 }
-                BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
+                BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
+            }
             }
         }
     }
@@ -212,6 +244,8 @@ fun ReaderSheet(
     liked: Boolean,
     actions: ReaderActions,
     onClose: () -> Unit,
+    /** Set the story as a page of a newspaper: the headline first, the photograph square. */
+    asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
     val g = Glass
     val haze = rememberHazeState()
@@ -219,15 +253,30 @@ fun ReaderSheet(
     val scroll = rememberScrollState()
     var loading by remember(article.id) { mutableStateOf(true) }
     var summaryBottom by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
-    var tailTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
-    Box(Modifier.fillMaxSize().background(g.deviceBg)) {
+    // Newspaper: the story is read off a sheet lying on a darker surface, so the page keeps a
+    // margin either side and the light falls away down both of its long edges.
+    val paper = asPaper
+    // The page colour, not a ground of its own: in the Newspaper theme the whole app is
+    // already a leaf, and a second one inside it drew a second edge down each side.
+    val ground = if (paper) g.canvas else g.deviceBg
+    val body: @Composable () -> Unit = {
+        ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, asPaper = paper)
+    }
+    Box(Modifier.fillMaxSize().background(ground)) {
         // Scrolling body is the blur source; the top bar floats over it as frosted glass.
         Column(
-            Modifier.fillMaxSize().hazeSource(haze).background(g.deviceBg).verticalScroll(scroll)
+            Modifier.fillMaxSize().hazeSource(haze).background(ground).verticalScroll(scroll)
                 .statusBarsPadding()
-                .padding(start = 20.dp, end = 20.dp, top = headerHeight + 20.dp, bottom = 64.dp),
+                .then(
+                    if (paper) Modifier
+                    else Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = headerHeight + 20.dp, bottom = TO_TOP_CLEARANCE),
+                ),
         ) {
-            ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it })
+            if (paper) {
+                Column(Modifier.navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = headerHeight + 20.dp, bottom = TO_TOP_CLEARANCE)) { body() }
+            } else {
+                body()
+            }
         }
         // Faded glass behind the header (no rule), matching the feed's top and bottom fades.
         StatusBarGlass(haze, extra = headerHeight + 18.dp)
@@ -260,7 +309,7 @@ fun ReaderSheet(
             // Loading: a comet along the top edge; then how far you've read.
             CometLine(loading, progress = { if (scroll.maxValue > 0) scroll.value / scroll.maxValue.toFloat() else 0f })
         }
-        BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
+        BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
     }
 }
 
@@ -268,15 +317,31 @@ fun ReaderSheet(
  * Back to the top of the article: shown once the reader has scrolled past the summary (or a
  * long way, when there is none); a tap glides the page all the way up.
  *
- * [tailTop] is the top of the page's last card ("Continue on …", in window px). On a narrow
- * screen that card is full width, so at the foot of the article the button would sit on top of
- * it: it steps up above the card instead, and settles back down once the card scrolls away.
+ * It does not move out of anything's way. It used to step up over the page's last card
+ * ("Continue on …"), which only shifted the problem: clear of the card, it came down on the
+ * last two lines of the story. The page reserves its corner instead ([TO_TOP_CLEARANCE]), so
+ * at the foot of a story there is nothing underneath it to avoid.
  */
+/**
+ * Where a reader's back-to-top button is, for anything else that shares that corner.
+ *
+ * The live pill sits there too. It cannot simply be moved up whenever a story is open: the
+ * button is usually low enough that the pill clears it, and lifting the pill regardless left
+ * it floating high for no reason. It only has to move when the button is actually showing, and
+ * only as far as the button's own top edge — which the button is the only thing that knows,
+ * because it lifts again as it steps over the "Continue on …" card.
+ */
+object BackToTopPerch {
+    /** On screen right now. */
+    var showing by mutableStateOf(false)
+    /** The top edge of the button as drawn, in window pixels. */
+    var topPx by androidx.compose.runtime.mutableFloatStateOf(0f)
+}
+
 @Composable
 internal fun BackToTop(
     scroll: androidx.compose.foundation.ScrollState,
     summaryBottom: Float,
-    tailTop: Float = Float.MAX_VALUE,
     modifier: Modifier = Modifier,
 ) {
     val g = Glass
@@ -292,15 +357,15 @@ internal fun BackToTop(
         exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.6f),
         modifier = modifier,
     ) {
-        // Measured where the button belongs, then drawn higher: the anchor never moves, so the
-        // lift it asks for cannot feed back into its own position.
-        var seat by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-        val gap = with(density) { 12.dp.toPx() }
-        val want = seat?.let { s -> (s.bottom - tailTop + gap).coerceIn(0f, s.bottom) } ?: 0f
-        val lift by androidx.compose.animation.core.animateFloatAsState(want, springTween(320), label = "toTopLift")
-        Box(Modifier.onGloballyPositioned { seat = it.boundsInWindow() }) {
+        androidx.compose.runtime.DisposableEffect(Unit) {
+            BackToTopPerch.showing = true
+            onDispose { BackToTopPerch.showing = false }
+        }
+        Box {
             Box(
-                Modifier.graphicsLayer { translationY = -lift }
+                Modifier
+                    // Where the button is, for whatever else shares this corner.
+                    .onGloballyPositioned { BackToTopPerch.topPx = it.boundsInWindow().top }
                     .shadow(if (g.paper) 0.dp else 12.dp, Corner(26.dp), ambientColor = g.shadow, spotColor = g.shadow)
                     .size(52.dp).clip(Corner(26.dp)).background(g.accent)
                     .then(if (g.paper) Modifier.border(1.dp, g.textPrimary.copy(alpha = 0.3f), Corner(26.dp)) else Modifier)
@@ -333,10 +398,21 @@ internal fun ArticleBody(
     onSummaryBottom: ((Float) -> Unit)? = null,
     /** Told the top of the meta bar (window y, px) as the page scrolls: Full view pins its controls. */
     onMetaBarTop: ((Float) -> Unit)? = null,
-    /** Told the top of the last card ("Continue on …") as the page scrolls: the back-to-top button. */
-    onTailTop: ((Float) -> Unit)? = null,
     /** Hides the meta bar's own controls (Full view shows them pinned in its top bar instead). */
     metaControlsHidden: Boolean = false,
+    /**
+     * Newspaper, unfolded: how many columns of type the page is set in, and their size. One
+     * (the default) sets the story down a single column, as every other reading view does.
+     */
+    paperColumns: Int = 1,
+    paperColumnWidth: androidx.compose.ui.unit.Dp = 300.dp,
+    paperColumnHeight: androidx.compose.ui.unit.Dp = 0.dp,
+    /**
+     * Set this story the way a newspaper sets one: the headline first and the photograph
+     * square-cut beneath it. True for the Newspaper theme, and for Analysis & Opinion, which
+     * keeps Editrove's own colours but is laid out as a page of a paper.
+     */
+    asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
     val g = Glass
     val url = article.originalUrl ?: article.targetUrl ?: ""
@@ -389,9 +465,16 @@ internal fun ArticleBody(
     ) {
     var columnWidthDp by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     val densityNow = androidx.compose.ui.platform.LocalDensity.current
-    Column(Modifier.widthIn(max = 672.dp).fillMaxWidth().onSizeChanged { columnWidthDp = with(densityNow) { it.width.toDp().value.toInt() } }) {
-        // The story's main photo leads the page (the card's photo grows into it).
-        if (showFeatureImage) HeroPhoto(article, content, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 24.dp, captionGap = 20.dp)
+    val context = LocalContext.current
+    // How this story is unlocked, if it is: wanted by the furniture, the body and the tail.
+    val service = remember(article.id) { actions.router.serviceFor(article) }
+    val paper = news.openwire.ui.theme.UiStyle.newspaper
+    // The page in three pieces. Set down a column they follow one another, as they always
+    // have; set in columns the middle piece is not stacked at all but measured into them,
+    // so the same furniture and the same tail serve both and neither is written twice.
+    val furniture: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
+        // Editrove: the story's main photo leads the page (the card's photo grows into it).
+        if (showFeatureImage && !paper) HeroPhoto(article, content, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 24.dp, captionGap = 20.dp)
         if (showMetaBar) {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 12.dp).cascadeIn(0, settled)
@@ -426,8 +509,6 @@ internal fun ArticleBody(
         }
 
         // Reader-service pill: tells you how this story is unlocked and opens that page.
-        val context = LocalContext.current
-        val service = remember(article.id) { actions.router.serviceFor(article) }
         Row(Modifier.fillMaxWidth().cascadeIn(1, settled), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -472,9 +553,21 @@ internal fun ArticleBody(
             Spacer(Modifier.height(20.dp))
         }
 
+        // Newspaper: the headline leads and the photograph follows it, square-cut, the
+        // way a page is made up. In Editrove the photograph leads instead — it is emitted
+        // above, before the headline. In columns it is neither: it spans the head of the
+        // first two columns of text, and the page draws it there.
+        if (showFeatureImage && paper && paperColumns <= 1) {
+            HeroPhoto(article, content, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 0.dp, captionGap = 20.dp)
+        }
+
         // Byline (on a narrow screen, the other-outlets pill sits just under the source instead).
         // Narrow column (the cover screen, or the reader beside the feed): the pill goes under the source.
-        val narrowByline = columnWidthDp in 1..559
+        // Set in columns the page never measures itself — the column's width is given, not
+        // discovered — and without this the byline thought it had a full page and crushed the
+        // reading time into a box four characters wide.
+        val measure = if (paperColumns > 1) paperColumnWidth.value.toInt() else columnWidthDp
+        val narrowByline = measure in 1..559
         Row(Modifier.fillMaxWidth().padding(bottom = if (narrowByline) 10.dp else 20.dp).cascadeIn(5, settled), verticalAlignment = Alignment.CenterVertically) {
             SourceRing(start = settled, size = 36.dp) { SourceLogo(article.domain, article.source, size = 22.dp) }
             Spacer(Modifier.width(12.dp))
@@ -527,6 +620,8 @@ internal fun ArticleBody(
         else LaunchedEffect(Unit) { summaryDone = true }
         Spacer(Modifier.height(16.dp))
 
+    }
+    val bodySection: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         if (noOthers) Text(tr(R.string.reader_other_none), style = sans(13.sp, lineHeight = 20.sp), color = g.indigo, modifier = Modifier.padding(bottom = 16.dp))
         if (useOthers) OtherOutletsView(others, original = article.source ?: article.domain ?: "", onBack = { useOthers = false }, loadPost = actions.loadPost)
         else when (val s = state) {
@@ -601,9 +696,11 @@ internal fun ArticleBody(
                 }
             }
         }
+    }
+    val tailSection: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
 
         Spacer(Modifier.height(8.dp))
-        GlassCard(modifier = if (onTailTop != null) Modifier.onGloballyPositioned { onTailTop(it.positionInWindow().y) } else Modifier, onClick = {
+        GlassCard(onClick = {
             actions.router.open(actions.scope, context, article) {
                 android.widget.Toast.makeText(
                     context,
@@ -621,8 +718,32 @@ internal fun ArticleBody(
             }
         }
     }
+    if (paperColumns > 1) {
+        PaperStory(
+            article = article, content = content, loading = state is BodyState.Loading,
+            showFeatureImage = showFeatureImage,
+            columnWidth = paperColumnWidth, columnHeight = paperColumnHeight,
+            furniture = furniture, tail = tailSection,
+        )
+    } else {
+        Column(Modifier.widthIn(max = 672.dp).fillMaxWidth().onSizeChanged { columnWidthDp = with(densityNow) { it.width.toDp().value.toInt() } }) {
+            furniture()
+            bodySection()
+            tailSection()
+        }
+    }
     }
 }
+
+/**
+ * The room the back-to-top button needs at the foot of a story: its own height, the margin it
+ * sits in, and a little air.
+ *
+ * It used to step up over the "Continue on …" card, which only moved the problem: clear of the
+ * card it sat on the last lines of the story instead. The page simply keeps the corner free
+ * now, so the button has somewhere to be that is not on top of anything.
+ */
+private val TO_TOP_CLEARANCE = 104.dp
 
 private val bodyStyle = sans(14.5.sp, lineHeight = 25.sp)
 
@@ -1121,4 +1242,63 @@ internal fun HeroPhoto(
         modifier = modifier.fillMaxWidth().padding(top = 8.dp),
     )
     Spacer(Modifier.height(captionGap))
+}
+
+/**
+ * The story made up as a page of a broadsheet, for the unfolded screen.
+ *
+ * It hands [PaperColumnsPage] the three things a compositor needs — the furniture, the text,
+ * and the pictures — and keeps the decisions about them here, where the story is: which
+ * photograph leads, how tall to cut the space it takes, and which way the columns run.
+ */
+@Composable
+private fun PaperStory(
+    article: Article,
+    content: news.openwire.data.remote.ArticleContent?,
+    loading: Boolean,
+    showFeatureImage: Boolean,
+    columnWidth: androidx.compose.ui.unit.Dp,
+    columnHeight: androidx.compose.ui.unit.Dp,
+    furniture: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    tail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    val text = remember(content) {
+        buildString {
+            content?.pullQuote?.let { append(it).append("\n\n") }
+            content?.paragraphs?.joinToString("\n\n")?.let { append(it) }
+        }
+    }
+    // The columns run the way the story does, not the way the app does.
+    val rtl = remember(text, article.title) {
+        RX_RTL.containsMatchIn(article.title.take(40)) || RX_RTL.containsMatchIn(text.take(80))
+    }
+    val gap = 18.dp * 2 + 1.dp
+    val heroWidth = columnWidth * 2 + gap
+    // 16:9 for the lead across two columns, 4:3 for a single-column picture, each with the
+    // room its credit line needs under it.
+    val heroHeight = heroWidth * 9f / 16f + 30.dp
+    val pictureHeight = columnWidth * 3f / 4f + 30.dp
+    val pictures = content?.media.orEmpty()
+        .filter { it.kind == news.openwire.data.remote.ArticleMedia.Kind.IMAGE }
+        .take(6)
+        .map { m -> @Composable { w: androidx.compose.ui.unit.Dp -> Column(Modifier.width(w)) { StoryMedia(m) } } }
+    PaperColumnsPage(
+        columnWidth = columnWidth,
+        columnHeight = columnHeight,
+        bodyText = text,
+        style = bodyStyle.reading(),
+        rtl = rtl,
+        hero = if (!showFeatureImage) null else { w ->
+            // HeroPhoto emits the picture, its credit line and a gap one after another, so it
+            // needs a column of its own; in a box the three would land on top of each other.
+            Column(Modifier.width(w)) {
+                HeroPhoto(article, content, loading = loading, aspect = 16f / 9f, radius = 0.dp, captionGap = 0.dp)
+            }
+        },
+        heroHeight = heroHeight,
+        pictures = pictures,
+        pictureHeight = pictureHeight,
+        furniture = furniture,
+        tail = tail,
+    )
 }

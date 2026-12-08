@@ -635,4 +635,11 @@
     <string name="brief_notice_preview">أرسل واحداً الآن</string>
     <string name="brief_notice_sent">أُرسل</string>
     <string name="brief_notice_off">فعِّل الإشعارات أولاً</string>
+    <!-- The opening animation. -->
+    <string name="splash_morning">نشرة الصباح</string>
+    <string name="splash_afternoon">نشرة بعد الظهر</string>
+    <string name="splash_evening">نشرة المساء</string>
+    <string name="splash_late">النشرة المتأخرة</string>
+    <string name="splash_new_since">%1$d جديدة منذ %2$s</string>
+    <string name="splash_up_to_date">محدَّث منذ %1$s</string>
 </resources>

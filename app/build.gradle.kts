@@ -13,8 +13,8 @@ android {
         applicationId = "news.editrove"
         minSdk = 26
         targetSdk = 37
-        versionCode = 35
-        versionName = "0.9.11"
+        versionCode = 36
+        versionName = "0.9.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Editrove's built-in voices (sherpa-onnx) ship native code for ARM phones and tablets.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -52,6 +52,13 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
 
     buildTypes {
+        debug {
+            // A debug build is signed with the debug key, so it can never be installed over a
+            // release one. Giving it its own id lets both sit on the same phone at once —
+            // which is the only way to try a change on a device that carries real settings,
+            // and the only honest way to test a release APK without first wiping them.
+            applicationIdSuffix = ".debug"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -80,6 +87,7 @@ dependencies {
     implementation(project(":notifications"))
 
     implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

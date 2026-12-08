@@ -134,6 +134,8 @@ fun LiveScreen(
     radio: RadioBrowserSource,
     appLanguage: String,
     country: String,
+    /** Folded, where a channel's picture opens in the channel's own place in the grid. */
+    compact: Boolean = true,
 ) {
     val c = if (Glass.isDark) Night else Day
     val context = LocalContext.current
@@ -175,13 +177,25 @@ fun LiveScreen(
             }
             if (band == Band.TV) {
                 val current = now?.takeIf { it.isVideo }
-                if (current != null) full("player") {
+                // Unfolded there is room for the picture above the grid. Folded there is not:
+                // the grid is two columns and a panel on top pushes every channel off the
+                // screen, so the picture opens where the channel's own tile is instead and
+                // the reader's place in the list is kept.
+                if (current != null && !compact) full("player") {
                     VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
                 }
-                items(channels, key = { it.id }) { ch ->
-                    ChannelTile(c, ch, selected = current?.id == ch.id) {
-                        if (ch.playsInApp) live.play(ch)
-                        else ch.webUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+                items(
+                    channels,
+                    key = { it.id },
+                    span = { ch -> if (compact && current?.id == ch.id) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                ) { ch ->
+                    if (compact && current != null && current.id == ch.id) {
+                        VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
+                    } else {
+                        ChannelTile(c, ch, selected = current?.id == ch.id) {
+                            if (ch.playsInApp) live.play(ch)
+                            else ch.webUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+                        }
                     }
                 }
                 full("note") { Note(c, tr(R.string.live_tv_note)) }

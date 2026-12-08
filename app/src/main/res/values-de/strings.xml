@@ -635,4 +635,11 @@
     <string name="brief_notice_preview">Jetzt einen senden</string>
     <string name="brief_notice_sent">Gesendet</string>
     <string name="brief_notice_off">Schalten Sie zuerst Mitteilungen ein</string>
+    <!-- The opening animation. -->
+    <string name="splash_morning">Die Morgenausgabe</string>
+    <string name="splash_afternoon">Die Nachmittagsausgabe</string>
+    <string name="splash_evening">Die Abendausgabe</string>
+    <string name="splash_late">Die Spätausgabe</string>
+    <string name="splash_new_since">%1$d NEU SEIT %2$s</string>
+    <string name="splash_up_to_date">AKTUELL SEIT %1$s</string>
 </resources>

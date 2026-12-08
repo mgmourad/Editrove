@@ -176,7 +176,7 @@ class ArticleTextExtractor(
                 return@coroutineScope null
             }
         } else link
-        val refused = news.openwire.domain.engine.FeedDiscovery.domainOf(url)?.let { it in refusing } == true
+        val refused = news.openwire.domain.engine.FeedDiscovery.domainOf(url)?.let { refusing(it) } == true
         val paywalled = refused || runCatching { archiveFirst(url) }.getOrDefault(false)
         val results = kotlinx.coroutines.channels.Channel<ArticleContent?>(capacity = 8)
         val jobs = mutableListOf<kotlinx.coroutines.Job>()
@@ -721,18 +721,37 @@ class ArticleTextExtractor(
             .build()
         client.newCall(request).execute().use { response ->
             // A site that turns readers away (401/403, or a 429 bot wall) is remembered for this run.
-            if (response.code in REFUSED) news.openwire.domain.engine.FeedDiscovery.domainOf(url)?.let { refusing += it }
+            if (response.code in REFUSED) news.openwire.domain.engine.FeedDiscovery.domainOf(url)?.let { refused[it] = System.currentTimeMillis() }
             if (!response.isSuccessful) return null
             return response.body?.string()
         }
     }
 
-    /** Sites that refused the reader this session: their stories go straight to archives and other outlets. */
-    private val refusing = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    /**
+     * Sites that have just turned the reader away, and when: their stories go straight to
+     * archives and other outlets rather than being asked again.
+     *
+     * It is remembered for a while, not for the life of the process. A 429 is a site saying
+     * "not so fast", and a 403 is often the same thing wearing a different number — both pass.
+     * Blacklisting the domain until the app is killed turned one busy minute into a newsroom
+     * that could not be read all day, and left no way back but force-stopping the app.
+     */
+    private val refused = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private fun refusing(domain: String): Boolean {
+        val at = refused[domain] ?: return false
+        if (System.currentTimeMillis() - at < REFUSAL_HOLDS_MS) return true
+        refused.remove(domain)
+        return false
+    }
+
     private val REFUSED = setOf(401, 403, 429, 451)
 }
 
 // Compiled once: Android compiles regexes natively (ICU), so building them per call is costly.
+/** How long a site that turned the reader away is left alone before it is tried again. */
+private const val REFUSAL_HOLDS_MS = 10 * 60 * 1000L
+
 private val RX_1 = Regex("\\s+")
 
 /** Marks the paragraphs of a several-story page's own story while it is read. */

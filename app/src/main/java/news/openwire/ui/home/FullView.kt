@@ -15,6 +15,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +90,8 @@ fun SharedTransitionScope.FullReaderHost(
     likedIds: Set<String>,
     actions: ReaderActions,
     onClose: () -> Unit,
+    /** Set the story as a page of a newspaper: columns, read sideways. */
+    asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
     val back = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
@@ -121,7 +126,7 @@ fun SharedTransitionScope.FullReaderHost(
                         clip = p > 0f
                     },
                 ) {
-                    FullReaderPage(a, category, backLabel, a.id in savedIds, a.id in likedIds, actions, onClose)
+                    FullReaderPage(a, category, backLabel, a.id in savedIds, a.id in likedIds, actions, onClose, asPaper)
                 }
             }
         }
@@ -137,6 +142,7 @@ private fun FullReaderPage(
     liked: Boolean,
     actions: ReaderActions,
     onClose: () -> Unit,
+    asPaper: Boolean,
 ) {
     val g = Glass
     val haze = rememberHazeState()
@@ -146,16 +152,22 @@ private fun FullReaderPage(
     // The meta bar (section, source, text size, love, share, save) rides up with the page and,
     // reaching the top bar, stays pinned there beside the back button.
     var metaTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
-    var tailTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val barBottom = with(density) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + barHeight).toPx() }
     val pinned = metaTop < barBottom - with(density) { 46.dp.toPx() }
+    // A newspaper is read across, not down: the story is set in columns on a sheet, and the
+    // page runs sideways under a fixed masthead bar.
+    if (asPaper) {
+        PaperFullPage(article, category, backLabel, saved, liked, actions, onClose, barHeight, haze)
+        return
+    }
     Box(Modifier.fillMaxSize().background(g.deviceBg)) {
         Column(
             Modifier.fillMaxSize().hazeSource(haze).background(g.deviceBg)
                 .verticalScroll(scroll)
                 .statusBarsPadding()
-                .padding(top = barHeight + 8.dp, bottom = 72.dp)
+                // The foot keeps the back-to-top button's corner clear of the story.
+                .padding(top = barHeight + 8.dp, bottom = 104.dp)
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -171,7 +183,7 @@ private fun FullReaderPage(
                 ArticleBody(
                     article, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, showFeatureImage = false,
                     onLoading = { loading = it }, onContent = { content = it },
-                    onSummaryBottom = { summaryBottom = it }, onMetaBarTop = { metaTop = it }, onTailTop = { tailTop = it }, metaControlsHidden = pinned,
+                    onSummaryBottom = { summaryBottom = it }, onMetaBarTop = { metaTop = it }, metaControlsHidden = pinned,
                 )
             }
         }
@@ -205,6 +217,70 @@ private fun FullReaderPage(
                 }
             }
         }
-        BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 32.dp, bottom = 28.dp))
+        BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 32.dp, bottom = 28.dp))
+    }
+}
+
+/**
+ * The unfolded reading page as a broadsheet: a sheet of newsprint lying on a darker surface,
+ * the story set in columns across it, and the whole page turned sideways rather than scrolled
+ * down. The masthead bar stays put above it, as the head of a page does.
+ *
+ * The columns are a real measurement of what fits, not a guess — see
+ * [news.openwire.ui.home.PaperColumnsPage].
+ */
+@Composable
+private fun PaperFullPage(
+    article: Article,
+    category: String,
+    backLabel: String,
+    saved: Boolean,
+    liked: Boolean,
+    actions: ReaderActions,
+    onClose: () -> Unit,
+    barHeight: androidx.compose.ui.unit.Dp,
+    haze: dev.chrisbanes.haze.HazeState,
+) {
+    val g = Glass
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + barHeight + 10.dp
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 18.dp
+    // No leaf of its own: in the Newspaper theme the app is already one, and the page simply
+    // runs on underneath its edges.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(g.canvas)) {
+        // Columns of about three hundred points: narrow enough that the eye finds the next
+        // line without hunting for it, which is why a paper sets them that way.
+        val columnWidth = 300.dp
+        val columnHeight = (maxHeight - top - bottom).coerceAtLeast(120.dp)
+        val across = rememberScrollState()
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxSize().hazeSource(haze).horizontalScroll(across),
+        ) {
+            Box(
+                Modifier.fillMaxHeight().background(g.canvas)
+                    .padding(start = 26.dp, end = 26.dp, top = top, bottom = bottom),
+            ) {
+                ArticleBody(
+                    article, category, showMetaBar = true, saved = saved, liked = liked, actions = actions,
+                    paperColumns = 2, paperColumnWidth = columnWidth, paperColumnHeight = columnHeight,
+                    asPaper = true,
+                )
+            }
+        }
+        StatusBarGlass(haze, extra = barHeight + 22.dp)
+        Row(
+            Modifier.fillMaxWidth().statusBarsPadding().height(barHeight).padding(horizontal = 28.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier.clip(PillShape).background(g.chipFill).border(1.dp, g.hairline, PillShape)
+                    .clickable(onClick = onClose).padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = g.textPrimary, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(backLabel, style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary)
+            }
+        }
     }
 }

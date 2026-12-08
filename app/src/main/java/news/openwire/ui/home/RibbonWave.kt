@@ -11,6 +11,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
@@ -22,7 +24,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import kotlin.math.pow
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import news.openwire.ui.theme.Fuchsia400
 import news.openwire.ui.theme.Orange400
@@ -98,6 +102,50 @@ fun RibbonWave(
     Canvas(modifier) { drawRidges(clock.floatValue.toDouble(), running, lvl, tint, paths, shape, swell, lit) }
 }
 
+/**
+ * A wash laid over the waveform and under the words: deepest along the foot, gone by the top.
+ *
+ * The figure is brightest exactly where it is busiest — low down, where the dunes stand and
+ * cross — and words sitting over that have no fixed ground to be read against: the contrast
+ * under a line changes as the sound does. A drop shadow helps a glyph's edge but cannot give
+ * it one. This does: it puts a settled tone beneath the text while leaving the crests, which
+ * are the part worth seeing, in the clear.
+ *
+ * It follows the page rather than the word "dark": ink in the dark theme, paper in the light
+ * one. A black wash over Editorial Paper would bury the dark text it is meant to lift.
+ *
+ * How far up it reaches depends on how tall the box is, because the figure does not: the dunes
+ * fill whatever they are given. On a tall card the words sit well above the crests and the wash
+ * need only settle along the foot. On a bar or a pill of fifty-odd points the crests come up
+ * through the words themselves — there the whole box is the bottom, and the wash has to start
+ * almost at the top to be of any use. One fixed ramp cannot do both: it is either too little
+ * for the pill or too much for the card.
+ */
+private fun scrimBrush(base: Color, heightDp: Float): Brush {
+    // 0 for a pill or bar, 1 for a card: how much room the words have above the crests.
+    val roomy = ((heightDp - 56f) / 120f).coerceIn(0f, 1f)
+    val peak = lerp(0.74f, 0.56f, roomy)
+    val from = lerp(0.04f, 0.30f, roomy)
+    val stops = Array(7) { i ->
+        val y = i / 6f
+        val u = ((y - from) / (1f - from)).coerceIn(0f, 1f)
+        // Eased, so it gathers rather than arriving as a visible edge.
+        y to base.copy(alpha = peak * u * u * (3f - 2f * u))
+    }
+    return Brush.verticalGradient(*stops)
+}
+
+/** The wash, over the waveform it is given and under whatever is drawn after it. */
+@Composable
+fun Modifier.waveScrim(): Modifier {
+    val g = Glass
+    val base = if (g.isDark) Color.Black else g.canvas
+    return this.drawWithCache {
+        val brush = scrimBrush(base, size.height / density)
+        onDrawBehind { drawRect(brush) }
+    }
+}
+
 /** The ribbon behind [content], filling it: the way every player and card wears it. */
 @Composable
 fun WaveBacked(
@@ -110,6 +158,8 @@ fun WaveBacked(
 ) {
     Box(modifier) {
         RibbonWave(active, Modifier.matchParentSize().alpha(alpha), colors, strands)
+        // Over the figure, under the words.
+        Box(Modifier.matchParentSize().waveScrim())
         content()
     }
 }
@@ -324,25 +374,46 @@ private fun DrawScope.drawRidges(
                 x, y2,
             )
         }
+        // The crest, before the path is closed into a shape: stroked on its own below, so the
+        // line follows the dune's top edge and nothing else.
+        val crest = Path().also { it.addPath(path) }
         path.lineTo(size.width, size.height)
         path.lineTo(0f, size.height)
         path.close()
-        drawPath(path, shape.brush[i], blendMode = if (lit) BlendMode.Plus else BlendMode.SrcOver)
+        val blend = if (lit) BlendMode.Plus else BlendMode.SrcOver
+        drawPath(path, shape.brush[i], blendMode = blend)
+        // A bright outline along the top of each dune. The body is a soft wash and the eye
+        // loses the shapes where they overlap; the line gives each one an edge to be read by.
+        drawPath(
+            crest,
+            lerp(tint.getOrElse(i) { Color.Transparent }, if (lit) Color.White else Color.Black, 0.45f)
+                .copy(alpha = if (lit) 0.72f else 0.55f),
+            style = Stroke(width = (size.height * 0.012f).coerceIn(1.1f, 2.6f), cap = StrokeCap.Round),
+            blendMode = blend,
+        )
     }
 }
 
+private val DarkWaveShadow = Shadow(Color.Black.copy(alpha = 0.62f), Offset(0f, 2f), 7f)
+
 /**
- * A soft dark shadow for anything laid over the waveform.
+ * A soft dark shadow for anything laid over the waveform — in the dark themes only.
  *
- * The ridges are bright and they move, so a word on top of them has no fixed contrast to lean
- * on: a line that reads against the deep foot of the stack can be sitting on a lit crest a
- * second later. The shadow gives it one that does not depend on what is underneath.
+ * There the ridges are bright and they move, so a word on top of them has no fixed contrast to
+ * lean on: a line that reads against the deep foot of the stack can be sitting on a lit crest
+ * a second later. The shadow gives it a ground that does not depend on what is underneath.
+ *
+ * On paper none of that holds. The figure is laid down as ink, not light, the words over it
+ * are dark on a pale page, and a black shadow under dark type does not lift it off anything —
+ * it only thickens and dirties the letters. So on paper there is no shadow at all.
  */
-val WaveShadow = Shadow(Color.Black.copy(alpha = 0.62f), Offset(0f, 2f), 7f)
+val WaveShadow: Shadow?
+    @Composable get() = if (Glass.isDark) DarkWaveShadow else null
 
 /** The same shadow for a glyph: the icon laid down in black a hair below itself. */
 @Composable
 fun ShadedIcon(icon: ImageVector, description: String?, tint: Color, modifier: Modifier = Modifier) {
+    if (!Glass.isDark) { Icon(icon, description, tint = tint, modifier = modifier); return }
     Box {
         Icon(icon, null, tint = Color.Black.copy(alpha = 0.52f), modifier = modifier.offset(y = 1.5.dp))
         Icon(icon, description, tint = tint, modifier = modifier)

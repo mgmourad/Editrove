@@ -189,7 +189,6 @@ fun ReaderPane(
         } else {
             val scroll = rememberScrollState()
             var summaryBottom by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
-            var tailTop by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
             // Newspaper, with room: the story is set in columns and the page runs sideways,
             // the way a broadsheet is read — turned across, not scrolled down.
             if (asPaper) {
@@ -201,34 +200,32 @@ fun ReaderPane(
                     val colWidth = 300.dp
                     val across = rememberScrollState()
                     androidx.compose.foundation.layout.Row(
-                        Modifier.fillMaxSize().background(paperGround())
+                        Modifier.fillMaxSize().background(Glass.canvas)
                             .horizontalScroll(across),
                     ) {
-                        // The page begins here: its left edge, and the ground beyond it.
-                        PaperEdge(start = true)
                         Box(
                             Modifier.fillMaxHeight().background(Glass.canvas)
                                 .padding(horizontal = 24.dp, vertical = pad),
                         ) {
                             ArticleBody(
                                 a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions,
-                                onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it },
+                                onSummaryBottom = { summaryBottom = it },
                                 paperColumns = 2, paperColumnWidth = colWidth, paperColumnHeight = colHeight,
                                 asPaper = true,
                             )
                         }
-                        PaperEdge(start = false)
                     }
                 }
             } else {
             Box(Modifier.fillMaxSize()) {
                 Column(
-                    Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 28.dp, vertical = 20.dp),
+                    Modifier.fillMaxSize().verticalScroll(scroll)
+                        .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = TO_TOP_CLEARANCE),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it })
+                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it })
                 }
-                BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
+                BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
             }
             }
         }
@@ -256,13 +253,14 @@ fun ReaderSheet(
     val scroll = rememberScrollState()
     var loading by remember(article.id) { mutableStateOf(true) }
     var summaryBottom by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
-    var tailTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
     // Newspaper: the story is read off a sheet lying on a darker surface, so the page keeps a
     // margin either side and the light falls away down both of its long edges.
     val paper = asPaper
-    val ground = if (paper) paperGround() else g.deviceBg
+    // The page colour, not a ground of its own: in the Newspaper theme the whole app is
+    // already a leaf, and a second one inside it drew a second edge down each side.
+    val ground = if (paper) g.canvas else g.deviceBg
     val body: @Composable () -> Unit = {
-        ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, onTailTop = { tailTop = it }, asPaper = paper)
+        ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, asPaper = paper)
     }
     Box(Modifier.fillMaxSize().background(ground)) {
         // Scrolling body is the blur source; the top bar floats over it as frosted glass.
@@ -271,13 +269,11 @@ fun ReaderSheet(
                 .statusBarsPadding()
                 .then(
                     if (paper) Modifier
-                    else Modifier.padding(start = 20.dp, end = 20.dp, top = headerHeight + 20.dp, bottom = 64.dp),
+                    else Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = headerHeight + 20.dp, bottom = TO_TOP_CLEARANCE),
                 ),
         ) {
             if (paper) {
-                PaperSheet(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(start = 18.dp, end = 18.dp, top = headerHeight + 20.dp, bottom = 64.dp)) { body() }
-                }
+                Column(Modifier.navigationBarsPadding().padding(start = 18.dp, end = 18.dp, top = headerHeight + 20.dp, bottom = TO_TOP_CLEARANCE)) { body() }
             } else {
                 body()
             }
@@ -313,7 +309,7 @@ fun ReaderSheet(
             // Loading: a comet along the top edge; then how far you've read.
             CometLine(loading, progress = { if (scroll.maxValue > 0) scroll.value / scroll.maxValue.toFloat() else 0f })
         }
-        BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
+        BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
     }
 }
 
@@ -321,9 +317,10 @@ fun ReaderSheet(
  * Back to the top of the article: shown once the reader has scrolled past the summary (or a
  * long way, when there is none); a tap glides the page all the way up.
  *
- * [tailTop] is the top of the page's last card ("Continue on …", in window px). On a narrow
- * screen that card is full width, so at the foot of the article the button would sit on top of
- * it: it steps up above the card instead, and settles back down once the card scrolls away.
+ * It does not move out of anything's way. It used to step up over the page's last card
+ * ("Continue on …"), which only shifted the problem: clear of the card, it came down on the
+ * last two lines of the story. The page reserves its corner instead ([TO_TOP_CLEARANCE]), so
+ * at the foot of a story there is nothing underneath it to avoid.
  */
 /**
  * Where a reader's back-to-top button is, for anything else that shares that corner.
@@ -345,7 +342,6 @@ object BackToTopPerch {
 internal fun BackToTop(
     scroll: androidx.compose.foundation.ScrollState,
     summaryBottom: Float,
-    tailTop: Float = Float.MAX_VALUE,
     modifier: Modifier = Modifier,
 ) {
     val g = Glass
@@ -361,22 +357,15 @@ internal fun BackToTop(
         exit = fadeOut(tween(180)) + scaleOut(tween(180), targetScale = 0.6f),
         modifier = modifier,
     ) {
-        // Measured where the button belongs, then drawn higher: the anchor never moves, so the
-        // lift it asks for cannot feed back into its own position.
-        var seat by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-        val gap = with(density) { 12.dp.toPx() }
-        val want = seat?.let { s -> (s.bottom - tailTop + gap).coerceIn(0f, s.bottom) } ?: 0f
-        val lift by androidx.compose.animation.core.animateFloatAsState(want, springTween(320), label = "toTopLift")
         androidx.compose.runtime.DisposableEffect(Unit) {
             BackToTopPerch.showing = true
             onDispose { BackToTopPerch.showing = false }
         }
-        Box(Modifier.onGloballyPositioned { seat = it.boundsInWindow() }) {
+        Box {
             Box(
                 Modifier
-                    // Its seat, less the lift it is drawn with: where the button actually is.
-                    .onGloballyPositioned { BackToTopPerch.topPx = it.boundsInWindow().top - lift }
-                    .graphicsLayer { translationY = -lift }
+                    // Where the button is, for whatever else shares this corner.
+                    .onGloballyPositioned { BackToTopPerch.topPx = it.boundsInWindow().top }
                     .shadow(if (g.paper) 0.dp else 12.dp, Corner(26.dp), ambientColor = g.shadow, spotColor = g.shadow)
                     .size(52.dp).clip(Corner(26.dp)).background(g.accent)
                     .then(if (g.paper) Modifier.border(1.dp, g.textPrimary.copy(alpha = 0.3f), Corner(26.dp)) else Modifier)
@@ -409,8 +398,6 @@ internal fun ArticleBody(
     onSummaryBottom: ((Float) -> Unit)? = null,
     /** Told the top of the meta bar (window y, px) as the page scrolls: Full view pins its controls. */
     onMetaBarTop: ((Float) -> Unit)? = null,
-    /** Told the top of the last card ("Continue on …") as the page scrolls: the back-to-top button. */
-    onTailTop: ((Float) -> Unit)? = null,
     /** Hides the meta bar's own controls (Full view shows them pinned in its top bar instead). */
     metaControlsHidden: Boolean = false,
     /**
@@ -713,7 +700,7 @@ internal fun ArticleBody(
     val tailSection: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
 
         Spacer(Modifier.height(8.dp))
-        GlassCard(modifier = if (onTailTop != null) Modifier.onGloballyPositioned { onTailTop(it.positionInWindow().y) } else Modifier, onClick = {
+        GlassCard(onClick = {
             actions.router.open(actions.scope, context, article) {
                 android.widget.Toast.makeText(
                     context,
@@ -747,6 +734,16 @@ internal fun ArticleBody(
     }
     }
 }
+
+/**
+ * The room the back-to-top button needs at the foot of a story: its own height, the margin it
+ * sits in, and a little air.
+ *
+ * It used to step up over the "Continue on …" card, which only moved the problem: clear of the
+ * card it sat on the last lines of the story instead. The page simply keeps the corner free
+ * now, so the button has somewhere to be that is not on top of anything.
+ */
+private val TO_TOP_CLEARANCE = 104.dp
 
 private val bodyStyle = sans(14.5.sp, lineHeight = 25.sp)
 

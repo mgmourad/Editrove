@@ -153,7 +153,19 @@ fun SplashOverlay(kind: SplashChoice.Kind, onFinished: () -> Unit) {
         val density = LocalDensity.current
         val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
         val g = Glass
-        val logo = painterResource(if (g.isDark) R.drawable.logo_cream else R.drawable.logo_ink)
+        // The opening is drawn on obsidian in every theme, so its own colours are fixed to
+        // that ground rather than taken from the reader's. A light theme's ink-grey kicker and
+        // dark-red rule are all but invisible on it — the same mistake as the black wordmark.
+        val onDark = Color(0xFFFB3768)
+        val onDarkDim = Color(0xFFA7A3B8)
+        // Always the cream wordmark, whatever the reader's theme is.
+        //
+        // The ground here is not the app's: it is the obsidian the system splash hands over
+        // on, the same in every theme. Choosing the artwork by the theme put the black
+        // wordmark on black for anyone reading on paper — an opening that showed nothing at
+        // all. The page's own nameplate takes over at the landing, and by then this one has
+        // faded.
+        val logo = painterResource(R.drawable.logo_cream)
         val mark = painterResource(R.mipmap.ic_launcher_foreground)
         val measurer = rememberTextMeasurer(cacheSize = 96)
         val grain = remember { grainTile() }
@@ -216,12 +228,12 @@ fun SplashOverlay(kind: SplashChoice.Kind, onFinished: () -> Unit) {
             // The rule, the wordmark, and the lines under it.
             Canvas(Modifier.fillMaxSize()) {
                 val t = clock.value.toInt()
-                drawRule(t, press, here(t), land(t), g.accent, w, wide, density)
+                drawRule(t, press, here(t), land(t), onDark, w, wide, density)
             }
             Wordmark(press, clock, { here(it) }, { land(it) }, logo, rtl, density)
             Canvas(Modifier.fillMaxSize()) {
                 val t = clock.value.toInt()
-                drawLines(t, press, here(t), land(t), measurer, kicker, dateline, newCount, g.accent, g.textSecondary, rtl, density)
+                drawLines(t, press, here(t), land(t), measurer, kicker, dateline, newCount, onDark, onDarkDim, rtl, density)
             }
         }
     }

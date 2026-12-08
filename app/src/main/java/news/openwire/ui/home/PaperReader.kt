@@ -26,6 +26,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -43,111 +45,204 @@ import androidx.compose.ui.unit.dp
 import news.openwire.ui.theme.Glass
 
 /**
- * The reading page as a sheet of newsprint: the paper itself, lying on a darker surface, with
- * the light falling off along both of its long edges.
+ * What a leaf of paper is painted with, resolved once from the theme.
  *
- * Only the sides are shadowed. A page of a newspaper is wider than the hands holding it and
- * longer than the eye follows, so its top and bottom are not edges you see — the two you do
- * see run down the left and the right, and they are what make it read as a sheet rather than
- * as a background colour.
+ * The two themes read the same object by opposite means. In daylight a page is known by the
+ * shadow it throws and by the way it darkens as it curves away from you. In a dark room there
+ * is no shadow to see — a grey edge on a near-black ground says nothing — and what names it as
+ * paper is the **light**: the lamp rakes across the curve and leaves a soft sheen a little way
+ * in from the cut edge, with the ground beyond going darker than the page itself.
  *
- * The two themes need opposite things of it. On paper the shadow is a shadow: a grey falling
- * away from the page onto the surface under it. In the dark that same grey would be invisible,
- * so the page is edged with light as well — the sheet catching a lamp — against a ground
- * darker than the page. Both read as one object lit from the front.
+ * So the light theme darkens towards the edge and the dark theme brightens towards it. Both
+ * are the same sheet, lit from the front.
+ */
+private data class Leaf(
+    val dark: Boolean,
+    /** The page. */
+    val paper: Color,
+    /** The surface it lies on. */
+    val ground: Color,
+    /** What it throws onto that surface, close in against it. */
+    val under: Color,
+    /** The thin dark gap at the cut edge, between the leaf and what is under it. */
+    val seam: Color,
+    /** The cut edge catching the light. */
+    val lip: Color,
+    /** Daylight: the page darkening as it curves away. */
+    val bend: Color,
+    /** Lamplight: the curve catching it, warm, as paper does. */
+    val sheen: Color,
+)
+
+@Composable
+private fun rememberLeaf(): Leaf {
+    val g = Glass
+    return remember(g.canvas, g.isDark) {
+        if (g.isDark) Leaf(
+            dark = true,
+            paper = g.canvas,
+            ground = g.canvas.darken(0.58f),
+            under = Color.Black.copy(alpha = 0.62f),
+            seam = Color.Black.copy(alpha = 0.70f),
+            lip = Color(0xFFFFF6E6).copy(alpha = 0.16f),
+            bend = Color.Transparent,
+            // Warm, and quiet: in the dark this sheen along the curve is the whole of what
+            // says "paper", and it works by being noticed rather than looked at. Turned up it
+            // reads as a stripe down the edge of the screen instead of a page catching a lamp.
+            sheen = Color(0xFFFFF1D8).copy(alpha = 0.085f),
+        ) else Leaf(
+            dark = false,
+            paper = g.canvas,
+            ground = g.canvas.darken(0.11f),
+            under = Color.Black.copy(alpha = 0.22f),
+            seam = Color.Black.copy(alpha = 0.16f),
+            lip = Color.White.copy(alpha = 0.62f),
+            bend = Color.Black.copy(alpha = 0.24f),
+            sheen = Color.Transparent,
+        )
+    }
+}
+
+/**
+ * Draws both long edges of a leaf across the whole of whatever is being drawn into: the ground
+ * beyond it, what it throws onto that ground, the cut edge, and the page curving away.
+ *
+ * Only the sides. A page of a newspaper is wider than the hands holding it and longer than the
+ * eye follows, so its top and bottom are not edges you see; the two you do see run down the
+ * left and the right, and they are what make it a sheet rather than a background colour.
+ *
+ * [fillPage] paints the paper itself as well, for a leaf drawn under its own content. Left out,
+ * only the edges are drawn, for a leaf laid over something already on the screen.
+ */
+private fun DrawScope.drawLeafGround(l: Leaf, margin: Float, fillPage: Boolean) {
+    val left = margin
+    val right = size.width - margin
+    if (right <= left) return
+    val h = size.height
+    if (fillPage) drawRect(l.paper, topLeft = Offset(left, 0f), size = Size(right - left, h))
+    // The surface it lies on, and the dark it gathers against the page.
+    drawRect(l.ground, topLeft = Offset(0f, 0f), size = Size(left, h))
+    drawRect(l.ground, topLeft = Offset(right, 0f), size = Size(margin, h))
+    drawRect(
+        Brush.horizontalGradient(listOf(Color.Transparent, l.under), startX = 0f, endX = left),
+        topLeft = Offset(0f, 0f), size = Size(left, h),
+    )
+    drawRect(
+        Brush.horizontalGradient(listOf(l.under, Color.Transparent), startX = right, endX = size.width),
+        topLeft = Offset(right, 0f), size = Size(margin, h),
+    )
+}
+
+/**
+ * The leaf's own curve and its cut edge — drawn *over* whatever is on the page.
+ *
+ * It has to be over. The curve is the page bending away from the eye, and everything printed
+ * on it bends with it: a shadow laid only behind the words is hidden the moment anything opaque
+ * is printed, which is exactly what happened when the front page was first set on a leaf — the
+ * ground showed either side and the page stayed obstinately flat.
+ */
+private fun DrawScope.drawLeafCurve(l: Leaf, margin: Float, curl: Float, hair: Float) {
+    val left = margin
+    val right = size.width - margin
+    if (right <= left) return
+    val h = size.height
+    if (l.dark) {
+        // Lamplight: the curve catches it a little way in from the cut edge.
+        drawRect(
+            Brush.horizontalGradient(
+                0f to l.sheen.copy(alpha = 0f),
+                0.20f to l.sheen,
+                1f to l.sheen.copy(alpha = 0f),
+                startX = left, endX = left + curl,
+            ),
+            topLeft = Offset(left, 0f), size = Size(curl, h),
+        )
+        drawRect(
+            Brush.horizontalGradient(
+                0f to l.sheen.copy(alpha = 0f),
+                0.80f to l.sheen,
+                1f to l.sheen.copy(alpha = 0f),
+                startX = right - curl, endX = right,
+            ),
+            topLeft = Offset(right - curl, 0f), size = Size(curl, h),
+        )
+        // And under the sheen, the page still turning away from the light.
+        drawRect(
+            Brush.horizontalGradient(listOf(l.under.copy(alpha = 0.35f), Color.Transparent), startX = left, endX = left + curl * 0.45f),
+            topLeft = Offset(left, 0f), size = Size(curl * 0.45f, h),
+        )
+        drawRect(
+            Brush.horizontalGradient(listOf(Color.Transparent, l.under.copy(alpha = 0.35f)), startX = right - curl * 0.45f, endX = right),
+            topLeft = Offset(right - curl * 0.45f, 0f), size = Size(curl * 0.45f, h),
+        )
+    } else {
+        drawRect(
+            Brush.horizontalGradient(listOf(l.bend, Color.Transparent), startX = left, endX = left + curl),
+            topLeft = Offset(left, 0f), size = Size(curl, h),
+        )
+        drawRect(
+            Brush.horizontalGradient(listOf(Color.Transparent, l.bend), startX = right - curl, endX = right),
+            topLeft = Offset(right - curl, 0f), size = Size(curl, h),
+        )
+    }
+    // The gap under the cut edge, and the edge itself above it.
+    drawRect(l.seam, topLeft = Offset(left, 0f), size = Size(hair, h))
+    drawRect(l.seam, topLeft = Offset(right - hair, 0f), size = Size(hair, h))
+    drawRect(l.lip, topLeft = Offset(left + hair, 0f), size = Size(hair, h))
+    drawRect(l.lip, topLeft = Offset(right - hair * 2, 0f), size = Size(hair, h))
+}
+
+private fun Color.darken(by: Float): Color = Color(red * (1f - by), green * (1f - by), blue * (1f - by), alpha)
+
+/** The surface a page lies on, for anything that has to match it. */
+@Composable
+internal fun paperGround(): Color = rememberLeaf().ground
+
+/** How far the leaf curves before it lies flat, and how much ground shows beside it. */
+private val LEAF_MARGIN = 13.dp
+private val LEAF_CURL = 30.dp
+
+/**
+ * Lays the content on a leaf of paper: the page, inset from both sides, with the ground and
+ * the light down its long edges. Everything inside is on the sheet.
  */
 @Composable
 fun PaperSheet(
     modifier: Modifier = Modifier,
-    /** How much ground shows either side of the page. */
-    margin: Dp = 14.dp,
+    margin: Dp = LEAF_MARGIN,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val g = Glass
+    val leaf = rememberLeaf()
     val density = LocalDensity.current
-    val paper = g.canvas
-    val ground = paperGround()
-    val edge = paperEdgeShade()
-    val lip = paperLip()
-    val fall = with(density) { margin.toPx() }
+    val m = with(density) { margin.toPx() }
+    val curl = with(density) { LEAF_CURL.toPx() }
     val hair = with(density) { 1.dp.toPx() }
     Box(
         modifier
-            .background(ground)
-            .drawBehind {
-                val left = fall
-                val right = size.width - fall
-                if (right <= left) return@drawBehind
-                drawRect(paper, topLeft = Offset(left, 0f), size = Size(right - left, size.height))
-                drawRect(
-                    Brush.horizontalGradient(listOf(Color.Transparent, edge), startX = 0f, endX = left),
-                    topLeft = Offset(0f, 0f), size = Size(left, size.height),
-                )
-                drawRect(
-                    Brush.horizontalGradient(listOf(edge, Color.Transparent), startX = right, endX = size.width),
-                    topLeft = Offset(right, 0f), size = Size(fall, size.height),
-                )
-                drawRect(lip, topLeft = Offset(left, 0f), size = Size(hair, size.height))
-                drawRect(lip, topLeft = Offset(right - hair, 0f), size = Size(hair, size.height))
-            }
+            .drawBehind { drawLeafGround(leaf, m, fillPage = true) }
+            .drawWithContent { drawContent(); drawLeafCurve(leaf, m, curl, hair) }
             .padding(horizontal = margin),
         content = content,
     )
 }
 
-/** The surface a page lies on: a shade off the paper, never a colour of its own. */
-@Composable
-internal fun paperGround(): Color {
-    val g = Glass
-    return remember(g.canvas, g.isDark) { if (g.isDark) g.canvas.darken(0.45f) else g.canvas.darken(0.10f) }
-}
-
-/** The shadow a long edge of the page throws onto that ground. */
-@Composable
-internal fun paperEdgeShade(): Color {
-    val dark = Glass.isDark
-    return remember(dark) { if (dark) Color.Black.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.22f) }
-}
-
 /**
- * The lit edge of the sheet itself. In the dark it is the whole of what names the page as
- * paper: a black shadow on a black ground says nothing, but a line of light along the cut edge
- * of a sheet is read instantly.
+ * The leaf's edges laid *over* whatever is already drawn — for a page that scrolls sideways
+ * under them, or anywhere the content must keep its own full width.
  */
 @Composable
-internal fun paperLip(): Color {
-    val dark = Glass.isDark
-    return remember(dark) { if (dark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.55f) }
-}
-
-/**
- * One long edge of the page, for a page that scrolls sideways: the sheet stops here, and the
- * ground and its shadow carry on. [start] is the edge the reading begins at.
- */
-@Composable
-internal fun PaperEdge(start: Boolean, width: Dp = 26.dp) {
-    val ground = paperGround()
-    val edge = paperEdgeShade()
-    val lip = paperLip()
+fun Modifier.leafEdges(margin: Dp = LEAF_MARGIN): Modifier {
+    val leaf = rememberLeaf()
     val density = LocalDensity.current
+    val m = with(density) { margin.toPx() }
+    val curl = with(density) { LEAF_CURL.toPx() }
     val hair = with(density) { 1.dp.toPx() }
-    Box(
-        Modifier.width(width).fillMaxHeight().drawBehind {
-            drawRect(ground)
-            drawRect(
-                if (start) Brush.horizontalGradient(listOf(Color.Transparent, edge))
-                else Brush.horizontalGradient(listOf(edge, Color.Transparent)),
-            )
-            drawRect(
-                lip,
-                topLeft = Offset(if (start) size.width - hair else 0f, 0f),
-                size = Size(hair, size.height),
-            )
-        },
-    )
+    return this.drawWithContent {
+        drawContent()
+        drawLeafGround(leaf, m, fillPage = false)
+        drawLeafCurve(leaf, m, curl, hair)
+    }
 }
-
-private fun Color.darken(by: Float): Color = Color(red * (1f - by), green * (1f - by), blue * (1f - by), alpha)
 
 /**
  * Breaks a story's text into newspaper columns.

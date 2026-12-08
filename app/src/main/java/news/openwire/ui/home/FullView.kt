@@ -152,7 +152,6 @@ private fun FullReaderPage(
     // The meta bar (section, source, text size, love, share, save) rides up with the page and,
     // reaching the top bar, stays pinned there beside the back button.
     var metaTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
-    var tailTop by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val barBottom = with(density) { (WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + barHeight).toPx() }
     val pinned = metaTop < barBottom - with(density) { 46.dp.toPx() }
@@ -167,7 +166,8 @@ private fun FullReaderPage(
             Modifier.fillMaxSize().hazeSource(haze).background(g.deviceBg)
                 .verticalScroll(scroll)
                 .statusBarsPadding()
-                .padding(top = barHeight + 8.dp, bottom = 72.dp)
+                // The foot keeps the back-to-top button's corner clear of the story.
+                .padding(top = barHeight + 8.dp, bottom = 104.dp)
                 .navigationBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -183,7 +183,7 @@ private fun FullReaderPage(
                 ArticleBody(
                     article, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, showFeatureImage = false,
                     onLoading = { loading = it }, onContent = { content = it },
-                    onSummaryBottom = { summaryBottom = it }, onMetaBarTop = { metaTop = it }, onTailTop = { tailTop = it }, metaControlsHidden = pinned,
+                    onSummaryBottom = { summaryBottom = it }, onMetaBarTop = { metaTop = it }, metaControlsHidden = pinned,
                 )
             }
         }
@@ -217,7 +217,7 @@ private fun FullReaderPage(
                 }
             }
         }
-        BackToTop(scroll, summaryBottom, tailTop, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 32.dp, bottom = 28.dp))
+        BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 32.dp, bottom = 28.dp))
     }
 }
 
@@ -245,7 +245,9 @@ private fun PaperFullPage(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + barHeight + 10.dp
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 18.dp
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(paperGround())) {
+    // No leaf of its own: in the Newspaper theme the app is already one, and the page simply
+    // runs on underneath its edges.
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().background(g.canvas)) {
         // Columns of about three hundred points: narrow enough that the eye finds the next
         // line without hunting for it, which is why a paper sets them that way.
         val columnWidth = 300.dp
@@ -254,7 +256,6 @@ private fun PaperFullPage(
         androidx.compose.foundation.layout.Row(
             Modifier.fillMaxSize().hazeSource(haze).horizontalScroll(across),
         ) {
-            PaperEdge(start = true)
             Box(
                 Modifier.fillMaxHeight().background(g.canvas)
                     .padding(start = 26.dp, end = 26.dp, top = top, bottom = bottom),
@@ -265,7 +266,6 @@ private fun PaperFullPage(
                     asPaper = true,
                 )
             }
-            PaperEdge(start = false)
         }
         StatusBarGlass(haze, extra = barHeight + 22.dp)
         Row(

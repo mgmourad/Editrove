@@ -9,6 +9,8 @@ import androidx.lifecycle.lifecycleScope
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.dp
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -98,6 +100,35 @@ class EditroveActivity : ComponentActivity() {
     }
 
     override fun attachBaseContext(newBase: android.content.Context) = super.attachBaseContext(news.openwire.i18n.AppLocale.wrap(newBase))
+
+    /**
+     * Which way round the clock and the system icons are drawn: dark on a light app, light on
+     * a dark one.
+     *
+     * It has to be said at runtime, and said more than once. The window theme carries
+     * `windowLightStatusBar`, and that attribute is chosen by the *phone's* night setting
+     * (values-night), not the app's theme — so with the phone dark and Editrove set to a
+     * light theme the clock came out white on a cream page. Worse, the attribute is applied
+     * again every time the theme is: `installSplashScreen` swaps the theme as it hands over,
+     * which undid a single call made during the first composition.
+     *
+     * So: remembered here, and applied wherever the window may have been reset under us.
+     */
+    @Volatile
+    private var barsDark: Boolean = true
+
+    private fun applySystemBars() {
+        val light = !barsDark
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applySystemBars()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before anything else: the system splash is ours to hand off from, and it can only be
@@ -192,6 +223,9 @@ class EditroveActivity : ComponentActivity() {
                 // No icon to measure: the animation falls back to its own centred frame.
             } finally {
                 provider.remove()
+                // Handing the splash back re-applies the window theme, and with it the
+                // phone's own idea of which way the status bar icons go.
+                applySystemBars()
             }
         }
         // What arrived since the last visit, counted off the main thread. If it is not ready
@@ -213,13 +247,14 @@ class EditroveActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
             }
-            // Content draws edge-to-edge under transparent system bars; icon contrast follows the theme.
-            DisposableEffect(dark) {
-                val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT)
-                else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
-                onDispose {}
-            }
+            // Content draws edge-to-edge under transparent system bars; the clock and the
+            // icons take their contrast from the app's own theme.
+            //
+            // They have to be told which theme that is. SystemBarStyle.light() decides for
+            // itself, from the phone's night setting — so with the phone in dark mode and
+            // Editrove set to a light one, the bars kept their white icons and the clock
+            // disappeared into a cream page. auto() takes the answer from us instead.
+            DisposableEffect(dark) { barsDark = dark; applySystemBars(); onDispose {} }
             LaunchedEffect(Unit) {
                 vm.messages.collect { Toast.makeText(this@EditroveActivity, it, Toast.LENGTH_SHORT).show() }
             }
@@ -270,8 +305,24 @@ class EditroveActivity : ComponentActivity() {
                                     androidx.compose.ui.Modifier
                                 },
                             ) {
-                                HomeScreen(vm, settingsVm)
-                                news.openwire.onboarding.SetupNotice(notice, onPlay = { notice = null; playTopBriefing() }, onDismiss = { notice = null })
+                                // Newspaper: the whole app is a leaf of newsprint lying on a
+                                // darker surface, not only an open story. The splash is not —
+                                // it is outside this box, and it has its own ground.
+                                if (news.openwire.ui.theme.Glass.paper) {
+                                    news.openwire.ui.home.PaperSheet(
+                                        androidx.compose.ui.Modifier.fillMaxSize(),
+                                        // Narrower than an open story's: the front page has
+                                        // chips and a dateline that need every point of the
+                                        // width, and the curve does most of the work anyway.
+                                        margin = 9.dp,
+                                    ) {
+                                        HomeScreen(vm, settingsVm)
+                                        news.openwire.onboarding.SetupNotice(notice, onPlay = { notice = null; playTopBriefing() }, onDismiss = { notice = null })
+                                    }
+                                } else {
+                                    HomeScreen(vm, settingsVm)
+                                    news.openwire.onboarding.SetupNotice(notice, onPlay = { notice = null; playTopBriefing() }, onDismiss = { notice = null })
+                                }
                             }
                             news.openwire.splash.SplashOverlay(opening) {
                                 news.openwire.splash.SplashState.finished()

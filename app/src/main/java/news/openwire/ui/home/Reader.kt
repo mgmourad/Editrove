@@ -25,6 +25,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
@@ -131,8 +132,8 @@ class ReaderActions(
     val relatedTo: (Article) -> List<Article> = { emptyList() },
     /** Opens a story from inside the reader, on whatever surface the reader is already on. */
     val openStory: (Article) -> Unit = {},
-    /** The same for a headline that is only a link and a name. */
-    val openLink: (String, String) -> Unit = { _, _ -> },
+    /** The same for a headline that is only a link, a name and a newsroom. */
+    val openLink: (String, String, String, String?) -> Unit = { _, _, _, _ -> },
     /** The reader's edition, for searches that are answered country by country. */
     val country: () -> String = { "US" },
 )
@@ -243,8 +244,14 @@ fun ReaderSheet(
     // The page colour, not a ground of its own: in the Newspaper theme the whole app is
     // already a leaf, and a second one inside it drew a second edge down each side.
     val ground = if (paper) g.canvas else g.deviceBg
+    // A story opened from the foot of another one is a new page, not new words under the old
+    // page's scroll: the reader was halfway down an article and the next arrived already
+    // halfway read. The page goes back to the top and the new one arrives over it.
+    LaunchedEffect(article.id) { scroll.scrollTo(0) }
     val body: @Composable () -> Unit = {
-        ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, asPaper = paper)
+        ArticleStory(article) { a ->
+            ArticleBody(a, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, asPaper = paper)
+        }
     }
     Box(Modifier.fillMaxSize().background(ground)) {
         // Scrolling body is the blur source; the top bar floats over it as frosted glass.
@@ -295,6 +302,30 @@ fun ReaderSheet(
         }
         BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
     }
+}
+
+/**
+ * One story at a time in a reading surface that stays put.
+ *
+ * The cover sheet and the full page are opened once and then keep whatever story is selected,
+ * which was fine while the only way to change it was to close and open again. A headline at
+ * the foot of a story changes it without that, and the page then read as the words swapping
+ * underneath — same scroll, no beat, nothing to say a different article had arrived. This is
+ * the beat: the new page comes in over the old, which is the same thing the detail pane does
+ * beside the feed.
+ */
+@Composable
+private fun ArticleStory(article: Article, content: @Composable (Article) -> Unit) {
+    AnimatedContent(
+        targetState = article,
+        contentKey = { it.id },
+        transitionSpec = {
+            (fadeIn(springTween(320)) + slideInHorizontally(springTween(420)) { it / 7 })
+                .togetherWith(fadeOut(tween(130)))
+                .using(androidx.compose.animation.SizeTransform(clip = false))
+        },
+        label = "readerStory",
+    ) { a -> content(a) }
 }
 
 /**
@@ -740,7 +771,8 @@ internal fun ArticleBody(
             related = nearby,
             loading = thread == null,
             onOpenArticle = actions.openStory,
-            onOpenLink = { url, headline -> actions.openLink(url, headline) },
+            onOpenLink = { url, headline, outlet, domain -> actions.openLink(url, headline, outlet, domain) },
+            findImage = { link -> actions.extractor.storyImage(link) },
             narrow = paperColumns > 1 || measure in 1..559,
         )
     }

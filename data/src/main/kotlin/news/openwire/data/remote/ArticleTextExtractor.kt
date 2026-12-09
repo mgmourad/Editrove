@@ -297,6 +297,43 @@ class ArticleTextExtractor(
     /** Threads already found, so re-opening a story costs nothing. */
     private val threads = java.util.concurrent.ConcurrentHashMap<String, StoryThread>()
 
+    /** Pictures found for a thread's headlines; an empty string means "looked, and none". */
+    private val thumbs = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Three at a time: these are read in the background while the reader is on another page. */
+    private val thumbPermits = kotlinx.coroutines.sync.Semaphore(3)
+
+    /**
+     * A small picture for one headline in a story's thread.
+     *
+     * Google News hands over a headline, an outlet and a time, and no picture at all, so a
+     * list of them is a list of type. The picture is the publisher's own `og:image`, which is
+     * one plain page fetch — no browser render, no archive, no article extraction — read
+     * while the reader is still on the page they are reading and dropped into the row when it
+     * arrives. Three at a time, and the answer is kept for as long as the app runs, so a
+     * thread looked at twice is fetched once.
+     *
+     * Null means there is no picture to be had; the row is designed to read without one.
+     */
+    suspend fun storyImage(link: String): String? {
+        thumbs[link]?.let { return it.ifEmpty { null } }
+        return thumbPermits.withPermit {
+            thumbs[link]?.let { return@withPermit it.ifEmpty { null } }
+            val url = if (news.openwire.domain.engine.GoogleNewsUrls.isGoogleNewsUrl(link)) resolveLink(link) else link
+            val found = url?.let {
+                withContext(Dispatchers.IO) {
+                    withTimeoutOrNull(9_000) {
+                        runCatching {
+                            get(it)?.let { html -> Jsoup.parse(html, it) }
+                                ?.let { doc -> doc.meta("og:image") ?: doc.meta("twitter:image") }
+                        }.getOrNull()
+                    }
+                }
+            }?.trim()?.takeIf { it.startsWith("http") }
+            thumbs[link] = found.orEmpty()
+            found
+        }
+    }
+
     /**
      * What else there is to read around a story: who else ran it, how it has moved since this
      * report, and what else is being written near it.

@@ -184,7 +184,7 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
             loadPost = { app.container.xPosts.post(it) },
             relatedTo = { vm.relatedTo(it) },
             openStory = { vm.openFromReader(it) },
-            openLink = { url, title -> vm.openLinkFromReader(url, title) },
+            openLink = { url, title, outlet, domain -> vm.openLinkFromReader(url, title, outlet, domain) },
             country = { app.container.settingsRepository.settings.value.edition.country },
         )
     }
@@ -332,7 +332,9 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     savedIds = savedIds,
                     likedIds = liked,
                     actions = actions,
-                    onClose = { vm.closeSheet() },
+                    // Back steps out of a thread first: to the story this one was opened
+                    // from, and only out of the reader once there is none left.
+                    onClose = { if (!vm.backInReader()) vm.closeSheet() },
                     // Analysis & Opinion reads as a paper whatever the theme is.
                     asPaper = news.openwire.ui.theme.UiStyle.newspaper || tab == NavTab.OPINION,
                 )
@@ -493,7 +495,9 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     savedIds = savedIds,
                     likedIds = liked,
                     actions = actions,
-                    onClose = { vm.closeSheet() },
+                    // Back steps out of a thread first: to the story this one was opened
+                    // from, and only out of the reader once there is none left.
+                    onClose = { if (!vm.backInReader()) vm.closeSheet() },
                     // Analysis & Opinion reads as a paper whatever the theme is.
                     asPaper = news.openwire.ui.theme.UiStyle.newspaper || tab == NavTab.OPINION,
                 )

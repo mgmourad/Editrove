@@ -305,13 +305,33 @@ class HomeViewModel(
 
     fun removeOpinionTab(topic: String) = settingsRepo.update { s -> s.copy(opinionTabs = s.opinionTabs.filterNot { it.equals(topic, true) }) }
 
+    /**
+     * Stories opened from inside other stories, oldest first: the way back out of a thread.
+     * A reader who follows a headline at the foot of a page and then presses back expects the
+     * page they left, not the feed.
+     */
+    private val _readerStack = MutableStateFlow<List<Article>>(emptyList())
+
     fun openArticle(article: Article) {
+        _readerStack.value = emptyList()
         _selected.value = article
         _sheetOpen.value = true
     }
 
+    /**
+     * Back inside the reader: to the story this one was opened from. False when there is none
+     * and the reader should simply close.
+     */
+    fun backInReader(): Boolean {
+        val prev = _readerStack.value.lastOrNull() ?: return false
+        _readerStack.value = _readerStack.value.dropLast(1)
+        _selected.value = prev
+        return true
+    }
+
     /** Unfolded posture: swap the detail pane without opening the cover-screen sheet. */
     fun showInPane(article: Article) {
+        _readerStack.value = emptyList()
         _selected.value = article
         _sheetOpen.value = false
     }
@@ -321,7 +341,7 @@ class HomeViewModel(
         if (_selected.value == null && candidate != null) _selected.value = candidate
     }
 
-    fun closeSheet() { _sheetOpen.value = false }
+    fun closeSheet() { _sheetOpen.value = false; _readerStack.value = emptyList() }
 
     /**
      * Stories the reader already has that are about the same subject as [article] — from every
@@ -363,22 +383,40 @@ class HomeViewModel(
      * The surface the reader is already on is the surface it opens on: the pane swaps, the
      * sheet swaps, the full page swaps. Nothing new is put over anything.
      */
-    fun openFromReader(article: Article) { _selected.value = article }
+    fun openFromReader(article: Article) {
+        _selected.value?.takeIf { it.id != article.id }?.let { _readerStack.value = _readerStack.value + it }
+        _selected.value = article
+    }
 
-    /** The same, for a headline that is only a link (the thread under a story). */
-    fun openLinkFromReader(url: String, title: String?) = openLink(url, title = title, inPlace = true)
+    /**
+     * The same, for a headline that is only a link (the thread under a story).
+     *
+     * The newsroom and the headline are already known — they came off the same line the
+     * reader tapped — so the page opens carrying them, rather than opening as "Google News"
+     * with no title while the wrapper is unwrapped in the background.
+     */
+    fun openLinkFromReader(url: String, title: String?, outlet: String?, domain: String?) =
+        openLink(url, title = title, inPlace = true, knownSource = outlet, knownDomain = domain)
 
-    fun openLink(text: String?, subject: String? = null, title: String? = null, inPlace: Boolean = false): Boolean {
+    fun openLink(
+        text: String?,
+        subject: String? = null,
+        title: String? = null,
+        inPlace: Boolean = false,
+        knownSource: String? = null,
+        knownDomain: String? = null,
+    ): Boolean {
         val url = SharedUrl.extract(text, subject)
         if (url.isEmpty()) {
             _messages.trySend(tr(R.string.msg_not_a_link))
             return false
         }
-        val domain = registry.normalizeDomain(url)
+        val domain = knownDomain?.takeIf { it.isNotBlank() } ?: registry.normalizeDomain(url)
         val base = Article(
             id = "link-${url.hashCode()}",
             title = title?.trim().orEmpty(),
-            source = registry.getRule(domain).label?.takeIf { it.isNotBlank() } ?: domain,
+            source = knownSource?.takeIf { it.isNotBlank() }
+                ?: registry.getRule(domain).label?.takeIf { it.isNotBlank() } ?: domain,
             domain = domain,
             originalUrl = url,
         )
@@ -386,15 +424,20 @@ class HomeViewModel(
         _settingsOpen.value = false
         fun show(a: Article) = if (inPlace) openFromReader(a) else openArticle(a)
         if (news.openwire.domain.engine.GoogleNewsUrls.isGoogleNewsUrl(url)) {
-            // A Google News wrapper: open it as soon as the publisher's own link is known.
-            show(base.copy(source = "Google News"))
+            // A Google News wrapper: shown under whatever name is already known, and opened
+            // properly as soon as the publisher's own link is.
+            show(base.copy(source = base.source?.takeIf { knownSource != null } ?: "Google News"))
             viewModelScope.launch {
                 val real = runCatching { resolveLink(url) }.getOrNull() ?: return@launch
-                val d = registry.normalizeDomain(real)
-                show(StrategyRouter.applyStrategy(registry, base.copy(
+                val d = knownDomain?.takeIf { it.isNotBlank() } ?: registry.normalizeDomain(real)
+                val routed = StrategyRouter.applyStrategy(registry, base.copy(
                     id = "link-${real.hashCode()}", originalUrl = real, domain = d,
-                    source = registry.getRule(d).label?.takeIf { it.isNotBlank() } ?: d,
-                )))
+                    source = knownSource?.takeIf { it.isNotBlank() }
+                        ?: registry.getRule(d).label?.takeIf { it.isNotBlank() } ?: d,
+                ))
+                // The page is already open on this story: unwrapping its link is not a second
+                // opening, so it swaps in place and leaves the way back as it was.
+                if (inPlace) _selected.value = routed else openArticle(routed)
             }
             return true
         }

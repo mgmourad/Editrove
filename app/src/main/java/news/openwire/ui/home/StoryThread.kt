@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,7 +55,9 @@ internal fun ColumnScope.StoryThreadSections(
     related: List<Article>,
     loading: Boolean,
     onOpenArticle: (Article) -> Unit,
-    onOpenLink: (String, String) -> Unit,
+    onOpenLink: (String, String, String, String?) -> Unit,
+    /** Looks a headline's own picture up at its publisher, in the background. */
+    findImage: suspend (String) -> String?,
     /** Narrow column (a split pane, a newspaper column): the thumbnails come down with it. */
     narrow: Boolean = false,
 ) {
@@ -85,6 +88,11 @@ internal fun ColumnScope.StoryThreadSections(
         return
     }
 
+    // Only the first few rows go looking for a picture. Each one is a page fetched over the
+    // reader's connection while they are reading something else; a dozen of them for a list
+    // that reads perfectly well as type would be a poor trade for their battery and data.
+    var seeking = 0
+    fun seek(): Int = if (seeking < PICTURES_SOUGHT) seeking++ else -1
     if (updates.isNotEmpty()) {
         StandingHead(tr(R.string.thread_updates), updates.size)
         updates.forEachIndexed { i, l ->
@@ -93,21 +101,22 @@ internal fun ColumnScope.StoryThreadSections(
                 // One update is a note with a time on it; two or more are a line the story
                 // has travelled along, and the rule down the left is what makes it one.
                 tied = updates.size > 1, narrow = narrow,
-            ) { onOpenLink(l.url, l.title) }
+                image = rememberThreadImage(rowOf(l), seek(), findImage),
+            ) { onOpenLink(l.url, l.title, l.outlet, l.domain) }
         }
     }
     if (outlets.isNotEmpty()) {
         StandingHead(tr(R.string.thread_outlets), outlets.size)
         outlets.forEachIndexed { i, l ->
             if (i > 0) RowRule()
-            ThreadRow(rowOf(l), narrow) { onOpenLink(l.url, l.title) }
+            ThreadRow(rowOf(l), narrow, rememberThreadImage(rowOf(l), seek(), findImage)) { onOpenLink(l.url, l.title, l.outlet, l.domain) }
         }
     }
     if (relatedRows.isNotEmpty()) {
         StandingHead(tr(R.string.thread_related), relatedRows.size)
         relatedRows.forEachIndexed { i, r ->
             if (i > 0) RowRule()
-            ThreadRow(r, narrow) { val a = r.article; if (a != null) onOpenArticle(a) else r.url?.let { onOpenLink(it, r.title) } }
+            ThreadRow(r, narrow, rememberThreadImage(r, seek(), findImage)) { val a = r.article; if (a != null) onOpenArticle(a) else r.url?.let { onOpenLink(it, r.title, r.outlet, r.domain) } }
         }
     }
     Spacer(Modifier.height(10.dp))
@@ -159,7 +168,7 @@ private fun RowRule() = Box(Modifier.fillMaxWidth().height(1.dp).background(Glas
 
 /** A headline, its newsroom and a thumbnail: the shape every one of these lines takes. */
 @Composable
-private fun ThreadRow(r: ThreadRowData, narrow: Boolean, onClick: () -> Unit) {
+private fun ThreadRow(r: ThreadRowData, narrow: Boolean, image: String?, onClick: () -> Unit) {
     val g = Glass
     val thumb: Dp = if (narrow) 52.dp else 62.dp
     Row(
@@ -176,9 +185,9 @@ private fun ThreadRow(r: ThreadRowData, narrow: Boolean, onClick: () -> Unit) {
             Spacer(Modifier.height(6.dp))
             Byline(r)
         }
-        if (r.image != null) {
+        if (image != null) {
             Spacer(Modifier.width(12.dp))
-            Thumb(r.image, thumb)
+            Thumb(image, thumb)
         }
     }
 }
@@ -208,15 +217,41 @@ private fun Byline(r: ThreadRowData, time: Boolean = true) {
     }
 }
 
+/** How many of a story's thread rows go looking for a picture of their own. */
+private const val PICTURES_SOUGHT = 6
+
+/**
+ * The picture for one row: the one the feed already gave, or — for a headline that came from
+ * a search, which is most of them — the publisher's own, looked up in the background while
+ * the reader is still reading the page above.
+ *
+ * [place] is where this row stands in the queue; −1 means it is past the few that look. They
+ * are staggered so a page of headlines does not open a handful of connections at once.
+ */
+@Composable
+private fun rememberThreadImage(r: ThreadRowData, place: Int, find: suspend (String) -> String?): String? {
+    if (r.image != null) return r.image
+    val url = r.url
+    if (url == null || place < 0) return null
+    return androidx.compose.runtime.produceState<String?>(null, url, place) {
+        kotlinx.coroutines.delay(250L + place * 180L)
+        value = runCatching { find(url) }.getOrNull()
+    }.value
+}
+
 /** The picture, cut square on paper and rounded in Editrove's own themes. */
 @Composable
 private fun Thumb(url: String, size: Dp) {
     val g = Glass
+    // A picture that turns up a second after the row does should arrive, not snap in.
+    val shown = androidx.compose.runtime.remember(url) { androidx.compose.animation.core.Animatable(0f) }
+    androidx.compose.runtime.LaunchedEffect(url) { shown.animateTo(1f, androidx.compose.animation.core.tween(320)) }
     coil.compose.AsyncImage(
         model = url,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        modifier = Modifier.size(size).clip(Corner(10.dp)).background(g.chipFill).border(1.dp, g.hairline, Corner(10.dp)),
+        modifier = Modifier.size(size).graphicsLayer { alpha = shown.value }
+            .clip(Corner(10.dp)).background(g.chipFill).border(1.dp, g.hairline, Corner(10.dp)),
     )
 }
 
@@ -239,6 +274,7 @@ private fun UpdateRow(
     last: Boolean,
     tied: Boolean,
     narrow: Boolean,
+    image: String?,
     onClick: () -> Unit,
 ) {
     val g = Glass
@@ -294,9 +330,9 @@ private fun UpdateRow(
                     Spacer(Modifier.height(6.dp))
                     Byline(r, time = false)
                 }
-                if (r.image != null) {
+                if (image != null) {
                     Spacer(Modifier.width(12.dp))
-                    Thumb(r.image, if (narrow) 46.dp else 54.dp)
+                    Thumb(image, if (narrow) 46.dp else 54.dp)
                 }
             }
         }

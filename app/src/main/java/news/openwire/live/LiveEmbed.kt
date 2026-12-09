@@ -117,11 +117,32 @@ object LiveEmbedState {
     }
 
     /** The tile's button, and anything else that wants to hold the picture. */
-    fun toggle() {
+    fun toggle() = hold(!playing)
+
+    /**
+     * Hold the picture, or take it up again.
+     *
+     * The handshake goes with the command every time. YouTube's frame only answers a window
+     * that has told it it is listening, and one hello at load is not a promise it still
+     * remembers: the frame has been moved between hosts, and the page has been sitting there
+     * for an hour. Saying it again costs a message and removes the whole question.
+     */
+    fun hold(play: Boolean) {
         val w = frame ?: return
-        val next = !playing
-        w.evaluateJavascript("cmd('${if (next) "playVideo" else "pauseVideo"}')", null)
-        playing = next
+        val func = if (play) "playVideo" else "pauseVideo"
+        w.evaluateJavascript(
+            """
+            (function(){
+              var p=document.getElementById('p');
+              if(!p||!p.contentWindow)return 'no frame';
+              p.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*');
+              p.contentWindow.postMessage(JSON.stringify({event:'command',func:'$func',args:[]}),'*');
+              return 'sent';
+            })()
+            """.trimIndent(),
+            null,
+        )
+        playing = play
     }
 
     /**
@@ -145,7 +166,7 @@ object LiveEmbedState {
         // Somewhere to be again: take it up where it was held.
         if (waiting) {
             waiting = false
-            w.evaluateJavascript("cmd('playVideo')", null)
+            hold(true)
         }
     }
 
@@ -162,7 +183,7 @@ object LiveEmbedState {
             val still = frame ?: return@postDelayed
             if (still.parent == null && !waiting) {
                 waiting = true
-                still.evaluateJavascript("cmd('pauseVideo')", null)
+                hold(false)
             }
         }, 450)
     }

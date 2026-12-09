@@ -210,12 +210,19 @@ fun LiveScreen(
         val row = channels.indexOfFirst { it.id == onAir }
         // Two items stand before the grid: the head and the language strip.
         val target = if (compact && row >= 0) row + 2 else 0
-        runCatching { grid.animateScrollToItem(target) }
+        runCatching { if (grid.firstVisibleItemIndex == target) return else grid.animateScrollToItem(target) }
     }
     LaunchedEffect(LiveFocus.pending) {
         if (!LiveFocus.pending) return@LaunchedEffect
         now?.let { band = if (it.isVideo) Band.TV else Band.RADIO }
         if (now == null && LiveEmbedState.channelId != null) band = Band.TV
+        // The page may not be laid out yet — this often arrives with the tab change that
+        // builds it, and a grid with no items yet has nowhere to scroll to. Wait for the
+        // first frame, then go; and again after a beat, because the band may have changed
+        // underneath and laid the list out afresh.
+        androidx.compose.runtime.withFrameNanos { }
+        toThePicture()
+        kotlinx.coroutines.delay(250)
         toThePicture()
         LiveFocus.pending = false
     }

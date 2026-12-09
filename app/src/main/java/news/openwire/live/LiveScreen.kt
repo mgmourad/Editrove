@@ -185,16 +185,10 @@ fun LiveScreen(
         LiveCatalog.CHANNELS.firstOrNull { it.id == LiveEmbedState.channelId }
     }
     val embedFull = LiveEmbedState.fullscreen
-    // The page goes, the channel goes — but not on a flicker. Asking for landscape resizes
-    // the window, and a pager settling into its new size can report, for a frame or two, that
-    // this is not the page in front; taken at its word, the very act of going full screen
-    // closed the channel that was going full screen. A moment's grace tells the two apart,
-    // and while the full-screen window is up the question does not arise.
-    LaunchedEffect(onPage, embedFull) {
-        if (onPage || embedFull) return@LaunchedEffect
-        kotlinx.coroutines.delay(500)
-        LiveEmbedState.clear()
-    }
+    // The page goes, the sound goes — but the channel is remembered, so the pill can offer
+    // the way back to it. The frame itself is only built while this is the page in front:
+    // the pager keeps its neighbours composed, and a channel playing on the page next to the
+    // one being read is exactly the thing that must not happen.
     LaunchedEffect(now?.id) { if (now != null) LiveEmbedState.clear() }
 
     val channels = remember(appLanguage, lang) {
@@ -248,7 +242,7 @@ fun LiveScreen(
                     if (current != null) full("player") {
                         VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
                     } else if (shown != null) full("embed") {
-                        EmbedPanel(c, shown, playing = !embedFull, onClose = { LiveEmbedState.clear() }, onFullscreen = { LiveEmbedState.fullscreen = true })
+                        EmbedPanel(c, shown, playing = !embedFull && onPage, onClose = { LiveEmbedState.clear() }, onFullscreen = { LiveEmbedState.fullscreen = true })
                     }
                 }
                 val open: (Channel) -> Unit = { ch ->
@@ -281,7 +275,7 @@ fun LiveScreen(
                         compact && current != null && current.id == ch.id ->
                             VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
                         compact && shown != null && shown.id == ch.id ->
-                            EmbedPanel(c, shown, playing = !embedFull, onClose = { LiveEmbedState.clear() }, onFullscreen = { LiveEmbedState.fullscreen = true })
+                            EmbedPanel(c, shown, playing = !embedFull && onPage, onClose = { LiveEmbedState.clear() }, onFullscreen = { LiveEmbedState.fullscreen = true })
                         else -> ChannelTile(c, ch, selected = current?.id == ch.id || shown?.id == ch.id) { open(ch) }
                     }
                 }

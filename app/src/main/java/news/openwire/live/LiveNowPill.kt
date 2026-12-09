@@ -71,6 +71,13 @@ import news.openwire.ui.theme.rememberReduceMotion
  * the screen. The ✕ at its end closes the stream from wherever they are, which is the one
  * thing the way back cannot do for them.
  *
+ * A YouTube channel is here too, and it is the one thing on this pill that is not making a
+ * sound. A channel in a frame stops when its page is left — there is no session to carry it
+ * and no right to play it out of sight — so what the pill offers for one is the way back to
+ * it, and it says so: the band reads PAUSED and the spectrum stands still. Leaving a channel
+ * and losing it entirely was the thing worth fixing; a pill that claimed it was still playing
+ * would have been a worse fix than none.
+ *
  * It is the only thing that says a stream is running once the reader has left that page, so it
  * follows them; it sits above the navigation pill and clear of the reader's back-to-top button
  * (see the caller's offset).
@@ -87,14 +94,24 @@ fun LiveNowPill(
 ) {
     val now by live.now.collectAsState()
     val g = Glass
+    // What the pill is for, whichever player it came from.
+    val paused = now == null
+    val channel = if (paused) {
+        LiveEmbedState.channelId?.let { id -> news.openwire.domain.live.LiveCatalog.CHANNELS.firstOrNull { it.id == id } }
+    } else {
+        null
+    }
+    val title = now?.title ?: channel?.name
+    val video = now?.isVideo ?: true
     AnimatedVisibility(
-        visible = now != null && show,
+        visible = title != null && show,
         enter = slideInVertically { it / 2 } + fadeIn() + scaleIn(initialScale = 0.85f),
         exit = slideOutVertically { it / 2 } + fadeOut() + scaleOut(targetScale = 0.85f),
         modifier = modifier,
     ) {
-        val n = now ?: return@AnimatedVisibility
-        val band = tr(if (n.isVideo) R.string.live_tv else R.string.live_radio)
+        val name = title ?: return@AnimatedVisibility
+        val band = tr(if (video) R.string.live_tv else R.string.live_radio) +
+            if (paused) " · " + tr(R.string.live_paused) else ""
         Box(
             Modifier.widthIn(max = 260.dp)
                 // Outside the clip, so the whole rule shows rather than its inner half.
@@ -111,11 +128,11 @@ fun LiveNowPill(
                     },
                 )
                 .clickable(onClickLabel = band) { onOpen() }
-                .semantics { contentDescription = "$band · ${n.title}" },
+                .semantics { contentDescription = "$band · $name" },
         ) {
             // The spectrum is the pill's backing, not an ornament beside the words: it fills the
             // pill edge to edge, faint enough to read the name straight over it.
-            news.openwire.ui.home.RibbonWave(n.playing, Modifier.matchParentSize().alpha(0.40f), strands = 5)
+            news.openwire.ui.home.RibbonWave(now?.playing == true, Modifier.matchParentSize().alpha(if (paused) 0.22f else 0.40f), strands = 5)
             // Over the figure, under the name: the same wash every waveform carries.
             Box(Modifier.matchParentSize().waveScrim())
             Row(
@@ -123,23 +140,23 @@ fun LiveNowPill(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
-                    if (n.isVideo) Icons.Outlined.Tv else Icons.Outlined.Radio, null,
-                    tint = g.accent, modifier = Modifier.size(17.dp),
+                    if (video) Icons.Outlined.Tv else Icons.Outlined.Radio, null,
+                    tint = if (paused) g.textSecondary else g.accent, modifier = Modifier.size(17.dp),
                 )
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.foundation.layout.Column(Modifier.widthIn(max = 158.dp)) {
                     Text(
                         band.uppercase(), style = mono(8.5.sp, FontWeight.SemiBold, 0.16.sp).copy(shadow = news.openwire.ui.home.WaveShadow),
-                        color = g.accentSoft, maxLines = 1,
+                        color = if (paused) g.textSecondary else g.accentSoft, maxLines = 1,
                     )
                     Text(
-                        n.title, style = sans(12.5.sp, FontWeight.SemiBold).copy(shadow = news.openwire.ui.home.WaveShadow), color = g.textPrimary,
+                        name, style = sans(12.5.sp, FontWeight.SemiBold).copy(shadow = news.openwire.ui.home.WaveShadow), color = g.textPrimary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Spacer(Modifier.width(4.dp))
                 Box(
-                    Modifier.size(30.dp).clip(CircleShape).clickable { live.stop() },
+                    Modifier.size(30.dp).clip(CircleShape).clickable { live.stop(); LiveEmbedState.clear() },
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(

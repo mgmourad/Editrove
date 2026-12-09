@@ -401,6 +401,7 @@
     <string name="live_on_now">On Now</string>
     <string name="live_now_playing">Now Playing</string>
     <string name="live_stop">Stop</string>
+    <string name="live_paused">Paused</string>
     <string name="live_via_youtube">Live on YouTube · playing in Editrove</string>
     <string name="live_fullscreen">Full screen</string>
     <string name="live_open_youtube">Open in YouTube</string>

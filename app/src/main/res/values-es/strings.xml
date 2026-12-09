@@ -399,6 +399,7 @@
     <string name="live_on_now">Ahora</string>
     <string name="live_now_playing">Sonando</string>
     <string name="live_stop">Detener</string>
+    <string name="live_paused">En pausa</string>
     <string name="live_via_youtube">En directo en YouTube · se reproduce en Editrove</string>
     <string name="live_fullscreen">Pantalla completa</string>
     <string name="live_open_youtube">Abrir en YouTube</string>

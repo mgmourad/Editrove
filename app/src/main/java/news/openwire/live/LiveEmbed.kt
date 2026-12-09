@@ -38,6 +38,14 @@ import news.openwire.ui.settings.findActivity
  * channel wants a quality picker and a volume slider, and reimplementing those over the frame
  * would be a great deal of surface for no gain.
  *
+ * Everything else that can come off the picture does. Subtitles are asked for in a language
+ * that has none and the caption module is unloaded outright — repeatedly, because a live
+ * bulletin can switch its own subtitles on halfway through. So are annotations. Related
+ * videos at the end and YouTube's branding are off by parameter. What cannot come off is
+ * YouTube's own furniture: the info cards a broadcaster attaches to its stream, and the
+ * notice YouTube puts under a publicly funded newsroom. Those belong to the player, and no
+ * embed is allowed to remove them.
+ *
  * `embed/live_stream?channel=` is YouTube's own address for "whatever this channel is
  * broadcasting now", so the catalogue carries the channel's id rather than a video's, and the
  * entry never goes stale between one bulletin and the next.
@@ -68,18 +76,32 @@ fun LiveEmbed(channelId: String, modifier: Modifier = Modifier, onUnavailable: (
                     <!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1">
                     <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head>
                     <body><iframe id="p" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen
-                    src="https://www.youtube-nocookie.com/embed/live_stream?channel=$channelId&autoplay=1&playsinline=1&rel=0&iv_load_policy=3&fs=0&modestbranding=1&enablejsapi=1"></iframe>
+                    src="https://www.youtube-nocookie.com/embed/live_stream?channel=$channelId&autoplay=1&playsinline=1&rel=0&iv_load_policy=3&fs=0&modestbranding=1&enablejsapi=1&cc_load_policy=0&cc_lang_pref=zz&hl=en&annotations=0"></iframe>
                     <script>
                     var started=false;
                     function send(o){var p=document.getElementById('p');p&&p.contentWindow.postMessage(JSON.stringify(o),'*')}
-                    document.getElementById('p').addEventListener('load',function(){
+                    function cmd(f,a){send({event:'command',func:f,args:a||[]})}
+                    // Nothing laid over the picture that Editrove can take off: the caption
+                    // module is unloaded once the player is up, and again afterwards, because
+                    // a live bulletin can switch its own subtitles on halfway through.
+                    function clean(){
                       send({event:'listening',id:1,channel:'widget'});
-                      setTimeout(function(){send({event:'listening',id:1,channel:'widget'})},800);
+                      cmd('unloadModule',['captions']);
+                      cmd('unloadModule',['cc']);
+                      cmd('unloadModule',['annotations_module']);
+                      cmd('setOption',['captions','track',{}]);
+                    }
+                    document.getElementById('p').addEventListener('load',function(){
+                      [0,300,1200,2500,5000,10000,20000].forEach(function(t){setTimeout(clean,t)});
                     });
                     window.addEventListener('message',function(e){try{
                       var d=JSON.parse(e.data);
                       if(d.event==='onError'){Editrove.nothingToPlay();return}
-                      if(d.event==='onReady'||(d.info&&typeof d.info.playerState==='number'&&d.info.playerState>=0))started=true;
+                      if(d.event==='onReady'){started=true;clean();return}
+                      if(d.info&&typeof d.info.playerState==='number'&&d.info.playerState>=0){
+                        if(!started)clean();
+                        started=true;
+                      }
                     }catch(x){}});
                     // Nothing on the air plays nothing and says nothing: after a fair wait with
                     // no player at all, that is an answer too.

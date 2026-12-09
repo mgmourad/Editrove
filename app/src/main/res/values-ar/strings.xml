@@ -399,6 +399,7 @@
     <string name="live_on_now">يُعرض الآن</string>
     <string name="live_now_playing">قيد التشغيل</string>
     <string name="live_stop">إيقاف</string>
+    <string name="live_paused">متوقّف</string>
     <string name="live_via_youtube">مباشر على يوتيوب · يُعرض داخل Editrove</string>
     <string name="live_fullscreen">ملء الشاشة</string>
     <string name="live_open_youtube">فتح في يوتيوب</string>

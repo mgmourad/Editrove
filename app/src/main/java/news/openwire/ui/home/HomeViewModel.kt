@@ -323,6 +323,17 @@ class HomeViewModel(
 
     fun closeSheet() { _sheetOpen.value = false }
 
+    /**
+     * Stories the reader already has that are about the same subject as [article] — from every
+     * topic loaded, not only the one it came from. No search: the feeds are in memory, with
+     * their pictures and their times, and a search could not have illustrated the answer.
+     */
+    fun relatedTo(article: Article): List<Article> {
+        val pool = _feeds.value.values.flatMap { (it as? FeedResult.Success)?.articles.orEmpty() }
+        if (pool.isEmpty()) return emptyList()
+        return news.openwire.domain.engine.RelatedStories.of(article, pool)
+    }
+
     fun toggleSaved(article: Article) = library.toggleSaved(article)
     fun toggleLiked(article: Article) = library.toggleLiked(article)
 
@@ -347,7 +358,17 @@ class HomeViewModel(
      * story routed by the paywall engine and opens it in the reader.
      * @return false when no URL could be found.
      */
-    fun openLink(text: String?, subject: String? = null, title: String? = null): Boolean {
+    /**
+     * A story opened from inside an open story — a related headline at the foot of the page.
+     * The surface the reader is already on is the surface it opens on: the pane swaps, the
+     * sheet swaps, the full page swaps. Nothing new is put over anything.
+     */
+    fun openFromReader(article: Article) { _selected.value = article }
+
+    /** The same, for a headline that is only a link (the thread under a story). */
+    fun openLinkFromReader(url: String, title: String?) = openLink(url, title = title, inPlace = true)
+
+    fun openLink(text: String?, subject: String? = null, title: String? = null, inPlace: Boolean = false): Boolean {
         val url = SharedUrl.extract(text, subject)
         if (url.isEmpty()) {
             _messages.trySend(tr(R.string.msg_not_a_link))
@@ -363,20 +384,21 @@ class HomeViewModel(
         )
         _linkDialog.value = false
         _settingsOpen.value = false
+        fun show(a: Article) = if (inPlace) openFromReader(a) else openArticle(a)
         if (news.openwire.domain.engine.GoogleNewsUrls.isGoogleNewsUrl(url)) {
             // A Google News wrapper: open it as soon as the publisher's own link is known.
-            openArticle(base.copy(source = "Google News"))
+            show(base.copy(source = "Google News"))
             viewModelScope.launch {
                 val real = runCatching { resolveLink(url) }.getOrNull() ?: return@launch
                 val d = registry.normalizeDomain(real)
-                openArticle(StrategyRouter.applyStrategy(registry, base.copy(
+                show(StrategyRouter.applyStrategy(registry, base.copy(
                     id = "link-${real.hashCode()}", originalUrl = real, domain = d,
                     source = registry.getRule(d).label?.takeIf { it.isNotBlank() } ?: d,
                 )))
             }
             return true
         }
-        openArticle(StrategyRouter.applyStrategy(registry, base))
+        show(StrategyRouter.applyStrategy(registry, base))
         return true
     }
 

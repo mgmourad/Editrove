@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -64,11 +66,10 @@ import news.openwire.ui.theme.rememberReduceMotion
  * What is on the air, anywhere in the app: a small pill in the bottom corner with the band's
  * glyph (TV or radio) and the station's name over a spectrum of its own.
  *
- * It does one thing. A tap takes the reader back to what is playing — the Live page, at the
+ * A tap on the pill itself takes the reader back to what is playing — the Live page, at the
  * top, on the right band — and the pill then goes, because the thing it was pointing at is on
- * the screen. It carried an ✕ as well, which made it a second set of controls for a stream
- * that already has them in the notification, on the lock screen and on its own page; a way
- * back that can also stop the stream is a way back you have to aim at.
+ * the screen. The ✕ at its end closes the stream from wherever they are, which is the one
+ * thing the way back cannot do for them.
  *
  * It is the only thing that says a stream is running once the reader has left that page, so it
  * follows them; it sits above the navigation pill and clear of the reader's back-to-top button
@@ -118,7 +119,7 @@ fun LiveNowPill(
             // Over the figure, under the name: the same wash every waveform carries.
             Box(Modifier.matchParentSize().waveScrim())
             Row(
-                Modifier.padding(start = 12.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
+                Modifier.padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -134,6 +135,16 @@ fun LiveNowPill(
                     Text(
                         n.title, style = sans(12.5.sp, FontWeight.SemiBold).copy(shadow = news.openwire.ui.home.WaveShadow), color = g.textPrimary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+                Box(
+                    Modifier.size(30.dp).clip(CircleShape).clickable { live.stop() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        Icons.Filled.Close, tr(R.string.cd_close_player),
+                        tint = g.textSecondary, modifier = Modifier.size(16.dp),
                     )
                 }
             }

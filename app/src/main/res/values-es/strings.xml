@@ -568,6 +568,13 @@
     <string name="reader_others_header">Misma noticia · %1$d medios</string>
     <string name="reader_others_open">Leer la nota completa en %1$s</string>
     <string name="reader_others_next">Siguiente: %1$s</string>
+    <string name="thread_outlets">La noticia en otros medios</string>
+    <string name="thread_related">Noticias relacionadas</string>
+    <string name="thread_updates">Evolución de la noticia</string>
+    <string name="thread_looking">Buscando más sobre esta noticia…</string>
+    <string name="thread_none">Nada más sobre esta noticia por ahora.</string>
+    <string name="thread_latest">Lo último</string>
+    <string name="thread_open">Abrir %1$s</string>
     <string name="presenter">Presentador</string>
     <string name="presenter_anchor">Presentador clásico</string>
     <string name="presenter_modern">Presentador moderno</string>

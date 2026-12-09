@@ -182,6 +182,10 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
             onToggleLiked = { vm.toggleLiked(it) },
             onTextScale = { vm.setTextScale(it) },
             loadPost = { app.container.xPosts.post(it) },
+            relatedTo = { vm.relatedTo(it) },
+            openStory = { vm.openFromReader(it) },
+            openLink = { url, title -> vm.openLinkFromReader(url, title) },
+            country = { app.container.settingsRepository.settings.value.edition.country },
         )
     }
 

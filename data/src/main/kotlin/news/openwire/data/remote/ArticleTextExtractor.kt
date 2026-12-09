@@ -101,6 +101,28 @@ enum class TextSource(val label: String) {
  *
  * The best complete result wins; otherwise the longest teaser is returned, marked partial.
  */
+/** One headline in a story's thread: where it ran, when, and a picture if the feed gave one. */
+data class StoryLink(
+    val title: String,
+    val url: String,
+    val outlet: String,
+    val domain: String?,
+    val publishedAt: Long?,
+    val imageUrl: String? = null,
+)
+
+/**
+ * What else there is to read around a story, from one search: the same story elsewhere, what
+ * has been filed since, and what is being written near it.
+ */
+data class StoryThread(
+    val outlets: List<StoryLink> = emptyList(),
+    val updates: List<StoryLink> = emptyList(),
+    val related: List<StoryLink> = emptyList(),
+) {
+    val isEmpty: Boolean get() = outlets.isEmpty() && updates.isEmpty() && related.isEmpty()
+}
+
 class ArticleTextExtractor(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
@@ -263,6 +285,84 @@ class ArticleTextExtractor(
     }
 
     private fun cleanTitle(title: String) = title.substringBeforeLast(" - ").substringBeforeLast(" | ").trim()
+
+    /** Threads already found, so re-opening a story costs nothing. */
+    private val threads = java.util.concurrent.ConcurrentHashMap<String, StoryThread>()
+
+    /**
+     * What else there is to read around a story: who else ran it, how it has moved since this
+     * report, and what else is being written near it.
+     *
+     * One search, three answers. Google News is asked about the headline's distinctive words
+     * once; what comes back is sorted into the three by two questions — is this the same story
+     * (the headline's own words, the same test the other-outlets reader uses), and is it newer
+     * than the report being read. Nothing is fetched beyond the search itself: these are
+     * headlines to glance down, not articles to open, and reading twelve pages to print twelve
+     * lines would cost the reader a minute for nothing.
+     */
+    suspend fun storyThread(
+        title: String,
+        originalUrl: String?,
+        publishedAt: Long?,
+        country: String = "US",
+        max: Int = 8,
+    ): StoryThread = withContext(Dispatchers.IO) {
+        val clean = cleanTitle(title)
+        if (clean.length < 12) return@withContext StoryThread()
+        threads[clean]?.let { return@withContext it }
+        val home = originalUrl?.let { news.openwire.domain.engine.FeedDiscovery.domainOf(it) }
+        val c = news.openwire.domain.engine.TopicRegistry.country(country)
+        val keywords = RX_WORDS.findAll(clean).map { it.value }
+            .filter { it.length >= 4 && it.lowercase() !in STOP_WORDS }.distinct().take(7).joinToString(" ")
+        val items = runCatching {
+            rss.fetchFeed(news.openwire.domain.engine.TopicRegistry.googleNewsSearchUrl("${keywords.ifBlank { clean }} when:14d", c)).items
+        }.getOrDefault(emptyList())
+        if (diagnostics) android.util.Log.i("EditroveReader", "story thread: ${items.size} results for '$keywords'")
+        val same = ArrayList<StoryLink>()
+        val near = ArrayList<StoryLink>()
+        for (item in items) {
+            if (item.link.isBlank() || item.title.isBlank()) continue
+            val domain = item.source?.let { news.openwire.domain.engine.FeedDiscovery.domainOf(it) }
+            // A post about a story is not a report of it: these arrive with the newsroom's name
+            // inside the headline and nowhere to go but a login wall.
+            if (domain != null && domain.removePrefix("www.") in SOCIAL) continue
+            val link = StoryLink(
+                title = cleanTitle(item.title),
+                url = item.link,
+                outlet = item.sourceName ?: domain ?: continue,
+                domain = domain,
+                publishedAt = news.openwire.domain.engine.NewsProcessor.parseDate(item.pubDate),
+                imageUrl = item.imageUrl,
+            )
+            if (aboutTitle(item.title, clean)) same += link else near += link
+        }
+        // A minute's grace: the same report syndicated elsewhere carries a stamp a few seconds
+        // either side of the original and is not an update to it.
+        val after = (publishedAt ?: 0L) + 60_000L
+        val thread = StoryThread(
+            // Who else ran this story: one line per newsroom, the one being read left out.
+            outlets = same.asSequence()
+                .filter { it.domain != null && it.domain != home }
+                .distinctBy { it.domain }
+                .sortedByDescending { it.publishedAt ?: 0L }
+                .take(max).toList(),
+            // How it has moved since: anything about it filed later, in the order it was filed,
+            // the newsroom being read included — a follow-up of its own is still an update.
+            updates = same.asSequence()
+                .filter { it.publishedAt != null && it.publishedAt > after }
+                .distinctBy { it.domain to it.title.lowercase() }
+                .sortedBy { it.publishedAt }
+                .take(max).toList(),
+            // Near it, but not it.
+            related = near.asSequence()
+                .filter { it.domain != null }
+                .distinctBy { it.title.lowercase() }
+                .sortedByDescending { it.publishedAt ?: 0L }
+                .take(max).toList(),
+        )
+        threads[clean] = thread
+        thread
+    }
 
     private fun match(c: ArticleContent, clean: String) = titleOverlap(c.title + " " + c.paragraphs.take(3).joinToString(" "), clean)
 
@@ -768,6 +868,12 @@ private val DATELINE = Regex("\\b[A-Z][A-Z .,'’-]{2,40}\\s*\\([^)]{2,40}\\)\\s
 private val ARTICLE_BODY = Regex("\"articleBody\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 private val SENTENCE = Regex("(?<=[.!?])\\s+(?=[A-Z\"“])")
 private val PARA_BREAK = Regex("\\n\\s*\\n|\\n")
+
+/** Platforms that carry stories without reporting them. */
+private val SOCIAL = setOf(
+    "facebook.com", "x.com", "twitter.com", "instagram.com", "threads.net", "reddit.com",
+    "bsky.app", "tiktok.com", "linkedin.com", "t.me", "medium.com",
+)
 
 private val RX_WORDS = Regex("\\p{L}+")
 /** Words too common to tell two stories apart. */

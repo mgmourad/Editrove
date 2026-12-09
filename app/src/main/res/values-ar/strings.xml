@@ -568,6 +568,13 @@
     <string name="reader_others_header">الخبر نفسه · %1$d وسائل</string>
     <string name="reader_others_open">اقرأ التقرير كاملاً على %1$s</string>
     <string name="reader_others_next">التالي: %1$s</string>
+    <string name="thread_outlets">الخبر في وسائل أخرى</string>
+    <string name="thread_related">أخبار ذات صلة</string>
+    <string name="thread_updates">تطورات الخبر</string>
+    <string name="thread_looking">نبحث عن المزيد حول هذا الخبر…</string>
+    <string name="thread_none">لا جديد حول هذا الخبر بعد.</string>
+    <string name="thread_latest">الأحدث</string>
+    <string name="thread_open">فتح %1$s</string>
     <string name="presenter">المذيع</string>
     <string name="presenter_anchor">مذيع تقليدي</string>
     <string name="presenter_modern">مقدّم عصري</string>

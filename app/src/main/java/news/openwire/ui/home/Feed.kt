@@ -265,7 +265,7 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
             Column(Modifier.fillMaxWidth()) {
                 if (!wide) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(14.dp))
                 }
                 // Today's nameplate is the Editrove logo: unfolded it spans two-thirds of the page,
                 // folded it sits centred at a fixed size.
@@ -287,7 +287,10 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        // The nameplate stands clear of the rule under it. A title sitting on its own rule
+        // reads as underlined rather than as a nameplate above a dateline, and at the smaller
+        // size the two had nothing between them at all.
+        Spacer(Modifier.height(20.dp))
         Box(Modifier.fillMaxWidth().height(3.dp).background(g.textPrimary))
         Spacer(Modifier.height(2.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))

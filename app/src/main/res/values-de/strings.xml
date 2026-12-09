@@ -568,6 +568,13 @@
     <string name="reader_others_header">Gleiche Meldung · %1$d Medien</string>
     <string name="reader_others_open">Den ganzen Bericht bei %1$s lesen</string>
     <string name="reader_others_next">Weiter: %1$s</string>
+    <string name="thread_outlets">Andere Medien zur Meldung</string>
+    <string name="thread_related">Verwandte Meldungen</string>
+    <string name="thread_updates">Entwicklung der Meldung</string>
+    <string name="thread_looking">Suche nach mehr zu dieser Meldung…</string>
+    <string name="thread_none">Noch nichts weiter zu dieser Meldung.</string>
+    <string name="thread_latest">Neuestes</string>
+    <string name="thread_open">%1$s öffnen</string>
     <string name="presenter">Moderation</string>
     <string name="presenter_anchor">Klassischer Sprecher</string>
     <string name="presenter_modern">Moderne Moderation</string>

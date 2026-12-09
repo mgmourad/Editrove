@@ -1,4 +1,7 @@
 Editrove 0.9.13
+• New: at the end of every story — Other Story Outlets (the same story elsewhere), Related Stories (what sits near it) and Story Updates (what has been filed since, down a line of time).
+• "Read from Other Outlets" now works on the unfolded newspaper page: it re-sets the page from the other newsroom's report.
+• The nameplate stands clear of the rule beneath it.
 • Turning a page no longer shows two pages at once: each sheet now carries the paper's own colour.
 • The broadsheet's tools — section, text size, love, share, save — move to the masthead bar, and the headline starts at the top of the page.
 • A photograph takes a second column only when it has the pixels to fill it. A sharp picture half the size beats a soft one twice it.
@@ -6,7 +9,7 @@ Editrove 0.9.13
 • The Newspaper nameplate is half the size, so the first story is above the fold. Discover and Audio News come down with it.
 • The Live page is in the Newspaper theme too, and unfolded it shows two channels to a row.
 • Starting a channel takes you up to the picture.
-• The now-playing pill sits in the corner, takes you back to what is playing, and then goes.
+• The now-playing pill sits in the corner and takes you back to what is playing.
 • A gold rule round the live pill and the two mini players, so a frosted pill reads over anything.
 • Play and pause on the Picture-in-Picture tile, beside the headphones button.
 • New sounds for topic alerts, breaking news and the Headlines Brief.

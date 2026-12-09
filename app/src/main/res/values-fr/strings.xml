@@ -568,6 +568,13 @@
     <string name="reader_others_header">Même sujet · %1$d médias</string>
     <string name="reader_others_open">Lire l’article complet sur %1$s</string>
     <string name="reader_others_next">Suivant : %1$s</string>
+    <string name="thread_outlets">Le sujet dans d\'autres médias</string>
+    <string name="thread_related">Sujets liés</string>
+    <string name="thread_updates">Évolution du sujet</string>
+    <string name="thread_looking">Recherche d’autres éléments sur ce sujet…</string>
+    <string name="thread_none">Rien de plus sur ce sujet pour l’instant.</string>
+    <string name="thread_latest">Le plus récent</string>
+    <string name="thread_open">Ouvrir %1$s</string>
     <string name="presenter">Présentateur</string>
     <string name="presenter_anchor">Présentateur classique</string>
     <string name="presenter_modern">Présentateur moderne</string>

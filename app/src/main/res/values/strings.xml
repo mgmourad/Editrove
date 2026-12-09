@@ -570,6 +570,13 @@
     <string name="reader_others_header">Same story · %1$d outlets</string>
     <string name="reader_others_open">Read the full report at %1$s</string>
     <string name="reader_others_next">Next: %1$s</string>
+    <string name="thread_outlets">Other Story Outlets</string>
+    <string name="thread_related">Related Stories</string>
+    <string name="thread_updates">Story Updates</string>
+    <string name="thread_looking">Looking for more on this story…</string>
+    <string name="thread_none">Nothing more on this story yet.</string>
+    <string name="thread_latest">Latest</string>
+    <string name="thread_open">Open %1$s</string>
     <string name="presenter">Presenter</string>
     <string name="presenter_anchor">Traditional Anchor</string>
     <string name="presenter_modern">Modern Presenter</string>

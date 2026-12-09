@@ -44,8 +44,8 @@ object HeadlineBrief {
      * with for as long as it exists — Android will not let an app change it afterwards — so a
      * new tone means a new channel and the old one deleted.
      */
-    const val CHANNEL = "headline_brief_v2"
-    private val OLD_CHANNELS = listOf("headline_brief_v1")
+    const val CHANNEL = "headline_brief_v3"
+    private val OLD_CHANNELS = listOf("headline_brief_v1", "headline_brief_v2")
     private const val ACTION = "news.editrove.HEADLINE_BRIEF"
     private const val EXTRA_SLOT = "slot"
     private const val NOTIFICATION_ID = 4500
@@ -61,6 +61,9 @@ object HeadlineBrief {
 
     /** (Re)books every delivery that is on, and cancels the rest. */
     fun schedule(context: Context, prefs: HeadlineBriefPrefs) {
+        // Here as well as at the post, so a new tone reaches the phone when the app next runs
+        // rather than waiting for the first brief of the day to be sent with the old channel.
+        ensureChannel(context)
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         for (slot in prefs.slots) {
             val pi = alarmIntent(context, slot.index)
@@ -107,7 +110,7 @@ object HeadlineBrief {
                 // The brief's own sting, not the bell the topic alerts use: a digest that
                 // arrives on a schedule should not sound like a story breaking.
                 setSound(
-                    news.openwire.notifications.Notifier.sound(context, R.raw.brief_notice_sting),
+                    news.openwire.notifications.Notifier.sound(context, R.raw.brief_headlines),
                     news.openwire.notifications.Notifier.SOUND_ATTRS,
                 )
             },

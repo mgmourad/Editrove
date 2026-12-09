@@ -92,6 +92,21 @@ fun Modifier.glassSurface(
         .border(1.dp, rim, shape)
 }
 
+/**
+ * The gold rule that marks a floating player.
+ *
+ * The pills that float over a page — what is on the air, the briefing, the story being read
+ * aloud — are frosted, and a frosted pill takes its colour from whatever happens to be behind
+ * it. Over a photograph it all but disappears. A thin gold rule is the one edge that reads on
+ * newsprint, on obsidian and on a picture alike, and it says these three belong together:
+ * each of them is something playing, waiting to be come back to.
+ */
+@Composable
+fun Modifier.goldRim(shape: Shape = PillShape, width: Dp = 1.5.dp): Modifier {
+    val gold = if (Glass.isDark) Amber400 else Color(0xFFA9761B)
+    return this.border(width, gold, shape)
+}
+
 /** Spring press scale — `.liquid-card:active { transform: scale(0.985) }`. */
 @Composable
 fun Modifier.pressScale(interactionSource: MutableInteractionSource, pressed: Float = 0.985f): Modifier {

@@ -245,29 +245,33 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
             // Unfolded: the nameplate spans the page like a front page's title, with no rule above it.
             // Folded: a ruled nameplate at a fixed size.
             val wide = maxWidth >= 600.dp
-            val base = serif(46.sp, FontWeight.Black, lineHeight = 48.sp, tracking = (-0.02).em).let { if (title == WORDMARK) wordmark(it, 800) else it }
+            // Half the size it was. A nameplate across two thirds of an unfolded page is a
+            // front page's title; on a page you also scroll it is a billboard, and the first
+            // story sits below the fold before it has begun. At half, the paper still says its
+            // name first and the news starts on the screen it is read on.
+            val base = serif(23.sp, FontWeight.Black, lineHeight = 24.sp, tracking = (-0.02).em).let { if (title == WORDMARK) wordmark(it, 800) else it }
             // The size every page name takes is set by the wordmark in its own font.
-            val markBase = wordmark(serif(46.sp, FontWeight.Black, lineHeight = 48.sp, tracking = (-0.02).em), 800)
+            val markBase = wordmark(serif(23.sp, FontWeight.Black, lineHeight = 24.sp, tracking = (-0.02).em), 800)
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val density = androidx.compose.ui.platform.LocalDensity.current
-            val style = if (!wide) (if (title.length > 9) base.copy(fontSize = 38.sp, lineHeight = 42.sp) else base) else {
+            val style = if (!wide) (if (title.length > 9) base.copy(fontSize = 19.sp, lineHeight = 21.sp) else base) else {
                 // Every page's name at the size "Editrove" takes, smaller only when a longer name wouldn't fit.
                 val w = remember(maxWidth) { measurer.measure(WORDMARK, markBase.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
                 val tw = remember(maxWidth, AppFonts.primary, title) { measurer.measure(title, base.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
                 val px = with(density) { maxWidth.toPx() }
-                val k = minOf(px * 0.62f / w, px * 0.95f / tw)
+                val k = minOf(px * 0.31f / w, px * 0.475f / tw)
                 base.copy(fontSize = base.fontSize * k, lineHeight = base.fontSize * k * 1.02f)
             }
             Column(Modifier.fillMaxWidth()) {
                 if (!wide) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(14.dp))
                 }
                 // Today's nameplate is the Editrove logo: unfolded it spans two-thirds of the page,
                 // folded it sits centred at a fixed size.
                 if (title == WORDMARK) BrandLogo(
                     Modifier.align(Alignment.CenterHorizontally).padding(vertical = 2.dp)
-                        .then(if (wide) Modifier.fillMaxWidth(0.62f).heightIn(max = 150.dp) else Modifier.height(64.dp))
+                        .then(if (wide) Modifier.fillMaxWidth(0.31f).heightIn(max = 75.dp) else Modifier.height(32.dp))
                         // The opening flies its wordmark to this nameplate. Without this the
                         // Newspaper theme reported no nameplate at all, and the figure had
                         // nowhere to land: it stayed in the middle of the screen and faded.
@@ -283,7 +287,10 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        // The nameplate stands clear of the rule under it. A title sitting on its own rule
+        // reads as underlined rather than as a nameplate above a dateline, and at the smaller
+        // size the two had nothing between them at all.
+        Spacer(Modifier.height(20.dp))
         Box(Modifier.fillMaxWidth().height(3.dp).background(g.textPrimary))
         Spacer(Modifier.height(2.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))

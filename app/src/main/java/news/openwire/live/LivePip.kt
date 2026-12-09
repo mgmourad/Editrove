@@ -51,6 +51,13 @@ fun LivePipContent(live: LiveController, modifier: Modifier = Modifier) {
     val player by live.player.collectAsState()
     val n = now
     Box(modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        // A YouTube channel is not in the controller — it is a frame, and the frame goes with
+        // the page. In the tile it is built again: the picture carries on in the window, which
+        // is what the reader asked for by leaving with it playing.
+        embeddedChannel?.youtubeId?.takeIf { n == null }?.let { id ->
+            LiveEmbedHost(id, Modifier.fillMaxSize())
+            return@Box
+        }
         if (n == null) return@Box
         if (n.isVideo && player != null) {
             AndroidView(
@@ -92,30 +99,74 @@ fun LivePipContent(live: LiveController, modifier: Modifier = Modifier) {
 /** Sent by the tile's "Keep Listening" button: put the window away, leave the sound on. */
 const val ACTION_PIP_BACKGROUND = "news.openwire.action.PIP_BACKGROUND"
 
+/** Sent by the tile's play/pause button: hold the stream, or take it up again. */
+const val ACTION_PIP_TOGGLE = "news.openwire.action.PIP_TOGGLE"
+
 /**
  * The window shape for a stream: 16:9 for a picture, square for radio (which has none). Android
  * only accepts ratios between about 0.42 and 2.39, and both of these sit well inside that.
  *
- * The tile carries one button, a pair of headphones: it closes the window without closing the
- * stream, which is what most people want from a radio station and from a bulletin they are only
- * half-watching. Closing the tile with the system's own ✕ does the same; the button is there
- * because that is not obvious.
+ * The tile carries two buttons. Play/pause first, because a small window with a picture in it
+ * and no way to stop it is the one thing a tile is asked for and the notification shade is a
+ * long way to go for it. Then a pair of headphones: it closes the window without closing the
+ * stream, which is what most people want from a radio station and from a bulletin they are
+ * only half-watching. Closing the tile with the system's own ✕ does the same; the button is
+ * there because that is not obvious.
+ *
+ * [playing] draws the first button as a pause or a play bar, so the caller must set the params
+ * again whenever the stream stops or starts.
  */
-fun livePipParams(context: android.content.Context, isVideo: Boolean): PictureInPictureParams? {
+fun livePipParams(
+    context: android.content.Context,
+    isVideo: Boolean,
+    playing: Boolean,
+    /** A channel in a frame: no controller, so none of the tile's buttons would do anything. */
+    embedded: Boolean = false,
+): PictureInPictureParams? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
     val b = PictureInPictureParams.Builder()
         .setAspectRatio(if (isVideo) Rational(16, 9) else Rational(1, 1))
+    // A channel in a frame has no controller, but it does have a player: the one button that
+    // means anything on its tile is hold-and-let-go, and the frame answers it through the
+    // same bridge the page uses.
+    if (embedded) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val hold = tr(if (playing) R.string.action_pause else R.string.live_play)
+            b.setActions(
+                listOf(
+                    android.app.RemoteAction(
+                        android.graphics.drawable.Icon.createWithResource(
+                            context, if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play,
+                        ),
+                        hold, hold,
+                        android.app.PendingIntent.getBroadcast(
+                            context, 4703,
+                            android.content.Intent(ACTION_PIP_TOGGLE).setPackage(context.packageName),
+                            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+                        ),
+                    ),
+                ),
+            )
+        }
+        return b.build()
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-        val intent = android.content.Intent(ACTION_PIP_BACKGROUND).setPackage(context.packageName)
-        val pending = android.app.PendingIntent.getBroadcast(
-            context, 4701, intent,
+        fun broadcast(action: String, code: Int) = android.app.PendingIntent.getBroadcast(
+            context, code, android.content.Intent(action).setPackage(context.packageName),
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val hold = tr(if (playing) R.string.action_pause else R.string.live_play)
         b.setActions(
             listOf(
                 android.app.RemoteAction(
+                    android.graphics.drawable.Icon.createWithResource(
+                        context, if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play,
+                    ),
+                    hold, hold, broadcast(ACTION_PIP_TOGGLE, 4702),
+                ),
+                android.app.RemoteAction(
                     android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_pip_background),
-                    tr(R.string.pip_background), tr(R.string.pip_background_hint), pending,
+                    tr(R.string.pip_background), tr(R.string.pip_background_hint), broadcast(ACTION_PIP_BACKGROUND, 4701),
                 ),
             ),
         )

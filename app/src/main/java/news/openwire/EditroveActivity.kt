@@ -141,6 +141,29 @@ class EditroveActivity : ComponentActivity() {
             this, pipBackground, android.content.IntentFilter(news.openwire.live.ACTION_PIP_BACKGROUND),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, pipToggle, android.content.IntentFilter(news.openwire.live.ACTION_PIP_TOGGLE),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        // The tile's play/pause button has to say which it is, so the window's buttons are set
+        // again every time the stream stops or starts while the tile is up.
+        lifecycleScope.launch {
+            container.live.now.collect { now ->
+                if (!inPip.value || now == null) return@collect
+                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return@collect
+                news.openwire.live.livePipParams(this@EditroveActivity, now.isVideo, now.playing)
+                    ?.let { runCatching { setPictureInPictureParams(it) } }
+            }
+        }
+        // And the same for a channel in a frame, which has no controller to collect from.
+        lifecycleScope.launch {
+            androidx.compose.runtime.snapshotFlow { news.openwire.live.LiveEmbedState.playing }.collect { on ->
+                if (!inPip.value || news.openwire.live.LiveEmbedState.channelId == null) return@collect
+                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return@collect
+                news.openwire.live.livePipParams(this@EditroveActivity, isVideo = true, playing = on, embedded = true)
+                    ?.let { runCatching { setPictureInPictureParams(it) } }
+            }
+        }
         // A language picked in the phone's own per-app setting becomes Editrove's too.
         news.openwire.i18n.AppLocale.systemChoice(this)?.let { sys ->
             if (sys != container.settingsRepository.settings.value.language) container.settingsRepository.update { it.copy(language = sys) }
@@ -350,9 +373,13 @@ class EditroveActivity : ComponentActivity() {
         super.onUserLeaveHint()
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return
         if (isInPictureInPictureMode || isChangingConfigurations) return
-        val now = container.live.now.value ?: return
-        if (!now.playing) return
-        val params = news.openwire.live.livePipParams(this, now.isVideo) ?: return
+        val now = container.live.now.value
+        val embedded = news.openwire.live.LiveEmbedState.channelId != null
+        if (now == null && !embedded) return
+        if (now != null && !now.playing) return
+        val params = news.openwire.live.livePipParams(
+            this, isVideo = now?.isVideo ?: true, playing = now?.playing ?: true, embedded = now == null,
+        ) ?: return
         runCatching { enterPictureInPictureMode(params) }
     }
 
@@ -370,9 +397,25 @@ class EditroveActivity : ComponentActivity() {
         }
     }
 
+    /** The tile's play/pause button: hold the stream where it is, or take it up again. */
+    private val pipToggle = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            if (intent?.action != news.openwire.live.ACTION_PIP_TOGGLE) return
+            if (container.live.now.value != null) container.live.toggle() else news.openwire.live.LiveEmbedState.toggle()
+        }
+    }
+
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip.value = isInPictureInPictureMode
+        // Out of the tile and back into the app: to what was in the tile. The app may have
+        // been left on another page entirely, and landing there with the picture gone is not
+        // what the reader asked for by tapping the expand button.
+        if (!isInPictureInPictureMode &&
+            (news.openwire.live.LiveEmbedState.channelId != null || container.live.now.value != null)
+        ) {
+            news.openwire.live.LiveFocus.wanted = true
+        }
         // Closing the tile is not a reason to stop the stream: Editrove plays on in the background
         // either way, with its controls in the notification, as radio already did.
     }
@@ -384,6 +427,12 @@ class EditroveActivity : ComponentActivity() {
      */
     override fun onStop() {
         super.onStop()
+        // A channel playing in a frame has nothing holding it: left running out of sight it
+        // would be a news channel talking from inside a closed app, with no way to reach it.
+        // In the Picture-in-Picture tile it is still on screen, so it stays.
+        if (!isChangingConfigurations && !(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && isInPictureInPictureMode)) {
+            news.openwire.live.LiveEmbedState.clear()
+        }
         if (isChangingConfigurations) return
         val choice = news.openwire.ui.theme.AppIcon.of(container.appearanceStore.appIcon.value)
         val app = applicationContext
@@ -420,6 +469,7 @@ class EditroveActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(pipBackground) }
+        runCatching { unregisterReceiver(pipToggle) }
         super.onDestroy()
     }
 

@@ -25,6 +25,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
@@ -127,6 +128,14 @@ class ReaderActions(
     val onTextScale: (Float) -> Unit = {},
     /** Reads a post the story embeds (X, through its official oEmbed). */
     val loadPost: suspend (String) -> news.openwire.domain.opinion.SocialPost? = { null },
+    /** Stories the reader already has that are about the same subject as this one. */
+    val relatedTo: (Article) -> List<Article> = { emptyList() },
+    /** Opens a story from inside the reader, on whatever surface the reader is already on. */
+    val openStory: (Article) -> Unit = {},
+    /** The same for a headline that is only a link, a name and a newsroom. */
+    val openLink: (String, String, String, String?) -> Unit = { _, _, _, _ -> },
+    /** The reader's edition, for searches that are answered country by country. */
+    val country: () -> String = { "US" },
 )
 
 /** The reader's text size (1 = normal), from the settings. */
@@ -189,44 +198,20 @@ fun ReaderPane(
         } else {
             val scroll = rememberScrollState()
             var summaryBottom by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
-            // Newspaper, with room: the story is set in columns and the page runs sideways,
-            // the way a broadsheet is read — turned across, not scrolled down.
-            if (asPaper) {
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val pad = 22.dp
-                    val colHeight = maxHeight - pad * 2
-                    // Columns of about three hundred points: narrow enough that the eye drops
-                    // to the next line without hunting for it, which is why a paper sets them.
-                    val colWidth = 300.dp
-                    val across = rememberScrollState()
-                    androidx.compose.foundation.layout.Row(
-                        Modifier.fillMaxSize().background(Glass.canvas)
-                            .horizontalScroll(across),
-                    ) {
-                        Box(
-                            Modifier.fillMaxHeight().background(Glass.canvas)
-                                .padding(horizontal = 24.dp, vertical = pad),
-                        ) {
-                            ArticleBody(
-                                a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions,
-                                onSummaryBottom = { summaryBottom = it },
-                                paperColumns = 2, paperColumnWidth = colWidth, paperColumnHeight = colHeight,
-                                asPaper = true,
-                            )
-                        }
-                    }
-                }
-            } else {
-            Box(Modifier.fillMaxSize()) {
+            // Beside the feed the story is read down, not across, in either theme. A pane is
+            // half a screen wide: columns of type set in it come out two or three at a time,
+            // so the page has to be dragged sideways every few seconds to read a paragraph —
+            // the broadsheet is for the whole screen, where a page's worth is actually on it.
+            // Newspaper still sets the story as a paper sets one; only the direction changes.
+            Box(Modifier.fillMaxSize().then(if (asPaper) Modifier.background(Glass.canvas) else Modifier)) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scroll)
                         .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = TO_TOP_CLEARANCE),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it })
+                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it }, asPaper = asPaper)
                 }
                 BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
-            }
             }
         }
     }
@@ -259,8 +244,14 @@ fun ReaderSheet(
     // The page colour, not a ground of its own: in the Newspaper theme the whole app is
     // already a leaf, and a second one inside it drew a second edge down each side.
     val ground = if (paper) g.canvas else g.deviceBg
+    // A story opened from the foot of another one is a new page, not new words under the old
+    // page's scroll: the reader was halfway down an article and the next arrived already
+    // halfway read. The page goes back to the top and the new one arrives over it.
+    LaunchedEffect(article.id) { scroll.scrollTo(0) }
     val body: @Composable () -> Unit = {
-        ArticleBody(article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, asPaper = paper)
+        ArticleStory(article) { a ->
+            ArticleBody(a, category, showMetaBar = false, saved = saved, liked = liked, actions = actions, onLoading = { loading = it }, onSummaryBottom = { summaryBottom = it }, asPaper = paper)
+        }
     }
     Box(Modifier.fillMaxSize().background(ground)) {
         // Scrolling body is the blur source; the top bar floats over it as frosted glass.
@@ -311,6 +302,30 @@ fun ReaderSheet(
         }
         BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 20.dp, bottom = 24.dp))
     }
+}
+
+/**
+ * One story at a time in a reading surface that stays put.
+ *
+ * The cover sheet and the full page are opened once and then keep whatever story is selected,
+ * which was fine while the only way to change it was to close and open again. A headline at
+ * the foot of a story changes it without that, and the page then read as the words swapping
+ * underneath — same scroll, no beat, nothing to say a different article had arrived. This is
+ * the beat: the new page comes in over the old, which is the same thing the detail pane does
+ * beside the feed.
+ */
+@Composable
+private fun ArticleStory(article: Article, content: @Composable (Article) -> Unit) {
+    AnimatedContent(
+        targetState = article,
+        contentKey = { it.id },
+        transitionSpec = {
+            (fadeIn(springTween(320)) + slideInHorizontally(springTween(420)) { it / 7 })
+                .togetherWith(fadeOut(tween(130)))
+                .using(androidx.compose.animation.SizeTransform(clip = false))
+        },
+        label = "readerStory",
+    ) { a -> content(a) }
 }
 
 /**
@@ -437,9 +452,24 @@ internal fun ArticleBody(
     }
     LaunchedEffect(others) { if (others == OthersState.Empty && useOthers) { useOthers = false; noOthers = true } }
     val openOthers = { othersRequested = true; useOthers = true; noOthers = false }
+    // Which of the other newsrooms' reports the page is set from, once the reader asks.
+    var otherPick by remember(article.id) { androidx.compose.runtime.mutableIntStateOf(0) }
+    val reports = (others as? OthersState.Ready)?.reports.orEmpty()
+    LaunchedEffect(reports.size) { if (otherPick >= reports.size) otherPick = 0 }
     // After a while, offer a way out (the article keeps loading meanwhile, and appears if it arrives).
     var slow by remember(article.id, attempt) { mutableStateOf(false) }
     LaunchedEffect(article.id, attempt) { kotlinx.coroutines.delay(SLOW_ARTICLE_MS); slow = true }
+    // What else there is around this story: who else ran it, what has been filed since, what
+    // sits near it. One search, after the article itself is in hand — the page the reader
+    // asked for is never made to wait behind it.
+    val bodyIn = state !is BodyState.Loading
+    val thread by produceState<news.openwire.data.remote.StoryThread?>(null, article.id, bodyIn) {
+        if (!bodyIn) return@produceState
+        value = runCatching {
+            actions.extractor.storyThread(article.title, article.originalUrl ?: article.targetUrl, article.publishedAt, actions.country())
+        }.getOrNull() ?: news.openwire.data.remote.StoryThread()
+    }
+    val nearby = remember(article.id, bodyIn) { actions.relatedTo(article) }
     // A photo the reader found is remembered, so the story's card shows it next time.
     val images = LocalImageResolver.current
     LaunchedEffect(state) { (state as? BodyState.Loaded)?.content?.imageUrl?.let { images?.remember(article.originalUrl, it) } }
@@ -469,12 +499,22 @@ internal fun ArticleBody(
     // How this story is unlocked, if it is: wanted by the furniture, the body and the tail.
     val service = remember(article.id) { actions.router.serviceFor(article) }
     val paper = news.openwire.ui.theme.UiStyle.newspaper
+    // How wide the reading measure actually is. Set in columns the page never measures itself
+    // — the column's width is given, not discovered — and without this the byline thought it
+    // had a full page and crushed the reading time into a box four characters wide.
+    val measure = if (paperColumns > 1) paperColumnWidth.value.toInt() else columnWidthDp
+    // Set in columns, "read from other outlets" cannot show a view of its own: the broadsheet
+    // has no body section to replace — its type is measured into the page from the content it
+    // is given. So the page is simply re-set from the other newsroom's report, which is what
+    // the request actually asks for. Everywhere else the tabbed view below still answers it.
+    val columnsFromOthers = paperColumns > 1 && useOthers
+    val shownContent = if (columnsFromOthers) reports.getOrNull(otherPick) else content
     // The page in three pieces. Set down a column they follow one another, as they always
     // have; set in columns the middle piece is not stacked at all but measured into them,
     // so the same furniture and the same tail serve both and neither is written twice.
     val furniture: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {
         // Editrove: the story's main photo leads the page (the card's photo grows into it).
-        if (showFeatureImage && !paper) HeroPhoto(article, content, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 24.dp, captionGap = 20.dp)
+        if (showFeatureImage && !paper) HeroPhoto(article, shownContent, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 24.dp, captionGap = 20.dp)
         if (showMetaBar) {
             Row(
                 Modifier.fillMaxWidth().padding(bottom = 12.dp).cascadeIn(0, settled)
@@ -508,6 +548,15 @@ internal fun ArticleBody(
             Spacer(Modifier.height(20.dp))
         }
 
+        // Set from another newsroom: whose report this is, and the way to the others.
+        if (columnsFromOthers) {
+            OtherOutletsStrip(
+                reports = reports, selected = otherPick, onSelect = { otherPick = it },
+                loading = others == OthersState.Idle || others == OthersState.Loading,
+                empty = others == OthersState.Empty,
+            )
+        }
+
         // Reader-service pill: tells you how this story is unlocked and opens that page.
         Row(Modifier.fillMaxWidth().cascadeIn(1, settled), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.layout.FlowRow(
@@ -536,7 +585,7 @@ internal fun ArticleBody(
 
         // Editorial serif headline
         SettingHeadline(
-            article.title.ifBlank { content?.title?.takeIf { it.isNotBlank() } ?: article.source ?: article.domain ?: tr(R.string.reader_article) },
+            article.title.ifBlank { shownContent?.title?.takeIf { it.isNotBlank() } ?: article.source ?: article.domain ?: tr(R.string.reader_article) },
             start = settled, size = 28.sp, lineHeight = 32.sp, color = g.textPrimary, modifier = Modifier.fillMaxWidth().cascadeIn(2, settled),
         )
         Spacer(Modifier.height(12.dp))
@@ -548,7 +597,7 @@ internal fun ArticleBody(
         }
 
         // Deck / standfirst — the publisher's own description, when we have it
-        content?.description?.let {
+        shownContent?.description?.let {
             Text(it, style = sans(15.sp, lineHeight = 24.sp).reading(), color = g.textPrimary.copy(alpha = 0.75f), modifier = Modifier.fillMaxWidth().cascadeIn(4, settled))
             Spacer(Modifier.height(20.dp))
         }
@@ -558,7 +607,7 @@ internal fun ArticleBody(
         // above, before the headline. In columns it is neither: it spans the head of the
         // first two columns of text, and the page draws it there.
         if (showFeatureImage && paper && paperColumns <= 1) {
-            HeroPhoto(article, content, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 0.dp, captionGap = 20.dp)
+            HeroPhoto(article, shownContent, loading = state is BodyState.Loading, aspect = 16f / 9f, radius = 0.dp, captionGap = 20.dp)
         }
 
         // Byline (on a narrow screen, the other-outlets pill sits just under the source instead).
@@ -566,7 +615,6 @@ internal fun ArticleBody(
         // Set in columns the page never measures itself — the column's width is given, not
         // discovered — and without this the byline thought it had a full page and crushed the
         // reading time into a box four characters wide.
-        val measure = if (paperColumns > 1) paperColumnWidth.value.toInt() else columnWidthDp
         val narrowByline = measure in 1..559
         Row(Modifier.fillMaxWidth().padding(bottom = if (narrowByline) 10.dp else 20.dp).cascadeIn(5, settled), verticalAlignment = Alignment.CenterVertically) {
             SourceRing(start = settled, size = 36.dp) { SourceLogo(article.domain, article.source, size = 22.dp) }
@@ -576,11 +624,11 @@ internal fun ArticleBody(
             )
             Column(Modifier.weight(1f).graphicsLayer { alpha = nameIn }) {
                 Text(
-                    content?.author ?: article.source ?: article.domain ?: "",
+                    shownContent?.author ?: article.source ?: article.domain ?: "",
                     style = sans(12.sp, FontWeight.SemiBold), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (content?.author != null) (article.source ?: article.domain ?: "") else (article.domain ?: ""),
+                    if (shownContent?.author != null) (article.source ?: article.domain ?: "") else (article.domain ?: ""),
                     style = sans(11.sp), color = g.textPrimary.copy(alpha = 0.6f), maxLines = 1,
                 )
             }
@@ -593,7 +641,7 @@ internal fun ArticleBody(
                 Modifier.clip(PillShape).background(g.chipFill.copy(alpha = g.chipFill.alpha / 2))
                     .border(1.dp, g.hairline, PillShape).padding(horizontal = 10.dp, vertical = 4.dp),
             ) {
-                CountUp(content?.readMinutes) { m ->
+                CountUp(shownContent?.readMinutes) { m ->
                     Text(
                         m?.let { tr(R.string.reader_minutes, it) } ?: tr(R.string.reader_minutes_unknown),
                         style = mono(11.sp, tracking = 0.sp), color = g.textPrimary.copy(alpha = 0.6f),
@@ -717,10 +765,20 @@ internal fun ArticleBody(
                 Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = g.accentSoft, modifier = Modifier.size(16.dp))
             }
         }
+        // And under it, what else there is to read around this story.
+        StoryThreadSections(
+            thread = thread,
+            related = nearby,
+            loading = thread == null,
+            onOpenArticle = actions.openStory,
+            onOpenLink = { url, headline, outlet, domain -> actions.openLink(url, headline, outlet, domain) },
+            findImage = { link -> actions.extractor.storyImage(link) },
+            narrow = paperColumns > 1 || measure in 1..559,
+        )
     }
     if (paperColumns > 1) {
         PaperStory(
-            article = article, content = content, loading = state is BodyState.Loading,
+            article = article, content = shownContent, loading = state is BodyState.Loading && !columnsFromOthers,
             showFeatureImage = showFeatureImage,
             columnWidth = paperColumnWidth, columnHeight = paperColumnHeight,
             furniture = furniture, tail = tailSection,
@@ -967,6 +1025,83 @@ private fun OtherOutletsPill(showing: Boolean, original: String, onClick: () -> 
     }
 }
 
+/**
+ * On a broadsheet, the strip that says whose report the page is now set from — and lets the
+ * reader move between them. The tabbed view the single-column reader uses has nowhere to go
+ * here: the page is columns of type, so the outlet is a line above them and the switch is a
+ * row of marks, which is how a paper credits a wire story in any case.
+ */
+@Composable
+private fun OtherOutletsStrip(
+    reports: List<news.openwire.data.remote.ArticleContent>,
+    selected: Int,
+    onSelect: (Int) -> Unit,
+    loading: Boolean,
+    empty: Boolean,
+) {
+    val g = Glass
+    val gold = if (g.deviceBg.luminance() < 0.5f) GOLD_ON_DARK else GOLD_ON_LIGHT
+    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+        when {
+            loading -> {
+                SweepBar()
+                Text(
+                    tr(R.string.reader_other_loading), style = mono(10.sp, tracking = 0.06.em),
+                    color = g.textSecondary, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            empty || reports.isEmpty() -> Text(
+                tr(R.string.reader_other_none), style = sans(13.sp, lineHeight = 20.sp), color = g.textSecondary,
+            )
+            else -> {
+                val now = reports.getOrNull(selected)
+                Text(
+                    tr(R.string.reader_others_header, reports.size).uppercase(),
+                    style = mono(9.5.sp, FontWeight.SemiBold, 0.14.em), color = gold,
+                )
+                Spacer(Modifier.height(8.dp))
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    reports.forEachIndexed { i, r ->
+                        val on = i == selected
+                        val domain = r.viaUrl?.let { news.openwire.domain.engine.FeedDiscovery.domainOf(it) }
+                        Row(
+                            Modifier.clip(PillShape)
+                                .background(if (on) gold.copy(alpha = 0.22f) else Color.Transparent)
+                                .border(1.dp, if (on) gold.copy(alpha = 0.55f) else g.hairline, PillShape)
+                                .semantics { this.selected = on; role = androidx.compose.ui.semantics.Role.Tab }
+                                .clickable { onSelect(i) }
+                                .padding(start = 5.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                Modifier.size(17.dp).clip(CircleShape).background(Color.White),
+                                contentAlignment = Alignment.Center,
+                            ) { SourceLogo(domain, r.viaName, size = 13.dp) }
+                            Spacer(Modifier.width(5.dp))
+                            Text(
+                                r.viaName ?: domain.orEmpty(),
+                                style = mono(9.sp, if (on) FontWeight.Bold else FontWeight.Medium, 0.06.em),
+                                color = if (on) g.textPrimary else g.textSecondary, maxLines = 1,
+                            )
+                        }
+                    }
+                }
+                now?.viaName?.let {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        tr(R.string.reader_text_via, it), style = mono(9.sp, tracking = 0.06.em),
+                        color = g.textPrimary.copy(alpha = 0.55f),
+                    )
+                }
+            }
+        }
+    }
+}
+
 private val GOLD_ON_DARK = Color(0xFFF5C451)
 private val GOLD_ON_LIGHT = Color(0xFF9A6A00)
 
@@ -1199,14 +1334,8 @@ internal fun HeroPhoto(
 ) {
     val g = Glass
     val feed = article.imageUrl?.takeIf { it.startsWith("http") }
-    val page = content?.imageUrl?.takeIf { it.startsWith("http") }
     val upgraded = remember(feed) { feed?.let { news.openwire.domain.engine.ImageExtractor.highRes(it) } }
-    val full = when {
-        upgraded != null && upgraded != feed -> upgraded // a known large size of the same photo
-        page != null -> news.openwire.domain.engine.ImageExtractor.highRes(page) ?: page
-        loading && feed != null -> null // wait for the page's photo; the thumbnail develops meanwhile
-        else -> feed
-    }
+    val full = heroSource(article, content, loading)
     Box(
         modifier.fillMaxWidth().aspectRatio(aspect)
             .sharedArticleImage(article.id, hasImage = feed != null, cornerRadius = radius)
@@ -1245,6 +1374,49 @@ internal fun HeroPhoto(
 }
 
 /**
+ * The photograph a reading page will actually show, at the largest size known of it: the
+ * publisher's own picture where the page gave one, otherwise the card's, upgraded to a bigger
+ * size of the same image where the address says one exists.
+ */
+internal fun heroSource(
+    article: Article,
+    content: news.openwire.data.remote.ArticleContent?,
+    loading: Boolean,
+): String? {
+    val feed = article.imageUrl?.takeIf { it.startsWith("http") }
+    val page = content?.imageUrl?.takeIf { it.startsWith("http") }
+    val upgraded = feed?.let { news.openwire.domain.engine.ImageExtractor.highRes(it) }
+    return when {
+        upgraded != null && upgraded != feed -> upgraded // a known large size of the same photo
+        page != null -> news.openwire.domain.engine.ImageExtractor.highRes(page) ?: page
+        loading && feed != null -> null // wait for the page's photo; the thumbnail develops meanwhile
+        else -> feed
+    }
+}
+
+/**
+ * How many pixels across the photograph itself is — not how many the page would like it to be.
+ *
+ * Coil is asked for the picture at its own size; the decode is shared with the one the page
+ * then shows, so nothing is fetched twice. Null until the answer is in, and null for a picture
+ * that will not load at all.
+ */
+@Composable
+internal fun rememberPicturePixels(url: String?): Int? {
+    val context = LocalContext.current
+    return androidx.compose.runtime.produceState<Int?>(null, url) {
+        val u = url ?: return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val request = coil.request.ImageRequest.Builder(context).data(u)
+                    .size(coil.size.Size.ORIGINAL).allowHardware(false).build()
+                (coil.Coil.imageLoader(context).execute(request) as? coil.request.SuccessResult)?.drawable?.intrinsicWidth
+            }.getOrNull()?.takeIf { it > 0 }
+        }
+    }.value
+}
+
+/**
  * The story made up as a page of a broadsheet, for the unfolded screen.
  *
  * It hands [PaperColumnsPage] the three things a compositor needs — the furniture, the text,
@@ -1273,9 +1445,24 @@ private fun PaperStory(
         RX_RTL.containsMatchIn(article.title.take(40)) || RX_RTL.containsMatchIn(text.take(80))
     }
     val gap = 18.dp * 2 + 1.dp
-    val heroWidth = columnWidth * 2 + gap
-    // 16:9 for the lead across two columns, 4:3 for a single-column picture, each with the
-    // room its credit line needs under it.
+    // One column or two, decided by the photograph rather than by the page.
+    //
+    // A newspaper gives its lead two columns because the picture is worth the room. A picture
+    // that has not got the pixels for it is not: blown up to two columns it goes soft, and a
+    // soft photograph twice the size is worse than a sharp one half of it. So the picture is
+    // measured, and it is given the second column only when it can actually fill it. Until the
+    // measurement is in, one column — the width that can never be wrong.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pixels = rememberPicturePixels(if (showFeatureImage) heroSource(article, content, loading) else null)
+    val twoWide = columnWidth * 2 + gap
+    val wideEnough = remember(pixels, twoWide, density.density) {
+        // A little short of the full width still prints sharp; a third short does not.
+        pixels != null && pixels >= with(density) { twoWide.toPx() } * 0.8f
+    }
+    val heroWidth = if (wideEnough) twoWide else columnWidth
+    val heroColumns = if (wideEnough) 2 else 1
+    // 16:9 for the lead, 4:3 for a single-column picture, each with the room its credit line
+    // needs under it.
     val heroHeight = heroWidth * 9f / 16f + 30.dp
     val pictureHeight = columnWidth * 3f / 4f + 30.dp
     val pictures = content?.media.orEmpty()
@@ -1296,6 +1483,7 @@ private fun PaperStory(
             }
         },
         heroHeight = heroHeight,
+        heroColumns = heroColumns,
         pictures = pictures,
         pictureHeight = pictureHeight,
         furniture = furniture,

@@ -330,9 +330,11 @@ internal fun PaperColumnsPage(
     bodyText: String,
     style: TextStyle,
     rtl: Boolean,
-    /** The lead photograph, across two columns at the head of the page. */
+    /** The lead photograph, at the head of the page. */
     hero: (@Composable (Dp) -> Unit)?,
     heroHeight: Dp,
+    /** How many columns it is given: one or two, never more (see the page's own note). */
+    heroColumns: Int = 2,
     /** The story's other pictures, each one column wide at the head of a later column. */
     pictures: List<@Composable (Dp) -> Unit>,
     pictureHeight: Dp,
@@ -341,21 +343,22 @@ internal fun PaperColumnsPage(
 ) {
     val gutter = 18.dp
     val gap = gutter * 2 + 1.dp
-    val heroWidth = columnWidth * 2 + gap
+    val lead = heroColumns.coerceIn(1, 2)
+    val heroWidth = if (lead == 2) columnWidth * 2 + gap else columnWidth
     // Which column each later picture heads: spread down the page, never two running, and
-    // never the first two, where the lead photograph already stands.
-    val picAt = remember(pictures.size) { pictures.indices.associateBy { 2 + it * 3 } }
-    val heights = remember(columnHeight, heroHeight, pictureHeight, picAt, hero != null) {
+    // never under the lead photograph, which already stands at the head of its own.
+    val picAt = remember(pictures.size, lead) { pictures.indices.associateBy { lead + it * 3 } }
+    val heights = remember(columnHeight, heroHeight, pictureHeight, picAt, hero != null, lead) {
         List(MAX_COLUMNS) { i ->
             when {
-                hero != null && i < 2 -> columnHeight - heroHeight
+                hero != null && i < lead -> columnHeight - heroHeight
                 picAt.containsKey(i) -> columnHeight - pictureHeight
                 else -> columnHeight
             }.coerceAtLeast(0.dp)
         }
     }
     val chunks = rememberColumnFlow(bodyText, style, columnWidth, heights)
-    val used = (chunks.indexOfLast { it.isNotBlank() } + 1).coerceAtLeast(if (hero != null) 2 else 1)
+    val used = (chunks.indexOfLast { it.isNotBlank() } + 1).coerceAtLeast(if (hero != null) lead else 1)
 
     CompositionLocalProvider(
         LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -372,7 +375,7 @@ internal fun PaperColumnsPage(
                 Gutter(gutter)
                 for (i in 0 until used) {
                     Column(Modifier.width(columnWidth).fillMaxHeight()) {
-                        if (hero != null && i < 2) {
+                        if (hero != null && i < lead) {
                             // The lead photograph's room; it is drawn across both columns below.
                             Spacer(Modifier.height(heroHeight))
                         } else {
@@ -420,6 +423,12 @@ internal fun PaperFill(modifier: Modifier = Modifier) {
  * one on top is the one with the higher number. The sheet coming across lays a line of shadow
  * along its leading edge, which is the whole of what says one is above the other.
  *
+ * Each sheet is given the paper's own colour. A page of this app paints no background of its
+ * own — the leaf is laid once under the whole app — which was fine while the pages travelled
+ * together and nothing was ever behind another. Held still and slid over, two transparent
+ * pages simply showed through one another: the nameplate of one across the nameplate of the
+ * next, both sets of headlines at once. A sheet you can see through is not a sheet.
+ *
  * All of it is read in the layer and draw phases, so turning a page costs no recomposition.
  */
 @Composable
@@ -453,4 +462,6 @@ fun Modifier.stackSlide(state: androidx.compose.foundation.pager.PagerState, pag
                 )
             }
         }
+        // Innermost, so it is part of what drawContent draws: the sheet's own newsprint.
+        .background(Glass.canvas)
 }

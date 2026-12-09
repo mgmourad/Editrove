@@ -101,6 +101,28 @@ enum class TextSource(val label: String) {
  *
  * The best complete result wins; otherwise the longest teaser is returned, marked partial.
  */
+/** One headline in a story's thread: where it ran, when, and a picture if the feed gave one. */
+data class StoryLink(
+    val title: String,
+    val url: String,
+    val outlet: String,
+    val domain: String?,
+    val publishedAt: Long?,
+    val imageUrl: String? = null,
+)
+
+/**
+ * What else there is to read around a story, from one search: the same story elsewhere, what
+ * has been filed since, and what is being written near it.
+ */
+data class StoryThread(
+    val outlets: List<StoryLink> = emptyList(),
+    val updates: List<StoryLink> = emptyList(),
+    val related: List<StoryLink> = emptyList(),
+) {
+    val isEmpty: Boolean get() = outlets.isEmpty() && updates.isEmpty() && related.isEmpty()
+}
+
 class ArticleTextExtractor(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(6, java.util.concurrent.TimeUnit.SECONDS)
@@ -263,6 +285,155 @@ class ArticleTextExtractor(
     }
 
     private fun cleanTitle(title: String) = title.substringBeforeLast(" - ").substringBeforeLast(" | ").trim()
+
+    /**
+     * A wire headline without the desk's prefix: Reuters and the agencies file "Analysis-",
+     * "UPDATE 2-", "WRAPUP 1-", "RPT-" in front of the headline, and every paper that runs the
+     * copy carries the prefix with it. In a list of eight it is the first thing the eye reads
+     * and it says nothing.
+     */
+    private fun wireTitle(title: String) = cleanTitle(title).replace(RX_WIRE_PREFIX, "")
+
+    /** Threads already found, so re-opening a story costs nothing. */
+    private val threads = java.util.concurrent.ConcurrentHashMap<String, StoryThread>()
+
+    /** Pictures found for a thread's headlines; an empty string means "looked, and none". */
+    private val thumbs = java.util.concurrent.ConcurrentHashMap<String, String>()
+    /** Three at a time: these are read in the background while the reader is on another page. */
+    private val thumbPermits = kotlinx.coroutines.sync.Semaphore(3)
+
+    /**
+     * A small picture for one headline in a story's thread.
+     *
+     * Google News hands over a headline, an outlet and a time, and no picture at all, so a
+     * list of them is a list of type. The picture is the publisher's own `og:image`, which is
+     * one plain page fetch — no browser render, no archive, no article extraction — read
+     * while the reader is still on the page they are reading and dropped into the row when it
+     * arrives. Three at a time, and the answer is kept for as long as the app runs, so a
+     * thread looked at twice is fetched once.
+     *
+     * Null means there is no picture to be had; the row is designed to read without one.
+     */
+    suspend fun storyImage(link: String): String? {
+        thumbs[link]?.let { return it.ifEmpty { null } }
+        return thumbPermits.withPermit {
+            thumbs[link]?.let { return@withPermit it.ifEmpty { null } }
+            val url = if (news.openwire.domain.engine.GoogleNewsUrls.isGoogleNewsUrl(link)) resolveLink(link) else link
+            val found = url?.let {
+                withContext(Dispatchers.IO) {
+                    withTimeoutOrNull(9_000) {
+                        runCatching {
+                            get(it)?.let { html -> Jsoup.parse(html, it) }
+                                ?.let { doc -> doc.meta("og:image") ?: doc.meta("twitter:image") }
+                        }.getOrNull()
+                    }
+                }
+            }?.trim()?.takeIf { it.startsWith("http") }
+            thumbs[link] = found.orEmpty()
+            found
+        }
+    }
+
+    /**
+     * What else there is to read around a story: who else ran it, how it has moved since this
+     * report, and what else is being written near it.
+     *
+     * One search, three answers. Google News is asked about the headline's distinctive words
+     * once; what comes back is sorted into the three by two questions — is this the same story
+     * (the headline's own words, the same test the other-outlets reader uses), and is it newer
+     * than the report being read. Nothing is fetched beyond the search itself: these are
+     * headlines to glance down, not articles to open, and reading twelve pages to print twelve
+     * lines would cost the reader a minute for nothing.
+     */
+    suspend fun storyThread(
+        title: String,
+        originalUrl: String?,
+        publishedAt: Long?,
+        country: String = "US",
+        max: Int = 8,
+    ): StoryThread = withContext(Dispatchers.IO) {
+        val clean = cleanTitle(title)
+        if (clean.length < 12) return@withContext StoryThread()
+        threads[clean]?.let { return@withContext it }
+        val home = originalUrl?.let { news.openwire.domain.engine.FeedDiscovery.domainOf(it) }
+        val c = news.openwire.domain.engine.TopicRegistry.country(country)
+        val keywords = RX_WORDS.findAll(clean).map { it.value }
+            .filter { it.length >= 4 && it.lowercase() !in STOP_WORDS }.distinct().take(7).joinToString(" ")
+        val items = runCatching {
+            rss.fetchFeed(news.openwire.domain.engine.TopicRegistry.googleNewsSearchUrl("${keywords.ifBlank { clean }} when:14d", c)).items
+        }.getOrDefault(emptyList())
+        if (diagnostics) android.util.Log.i("EditroveReader", "story thread: ${items.size} results for '$keywords'")
+        // How much of the headline a result has to carry. Two newsrooms word a story
+        // differently, so the test is the headline's distinctive words rather than the
+        // sentence: a third of them is the same story, two of them is a story near it, and
+        // one of them is a coincidence — "find", "candidate" — which is how a page about
+        // sperm donors arrived under a page about a Senate race.
+        val head = RX_WORDS.findAll(clean.lowercase()).map { it.value }
+            .filter { it.length >= 4 && it !in STOP_WORDS }.toSet()
+        val sameBar = maxOf(2, (head.size + 2) / 3)
+        fun shared(title: String): Int {
+            val words = RX_WORDS.findAll(title.lowercase()).map { it.value }.filter { it.length >= 4 && it !in STOP_WORDS }.toSet()
+            return head.count { w -> w in words || (w.length >= 5 && words.any { it.startsWith(w.take(5)) }) }
+        }
+        val same = ArrayList<StoryLink>()
+        val near = ArrayList<StoryLink>()
+        for (item in items) {
+            if (item.link.isBlank() || item.title.isBlank()) continue
+            val domain = item.source?.let { news.openwire.domain.engine.FeedDiscovery.domainOf(it) }
+            // A post about a story is not a report of it: these arrive with the newsroom's name
+            // inside the headline and nowhere to go but a login wall.
+            if (domain != null && domain.removePrefix("www.") in SOCIAL) continue
+            val carries = shared(item.title)
+            if (carries < 2) continue
+            val link = StoryLink(
+                title = wireTitle(item.title),
+                url = item.link,
+                outlet = item.sourceName ?: domain ?: continue,
+                domain = domain,
+                publishedAt = news.openwire.domain.engine.NewsProcessor.parseDate(item.pubDate),
+                imageUrl = item.imageUrl,
+            )
+            if (carries >= sameBar) same += link else near += link
+        }
+        // A minute's grace: the same report syndicated elsewhere carries a stamp a few seconds
+        // either side of the original and is not an update to it.
+        val after = (publishedAt ?: 0L) + 60_000L
+        // The two sections are built from one pile, so a report that is new enough to be an
+        // update would otherwise be printed twice — once as what has happened since, and again
+        // as who else ran it. It is the first of those; the second gets what is left.
+        val updates = same.asSequence()
+            .filter { it.publishedAt != null && it.publishedAt > after }
+            // The same report syndicated hours later is not a development of it. Only a
+            // headline that says something the one being read does not counts as an update.
+            .filter { news.openwire.domain.engine.FeedWeaver.calculateTitleSimilarity(it.title, clean) < 0.75 }
+            .distinctBy { it.domain to it.title.lowercase() }
+            .sortedBy { it.publishedAt }
+            .take(max).toList()
+        val inUpdates = updates.map { it.url }.toSet()
+        val thread = StoryThread(
+            // Who else ran this story: one line per newsroom, the one being read left out —
+            // and one line per report. A wire story runs at a dozen papers under the agency's
+            // own headline, word for word; printing it a dozen times says nothing about the
+            // story and buries the newsrooms that wrote their own.
+            outlets = same.asSequence()
+                .filter { it.domain != null && it.domain != home && it.url !in inUpdates }
+                .sortedByDescending { it.publishedAt ?: 0L }
+                .distinctBy { it.domain }
+                .distinctBy { news.openwire.domain.engine.FeedWeaver.normalizeTitleForComparison(it.title) }
+                .take(max).toList(),
+            // How it has moved since: anything about it filed later, in the order it was filed,
+            // the newsroom being read included — a follow-up of its own is still an update.
+            updates = updates,
+            // Near it, but not it.
+            related = near.asSequence()
+                .filter { it.domain != null }
+                .distinctBy { it.title.lowercase() }
+                .sortedByDescending { it.publishedAt ?: 0L }
+                .take(max).toList(),
+        )
+        threads[clean] = thread
+        thread
+    }
 
     private fun match(c: ArticleContent, clean: String) = titleOverlap(c.title + " " + c.paragraphs.take(3).joinToString(" "), clean)
 
@@ -768,6 +939,18 @@ private val DATELINE = Regex("\\b[A-Z][A-Z .,'’-]{2,40}\\s*\\([^)]{2,40}\\)\\s
 private val ARTICLE_BODY = Regex("\"articleBody\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 private val SENTENCE = Regex("(?<=[.!?])\\s+(?=[A-Z\"“])")
 private val PARA_BREAK = Regex("\\n\\s*\\n|\\n")
+
+/** A wire desk's prefix on a filed headline. */
+private val RX_WIRE_PREFIX = Regex(
+    "^(analysis|update \\d+|wrapup \\d+|rpt|refile|corrected|exclusive|factbox|timeline|explainer|breakingviews|insight|preview|instant view)\\s*[-\u2013\u2014]\\s*",
+    RegexOption.IGNORE_CASE,
+)
+
+/** Platforms that carry stories without reporting them. */
+private val SOCIAL = setOf(
+    "facebook.com", "x.com", "twitter.com", "instagram.com", "threads.net", "reddit.com",
+    "bsky.app", "tiktok.com", "linkedin.com", "t.me", "medium.com",
+)
 
 private val RX_WORDS = Regex("\\p{L}+")
 /** Words too common to tell two stories apart. */

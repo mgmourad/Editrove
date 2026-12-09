@@ -135,10 +135,10 @@ object Notifier {
      * Topic alerts pop up on screen (heads-up). Android never lets an app raise an existing
      * channel's importance, so this is a new channel; the old silent one is removed.
      */
-    const val CHANNEL = "headlines_bell_v2"
+    const val CHANNEL = "headlines_bell_v3"
     /** Earlier topic-alert channels (silent default / heads-up without Editrove's tone). */
-    private val OLD_CHANNELS = listOf("headlines", "headlines_alerts", "headlines_bell")
-    const val BREAKING = "breaking_sting_v2"
+    private val OLD_CHANNELS = listOf("headlines", "headlines_alerts", "headlines_bell", "headlines_bell_v2")
+    const val BREAKING = "breaking_sting_v3"
     private const val OLD_BREAKING = "breaking"
 
     /** A bundled sound for a notification channel (played at notification volume). */
@@ -167,7 +167,7 @@ object Notifier {
             nm.createNotificationChannel(
                 NotificationChannel(CHANNEL, context.getString(R.string.n_headlines_channel), NotificationManager.IMPORTANCE_HIGH).apply {
                     description = context.getString(R.string.n_headlines_channel_desc)
-                    setSound(sound(context, R.raw.notify_bell), SOUND_ATTRS) // Editrove's bell
+                    setSound(sound(context, R.raw.alert_headlines), SOUND_ATTRS) // Editrove's alert tone
                 },
             )
         }
@@ -175,12 +175,12 @@ object Notifier {
 
     fun ensureBreakingChannel(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
-        listOf(OLD_BREAKING, "breaking_sting").forEach { if (nm.getNotificationChannel(it) != null) nm.deleteNotificationChannel(it) }
+        listOf(OLD_BREAKING, "breaking_sting", "breaking_sting_v2").forEach { if (nm.getNotificationChannel(it) != null) nm.deleteNotificationChannel(it) }
         run {
             nm.createNotificationChannel(
                 NotificationChannel(BREAKING, context.getString(R.string.n_breaking_channel), NotificationManager.IMPORTANCE_HIGH).apply {
                     description = context.getString(R.string.n_breaking_channel_desc)
-                    setSound(sound(context, R.raw.breaking_sting), SOUND_ATTRS) // the briefing's transition sting
+                    setSound(sound(context, R.raw.alert_breaking), SOUND_ATTRS) // the breaking-news sting
                 },
             )
         }

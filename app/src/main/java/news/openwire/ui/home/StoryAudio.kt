@@ -614,7 +614,7 @@ fun StoryMiniPlayer(n: StoryNarrator, modifier: Modifier = Modifier, bottom: Dp 
                 .then(
                     if (haze != null) Modifier.glassSurface(PillShape, fill = Color.Transparent, elevation = 18.dp).frostedGlass(haze)
                     else Modifier.glassSurface(PillShape, fill = g.deviceBg.copy(alpha = 0.96f), elevation = 18.dp),
-                ).clip(PillShape),
+                ).goldRim().clip(PillShape),
         ) {
           WaveBacked(n.playing, Modifier.fillMaxWidth()) {
             Column {

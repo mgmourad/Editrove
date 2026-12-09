@@ -2,7 +2,8 @@
 
 ## Status
 
-Accepted — 0.9.12.
+Accepted — 0.9.12. Amended in 0.9.13: the lead photograph's span, where the broadsheet is
+used, where its tools live, and the colour each sheet carries.
 
 ## Context
 
@@ -21,6 +22,22 @@ the furniture a front page puts above its text — kicker, headline, standfirst,
 head of the first two columns; later pictures take the head of a column and are one column
 wide. Never more than two: past that a picture stops being part of the page and becomes a
 poster with words around it.
+
+**Which of the two the lead gets is the photograph's decision, not the page's** (0.9.13). A
+paper gives its lead two columns because the picture is worth the room; a picture without the
+resolution for it is not, and blown up it goes soft. The file's own pixel width is measured
+and compared with the width two columns would need; short of it, the lead takes one column.
+Until the measurement is in, one — the width that can never be wrong.
+
+**The broadsheet is for the whole screen** (0.9.13). In a split pane, half a screen wide, a
+story set in columns comes out two or three at a time and has to be dragged sideways every few
+paragraphs. There the story is still made up as a paper makes one — headline first, photograph
+square-cut — but it scrolls, exactly as it does folded.
+
+**The page's tools sit in the masthead bar, not at the head of the first column** (0.9.13).
+Section, text size, love, share and save are the page's furniture, not the story's; across
+from the way back is where a reader looks for them, and the headline then starts at the top of
+the page.
 
 This also applies to Analysis & Opinion whatever the theme, because that section was always a
 newspaper in Editrove's clothes.
@@ -58,7 +75,9 @@ along its leading edge.
 
 - The leaf is drawn once, at the top of the app. Nesting a second inside the first — the app's
   and then the reader's own — draws two edges down each side.
-- Everything inside simply uses the page colour; no page paints a ground of its own.
+- Everything inside simply uses the page colour; no page paints a ground of its own — with
+  one exception, added in 0.9.13: each sheet of the pager carries it. Held still and slid over
+  one another, two transparent pages show through each other for the length of every turn.
 - The column flow measures the remaining text once per column. A story is a few thousand
   characters over a handful of columns, so this is cheap, and it is cached against the text,
   the style, the column width and the heights.

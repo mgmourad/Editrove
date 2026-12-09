@@ -182,6 +182,10 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
             onToggleLiked = { vm.toggleLiked(it) },
             onTextScale = { vm.setTextScale(it) },
             loadPost = { app.container.xPosts.post(it) },
+            relatedTo = { vm.relatedTo(it) },
+            openStory = { vm.openFromReader(it) },
+            openLink = { url, title, outlet, domain -> vm.openLinkFromReader(url, title, outlet, domain) },
+            country = { app.container.settingsRepository.settings.value.edition.country },
         )
     }
 
@@ -328,7 +332,9 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     savedIds = savedIds,
                     likedIds = liked,
                     actions = actions,
-                    onClose = { vm.closeSheet() },
+                    // Back steps out of a thread first: to the story this one was opened
+                    // from, and only out of the reader once there is none left.
+                    onClose = { if (!vm.backInReader()) vm.closeSheet() },
                     // Analysis & Opinion reads as a paper whatever the theme is.
                     asPaper = news.openwire.ui.theme.UiStyle.newspaper || tab == NavTab.OPINION,
                 )
@@ -489,7 +495,9 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     savedIds = savedIds,
                     likedIds = liked,
                     actions = actions,
-                    onClose = { vm.closeSheet() },
+                    // Back steps out of a thread first: to the story this one was opened
+                    // from, and only out of the reader once there is none left.
+                    onClose = { if (!vm.backInReader()) vm.closeSheet() },
                     // Analysis & Opinion reads as a paper whatever the theme is.
                     asPaper = news.openwire.ui.theme.UiStyle.newspaper || tab == NavTab.OPINION,
                 )
@@ -524,18 +532,41 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 } else {
                     0.dp
                 }
+                // Folded, the corner above it belongs to the floating navigation pill, so the
+                // live pill stands clear of it. Unfolded there is no pill down there — the
+                // navigation is the rail down the left — and the same clearance left this one
+                // hanging in the middle of the right-hand edge, which is nowhere at all. So
+                // unfolded it goes where a thing in the corner belongs: in the corner.
+                val floor = if (expanded) 22.dp else 96.dp
                 val bottom by androidx.compose.animation.core.animateDpAsState(
                     when {
-                        stackUp -> 170.dp
-                        else -> maxOf(96.dp, overToTop)
+                        stackUp -> if (expanded) 96.dp else 170.dp
+                        else -> maxOf(floor, overToTop)
                     },
                     label = "livePillBottom",
                 )
                 news.openwire.live.LiveNowPill(
                     app.container.live,
-                    onOpen = { vm.selectTab(NavTab.LIVE) },
+                    onOpen = {
+                        // Back to the source of the sound: the Live page, scrolled to what is
+                        // on the air (the page itself does the scrolling — see LiveFocus).
+                        news.openwire.live.LiveFocus.pending = true
+                        vm.selectTab(NavTab.LIVE)
+                    },
+                    // On the Live page the stream is already in front of the reader; a pill
+                    // pointing at what they are looking at is just something in the corner.
+                    show = tab != NavTab.LIVE,
                     modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 16.dp, bottom = bottom),
                 )
+            }
+
+            // Coming out of the Picture-in-Picture tile: back to what was in it, wherever
+            // the app was left.
+            LaunchedEffect(news.openwire.live.LiveFocus.wanted) {
+                if (!news.openwire.live.LiveFocus.wanted) return@LaunchedEffect
+                news.openwire.live.LiveFocus.wanted = false
+                news.openwire.live.LiveFocus.pending = true
+                vm.selectTab(NavTab.LIVE)
             }
 
             // In-app update notification.
@@ -849,6 +880,10 @@ private fun TabFeed(
                     appLanguage = news.openwire.domain.engine.Languages.effective(userSettings.language),
                     country = userSettings.edition.country,
                     compact = compact,
+                    // A channel playing in a frame has no session behind it, so nothing would
+                    // stop it once the page is no longer the one being read. The page says
+                    // whether it is in front, and the frame goes when it is not.
+                    onPage = pager.settledPage == page,
                 )
                 return@page
             }

@@ -1777,6 +1777,24 @@ private fun NotificationHub(vm: SettingsViewModel) {
                 vm.setBriefing { b -> b.copy(slots = b.slots.map { if (it.kind == slot.kind) it.copy(enabled = st != HubState.OFF) else it }) }
             })
         }
+        // The Headlines Brief, delivery by delivery. It is a notification the reader asked for
+        // at a time they chose, so it belongs on the one page that lists everything that can
+        // reach them — it was the only thing in the app that did not appear here.
+        val gNotice = tr(R.string.brief_notice)
+        val hb = s.headlineBrief
+        hb.slots.forEach { slot ->
+            val on = hb.enabled && slot.enabled
+            add(HubItem(gNotice, clockAt(slot.minuteOfDay), if (on) HubState.ON else HubState.OFF, false) { st ->
+                // Turning one delivery on turns the brief itself on with it: a time switched
+                // on under a master switch that is off would simply never arrive.
+                vm.setHeadlineBrief { p ->
+                    p.copy(
+                        enabled = if (st != HubState.OFF) true else p.enabled,
+                        slots = p.slots.map { if (it.index == slot.index) it.copy(enabled = st != HubState.OFF) else it },
+                    )
+                }
+            })
+        }
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Hint(tr(R.string.hub_hint))
@@ -1804,6 +1822,11 @@ private fun NotificationHub(vm: SettingsViewModel) {
         }
     }
 }
+
+/** A minute of the day as this phone writes the time. */
+private fun clockAt(minute: Int): String = java.time.format.DateTimeFormatter
+    .ofLocalizedTime(java.time.format.FormatStyle.SHORT)
+    .format(java.time.LocalTime.of(minute / 60, minute % 60))
 
 /** Off · Silent · On (Silent only where the alert can arrive without sound). */
 @Composable

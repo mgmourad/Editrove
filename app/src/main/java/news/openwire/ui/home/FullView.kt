@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
@@ -148,6 +149,9 @@ private fun FullReaderPage(
     val haze = rememberHazeState()
     val barHeight = 64.dp
     val scroll = rememberScrollState()
+    // A story opened from the foot of another arrives at the top of the page, not at the
+    // scroll the last one was left at.
+    LaunchedEffect(article.id) { scroll.scrollTo(0) }
     var summaryBottom by remember(article.id) { mutableStateOf(Float.MAX_VALUE) }
     // The meta bar (section, source, text size, love, share, save) rides up with the page and,
     // reaching the top bar, stays pinned there beside the back button.
@@ -180,11 +184,13 @@ private fun FullReaderPage(
             )
             // Comfortable reading measure.
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 32.dp)) {
-                ArticleBody(
-                    article, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, showFeatureImage = false,
-                    onLoading = { loading = it }, onContent = { content = it },
-                    onSummaryBottom = { summaryBottom = it }, onMetaBarTop = { metaTop = it }, metaControlsHidden = pinned,
-                )
+                ReaderStory(article) { a ->
+                    ArticleBody(
+                        a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, showFeatureImage = false,
+                        onLoading = { loading = it }, onContent = { content = it },
+                        onSummaryBottom = { summaryBottom = it }, onMetaBarTop = { metaTop = it }, metaControlsHidden = pinned,
+                    )
+                }
             }
         }
         StatusBarGlass(haze, extra = barHeight + 22.dp)
@@ -222,6 +228,25 @@ private fun FullReaderPage(
 }
 
 /**
+ * One story at a time on a page that stays put: the new one arrives over the old, so a
+ * headline tapped at the foot of a story opens as a page rather than as words swapped under
+ * the scroll the reader had left behind.
+ */
+@Composable
+private fun ReaderStory(article: Article, content: @Composable (Article) -> Unit) {
+    androidx.compose.animation.AnimatedContent(
+        targetState = article,
+        contentKey = { it.id },
+        transitionSpec = {
+            (fadeIn(springTween(320)) + slideInHorizontally(springTween(420)) { it / 7 })
+                .togetherWith(fadeOut(tween(130)))
+                .using(androidx.compose.animation.SizeTransform(clip = false))
+        },
+        label = "readerStory",
+    ) { a -> content(a) }
+}
+
+/**
  * The unfolded reading page as a broadsheet: a sheet of newsprint lying on a darker surface,
  * the story set in columns across it, and the whole page turned sideways rather than scrolled
  * down. The masthead bar stays put above it, as the head of a page does.
@@ -253,6 +278,8 @@ private fun PaperFullPage(
         val columnWidth = 300.dp
         val columnHeight = (maxHeight - top - bottom).coerceAtLeast(120.dp)
         val across = rememberScrollState()
+        // The broadsheet is read across, so "back to the top" is back to the first column.
+        LaunchedEffect(article.id) { across.scrollTo(0) }
         androidx.compose.foundation.layout.Row(
             Modifier.fillMaxSize().hazeSource(haze).horizontalScroll(across),
         ) {
@@ -260,11 +287,16 @@ private fun PaperFullPage(
                 Modifier.fillMaxHeight().background(g.canvas)
                     .padding(start = 26.dp, end = 26.dp, top = top, bottom = bottom),
             ) {
-                ArticleBody(
-                    article, category, showMetaBar = true, saved = saved, liked = liked, actions = actions,
-                    paperColumns = 2, paperColumnWidth = columnWidth, paperColumnHeight = columnHeight,
-                    asPaper = true,
-                )
+                ReaderStory(article) { a ->
+                    ArticleBody(
+                        // The page's tools are up in the masthead bar, not at the head of the
+                        // first column: a broadsheet does not print its own furniture twice,
+                        // and the column wants the room for the headline.
+                        a, category, showMetaBar = false, saved = saved, liked = liked, actions = actions,
+                        paperColumns = 2, paperColumnWidth = columnWidth, paperColumnHeight = columnHeight,
+                        asPaper = true,
+                    )
+                }
             }
         }
         StatusBarGlass(haze, extra = barHeight + 22.dp)
@@ -280,6 +312,19 @@ private fun PaperFullPage(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = g.textPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(backLabel, style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary)
+            }
+            // The section and the page's tools, across the head of the sheet from the way back.
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier.clip(PillShape).background(g.accent.copy(alpha = 0.15f))
+                        .border(1.dp, g.accent.copy(alpha = 0.30f), PillShape)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = g.accentSoft) }
+                TextSizeControl(actions.onTextScale, border = g.hairline)
+                SpringToggle(liked, ToggleKind.LIKE, { actions.onToggleLiked(article) }, background = g.chipFill, border = g.hairline, padding = 8.dp)
+                ShareButton(article, background = g.chipFill, border = g.hairline, padding = 8.dp)
+                SpringToggle(saved, ToggleKind.BOOKMARK, { actions.onToggleSaved(article) }, background = g.chipFill, border = g.hairline, padding = 8.dp)
             }
         }
     }

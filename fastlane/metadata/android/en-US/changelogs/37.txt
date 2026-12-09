@@ -1,5 +1,5 @@
 Editrove 0.9.13
-• New: at the end of every story — Other Story Outlets (the same story elsewhere), Related Stories (what sits near it) and Story Updates (what has been filed since, down a line of time).
+• New: at the end of every story — Story Updates (what has been filed since, tied together down a line of time), Other Story Outlets (the same story elsewhere) and Related Stories (what sits near it).
 • "Read from Other Outlets" now works on the unfolded newspaper page: it re-sets the page from the other newsroom's report.
 • The nameplate stands clear of the rule beneath it.
 • Turning a page no longer shows two pages at once: each sheet now carries the paper's own colour.

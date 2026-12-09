@@ -85,6 +85,17 @@ internal fun ColumnScope.StoryThreadSections(
         return
     }
 
+    if (updates.isNotEmpty()) {
+        StandingHead(tr(R.string.thread_updates), updates.size)
+        updates.forEachIndexed { i, l ->
+            UpdateRow(
+                rowOf(l), first = i == 0, last = i == updates.lastIndex,
+                // One update is a note with a time on it; two or more are a line the story
+                // has travelled along, and the rule down the left is what makes it one.
+                tied = updates.size > 1, narrow = narrow,
+            ) { onOpenLink(l.url, l.title) }
+        }
+    }
     if (outlets.isNotEmpty()) {
         StandingHead(tr(R.string.thread_outlets), outlets.size)
         outlets.forEachIndexed { i, l ->
@@ -97,12 +108,6 @@ internal fun ColumnScope.StoryThreadSections(
         relatedRows.forEachIndexed { i, r ->
             if (i > 0) RowRule()
             ThreadRow(r, narrow) { val a = r.article; if (a != null) onOpenArticle(a) else r.url?.let { onOpenLink(it, r.title) } }
-        }
-    }
-    if (updates.isNotEmpty()) {
-        StandingHead(tr(R.string.thread_updates), updates.size)
-        updates.forEachIndexed { i, l ->
-            UpdateRow(rowOf(l), first = i == 0, last = i == updates.lastIndex, narrow = narrow) { onOpenLink(l.url, l.title) }
         }
     }
     Spacer(Modifier.height(10.dp))
@@ -216,31 +221,54 @@ private fun Thumb(url: String, size: Dp) {
 }
 
 /**
- * One step in a story's line: the clock down the left with a rule running through it, so the
- * column reads as time passing rather than as another list of headlines. The newest step is
- * marked, because the last line of a developing story is the one the reader came for.
+ * One step in a story's line.
+ *
+ * With more than one step the rule down the left ties them together: it leaves the first mark,
+ * runs behind the ones between, and stops at the last. That rule is the whole of what says
+ * these are one story moving rather than three headlines that happen to be near each other —
+ * so it is drawn in the accent, not as another divider, and each mark sits on a disc of the
+ * page so the line appears to pass behind it.
+ *
+ * The newest step is marked, because the last line of a developing story is the one the reader
+ * came for. A single update needs no line: there is nothing to tie it to.
  */
 @Composable
-private fun UpdateRow(r: ThreadRowData, first: Boolean, last: Boolean, narrow: Boolean, onClick: () -> Unit) {
+private fun UpdateRow(
+    r: ThreadRowData,
+    first: Boolean,
+    last: Boolean,
+    tied: Boolean,
+    narrow: Boolean,
+    onClick: () -> Unit,
+) {
     val g = Glass
-    val gutter = 26.dp
+    val gutter = 30.dp
+    val line = g.accent.copy(alpha = if (g.isDark) 0.45f else 0.35f)
+    val dot = if (last) 10.dp else 8.dp
     Row(
         Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)
             .clickable(onClickLabel = tr(R.string.thread_open, r.outlet), onClick = onClick),
         verticalAlignment = Alignment.Top,
     ) {
         // The line of time, and this step's mark on it.
-        Box(Modifier.width(gutter).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.width(1.dp).height(if (first) 14.dp else 18.dp).background(if (first) Color.Transparent else g.rule))
+        Column(Modifier.width(gutter).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                Modifier.width(1.5.dp).height(15.dp)
+                    .background(if (tied && !first) line else Color.Transparent),
+            )
+            Box(
+                Modifier.size(dot + 6.dp).clip(CircleShape).background(g.canvas),
+                contentAlignment = Alignment.Center,
+            ) {
                 Box(
-                    Modifier.size(if (last) 9.dp else 7.dp).clip(CircleShape)
-                        .background(if (last) g.accent else g.textMuted),
+                    Modifier.size(dot).clip(CircleShape)
+                        .background(if (last) g.accent else g.textMuted)
+                        .then(if (last) Modifier.border(2.dp, g.canvas, CircleShape) else Modifier),
                 )
-                if (!last) Box(Modifier.width(1.dp).weight(1f).background(g.rule))
             }
+            if (tied && !last) Box(Modifier.width(1.5.dp).weight(1f).background(line))
         }
-        Column(Modifier.weight(1f).padding(start = 4.dp, top = 10.dp, bottom = 14.dp)) {
+        Column(Modifier.weight(1f).padding(start = 6.dp, top = 10.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     r.at?.let { NewsProcessor.formatRelativeTime(it) }.orEmpty().uppercase(),

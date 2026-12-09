@@ -286,6 +286,14 @@ class ArticleTextExtractor(
 
     private fun cleanTitle(title: String) = title.substringBeforeLast(" - ").substringBeforeLast(" | ").trim()
 
+    /**
+     * A wire headline without the desk's prefix: Reuters and the agencies file "Analysis-",
+     * "UPDATE 2-", "WRAPUP 1-", "RPT-" in front of the headline, and every paper that runs the
+     * copy carries the prefix with it. In a list of eight it is the first thing the eye reads
+     * and it says nothing.
+     */
+    private fun wireTitle(title: String) = cleanTitle(title).replace(RX_WIRE_PREFIX, "")
+
     /** Threads already found, so re-opening a story costs nothing. */
     private val threads = java.util.concurrent.ConcurrentHashMap<String, StoryThread>()
 
@@ -318,6 +326,18 @@ class ArticleTextExtractor(
             rss.fetchFeed(news.openwire.domain.engine.TopicRegistry.googleNewsSearchUrl("${keywords.ifBlank { clean }} when:14d", c)).items
         }.getOrDefault(emptyList())
         if (diagnostics) android.util.Log.i("EditroveReader", "story thread: ${items.size} results for '$keywords'")
+        // How much of the headline a result has to carry. Two newsrooms word a story
+        // differently, so the test is the headline's distinctive words rather than the
+        // sentence: a third of them is the same story, two of them is a story near it, and
+        // one of them is a coincidence — "find", "candidate" — which is how a page about
+        // sperm donors arrived under a page about a Senate race.
+        val head = RX_WORDS.findAll(clean.lowercase()).map { it.value }
+            .filter { it.length >= 4 && it !in STOP_WORDS }.toSet()
+        val sameBar = maxOf(2, (head.size + 2) / 3)
+        fun shared(title: String): Int {
+            val words = RX_WORDS.findAll(title.lowercase()).map { it.value }.filter { it.length >= 4 && it !in STOP_WORDS }.toSet()
+            return head.count { w -> w in words || (w.length >= 5 && words.any { it.startsWith(w.take(5)) }) }
+        }
         val same = ArrayList<StoryLink>()
         val near = ArrayList<StoryLink>()
         for (item in items) {
@@ -326,33 +346,47 @@ class ArticleTextExtractor(
             // A post about a story is not a report of it: these arrive with the newsroom's name
             // inside the headline and nowhere to go but a login wall.
             if (domain != null && domain.removePrefix("www.") in SOCIAL) continue
+            val carries = shared(item.title)
+            if (carries < 2) continue
             val link = StoryLink(
-                title = cleanTitle(item.title),
+                title = wireTitle(item.title),
                 url = item.link,
                 outlet = item.sourceName ?: domain ?: continue,
                 domain = domain,
                 publishedAt = news.openwire.domain.engine.NewsProcessor.parseDate(item.pubDate),
                 imageUrl = item.imageUrl,
             )
-            if (aboutTitle(item.title, clean)) same += link else near += link
+            if (carries >= sameBar) same += link else near += link
         }
         // A minute's grace: the same report syndicated elsewhere carries a stamp a few seconds
         // either side of the original and is not an update to it.
         val after = (publishedAt ?: 0L) + 60_000L
+        // The two sections are built from one pile, so a report that is new enough to be an
+        // update would otherwise be printed twice — once as what has happened since, and again
+        // as who else ran it. It is the first of those; the second gets what is left.
+        val updates = same.asSequence()
+            .filter { it.publishedAt != null && it.publishedAt > after }
+            // The same report syndicated hours later is not a development of it. Only a
+            // headline that says something the one being read does not counts as an update.
+            .filter { news.openwire.domain.engine.FeedWeaver.calculateTitleSimilarity(it.title, clean) < 0.75 }
+            .distinctBy { it.domain to it.title.lowercase() }
+            .sortedBy { it.publishedAt }
+            .take(max).toList()
+        val inUpdates = updates.map { it.url }.toSet()
         val thread = StoryThread(
-            // Who else ran this story: one line per newsroom, the one being read left out.
+            // Who else ran this story: one line per newsroom, the one being read left out —
+            // and one line per report. A wire story runs at a dozen papers under the agency's
+            // own headline, word for word; printing it a dozen times says nothing about the
+            // story and buries the newsrooms that wrote their own.
             outlets = same.asSequence()
-                .filter { it.domain != null && it.domain != home }
-                .distinctBy { it.domain }
+                .filter { it.domain != null && it.domain != home && it.url !in inUpdates }
                 .sortedByDescending { it.publishedAt ?: 0L }
+                .distinctBy { it.domain }
+                .distinctBy { news.openwire.domain.engine.FeedWeaver.normalizeTitleForComparison(it.title) }
                 .take(max).toList(),
             // How it has moved since: anything about it filed later, in the order it was filed,
             // the newsroom being read included — a follow-up of its own is still an update.
-            updates = same.asSequence()
-                .filter { it.publishedAt != null && it.publishedAt > after }
-                .distinctBy { it.domain to it.title.lowercase() }
-                .sortedBy { it.publishedAt }
-                .take(max).toList(),
+            updates = updates,
             // Near it, but not it.
             related = near.asSequence()
                 .filter { it.domain != null }
@@ -868,6 +902,12 @@ private val DATELINE = Regex("\\b[A-Z][A-Z .,'’-]{2,40}\\s*\\([^)]{2,40}\\)\\s
 private val ARTICLE_BODY = Regex("\"articleBody\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"")
 private val SENTENCE = Regex("(?<=[.!?])\\s+(?=[A-Z\"“])")
 private val PARA_BREAK = Regex("\\n\\s*\\n|\\n")
+
+/** A wire desk's prefix on a filed headline. */
+private val RX_WIRE_PREFIX = Regex(
+    "^(analysis|update \\d+|wrapup \\d+|rpt|refile|corrected|exclusive|factbox|timeline|explainer|breakingviews|insight|preview|instant view)\\s*[-\u2013\u2014]\\s*",
+    RegexOption.IGNORE_CASE,
+)
 
 /** Platforms that carry stories without reporting them. */
 private val SOCIAL = setOf(

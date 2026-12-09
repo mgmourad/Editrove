@@ -37,6 +37,7 @@ import news.openwire.R
 import news.openwire.i18n.tr
 import news.openwire.ui.home.mono
 import news.openwire.ui.home.sans
+import news.openwire.domain.live.LiveCatalog
 
 /**
  * Picture-in-Picture: what to put in the small window when the reader leaves the app with a
@@ -51,6 +52,16 @@ fun LivePipContent(live: LiveController, modifier: Modifier = Modifier) {
     val player by live.player.collectAsState()
     val n = now
     Box(modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        // A YouTube channel is not in the controller — it is a frame, and the frame goes with
+        // the page. In the tile it is built again: the picture carries on in the window, which
+        // is what the reader asked for by leaving with it playing.
+        val embedded = LiveEmbedState.channelId
+        if (n == null && embedded != null) {
+            LiveCatalog.CHANNELS.firstOrNull { it.id == embedded }?.youtubeId?.let { id ->
+                LiveEmbed(id, Modifier.fillMaxSize())
+                return@Box
+            }
+        }
         if (n == null) return@Box
         if (n.isVideo && player != null) {
             AndroidView(
@@ -109,10 +120,17 @@ const val ACTION_PIP_TOGGLE = "news.openwire.action.PIP_TOGGLE"
  * [playing] draws the first button as a pause or a play bar, so the caller must set the params
  * again whenever the stream stops or starts.
  */
-fun livePipParams(context: android.content.Context, isVideo: Boolean, playing: Boolean): PictureInPictureParams? {
+fun livePipParams(
+    context: android.content.Context,
+    isVideo: Boolean,
+    playing: Boolean,
+    /** A channel in a frame: no controller, so none of the tile's buttons would do anything. */
+    embedded: Boolean = false,
+): PictureInPictureParams? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
     val b = PictureInPictureParams.Builder()
         .setAspectRatio(if (isVideo) Rational(16, 9) else Rational(1, 1))
+    if (embedded) return b.build()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         fun broadcast(action: String, code: Int) = android.app.PendingIntent.getBroadcast(
             context, code, android.content.Intent(action).setPackage(context.packageName),

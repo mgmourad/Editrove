@@ -364,9 +364,13 @@ class EditroveActivity : ComponentActivity() {
         super.onUserLeaveHint()
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return
         if (isInPictureInPictureMode || isChangingConfigurations) return
-        val now = container.live.now.value ?: return
-        if (!now.playing) return
-        val params = news.openwire.live.livePipParams(this, now.isVideo, now.playing) ?: return
+        val now = container.live.now.value
+        val embedded = news.openwire.live.LiveEmbedState.channelId != null
+        if (now == null && !embedded) return
+        if (now != null && !now.playing) return
+        val params = news.openwire.live.livePipParams(
+            this, isVideo = now?.isVideo ?: true, playing = now?.playing ?: true, embedded = now == null,
+        ) ?: return
         runCatching { enterPictureInPictureMode(params) }
     }
 
@@ -406,6 +410,12 @@ class EditroveActivity : ComponentActivity() {
      */
     override fun onStop() {
         super.onStop()
+        // A channel playing in a frame has nothing holding it: left running out of sight it
+        // would be a news channel talking from inside a closed app, with no way to reach it.
+        // In the Picture-in-Picture tile it is still on screen, so it stays.
+        if (!isChangingConfigurations && !(android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && isInPictureInPictureMode)) {
+            news.openwire.live.LiveEmbedState.clear()
+        }
         if (isChangingConfigurations) return
         val choice = news.openwire.ui.theme.AppIcon.of(container.appearanceStore.appIcon.value)
         val app = applicationContext

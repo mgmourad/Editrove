@@ -175,10 +175,27 @@ fun LiveScreen(
     var fullscreen by remember { mutableStateOf(false) }
     // A YouTube channel playing in the page. It is not in [live]: a frame is not a stream we
     // hold, so nothing else in the app knows about it — and it goes when the page does.
-    var embedded by remember { mutableStateOf<Channel?>(null) }
-    var embedFull by remember { mutableStateOf(false) }
-    LaunchedEffect(onPage) { if (!onPage) { embedded = null; embedFull = false } }
-    LaunchedEffect(now?.id) { if (now != null) { embedded = null; embedFull = false } }
+    //
+    // It is held outside the composition, where Editrove's own player already lives, because
+    // going full screen asks for landscape, and landscape on a folded phone is wide enough
+    // for Editrove's unfolded layout — a different tree, built from nothing. State remembered
+    // in the page, saveable or not, did not survive the switch: the very act of making a
+    // channel full screen threw the channel away, and the full-screen window never opened.
+    val embedded = remember(LiveEmbedState.channelId) {
+        LiveCatalog.CHANNELS.firstOrNull { it.id == LiveEmbedState.channelId }
+    }
+    val embedFull = LiveEmbedState.fullscreen
+    // The page goes, the channel goes — but not on a flicker. Asking for landscape resizes
+    // the window, and a pager settling into its new size can report, for a frame or two, that
+    // this is not the page in front; taken at its word, the very act of going full screen
+    // closed the channel that was going full screen. A moment's grace tells the two apart,
+    // and while the full-screen window is up the question does not arise.
+    LaunchedEffect(onPage, embedFull) {
+        if (onPage || embedFull) return@LaunchedEffect
+        kotlinx.coroutines.delay(500)
+        LiveEmbedState.clear()
+    }
+    LaunchedEffect(now?.id) { if (now != null) LiveEmbedState.clear() }
 
     val channels = remember(appLanguage, lang) {
         LiveCatalog.channels(appLanguage).filter { lang == null || it.language == lang }
@@ -231,13 +248,13 @@ fun LiveScreen(
                     if (current != null) full("player") {
                         VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
                     } else if (shown != null) full("embed") {
-                        EmbedPanel(c, shown, playing = !embedFull, onClose = { embedded = null }, onFullscreen = { embedFull = true })
+                        EmbedPanel(c, shown, playing = !embedFull, onClose = { LiveEmbedState.clear() }, onFullscreen = { LiveEmbedState.fullscreen = true })
                     }
                 }
                 val open: (Channel) -> Unit = { ch ->
                     when {
                         ch.playsInApp -> {
-                            embedded = null
+                            LiveEmbedState.clear()
                             live.play(ch)
                             // The picture opens above the grid: go up to it, rather than
                             // leaving the reader looking at the tile they just tapped.
@@ -247,7 +264,7 @@ fun LiveScreen(
                         // player is stopped first: two channels at once is nobody's intention.
                         ch.embeds -> {
                             live.stop()
-                            embedded = ch
+                            LiveEmbedState.channelId = ch.id
                             if (!compact) scope.launch { toThePicture() }
                         }
                         else -> ch.webUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
@@ -264,7 +281,7 @@ fun LiveScreen(
                         compact && current != null && current.id == ch.id ->
                             VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
                         compact && shown != null && shown.id == ch.id ->
-                            EmbedPanel(c, shown, playing = !embedFull, onClose = { embedded = null }, onFullscreen = { embedFull = true })
+                            EmbedPanel(c, shown, playing = !embedFull, onClose = { LiveEmbedState.clear() }, onFullscreen = { LiveEmbedState.fullscreen = true })
                         else -> ChannelTile(c, ch, selected = current?.id == ch.id || shown?.id == ch.id) { open(ch) }
                     }
                 }
@@ -291,7 +308,7 @@ fun LiveScreen(
     }
 
     if (fullscreen && player != null) FullscreenVideo(player!!) { fullscreen = false }
-    embedded?.youtubeId?.let { id -> if (embedFull) FullscreenEmbed(id) { embedFull = false } }
+    embedded?.youtubeId?.let { id -> if (embedFull) FullscreenEmbed(id) { LiveEmbedState.fullscreen = false } }
 }
 
 private fun LazyGridScope.full(key: String, content: @Composable () -> Unit) =
@@ -560,9 +577,13 @@ private fun EmbedPanel(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(channel.name, style = sans(14.sp, FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tr(R.string.live_via_youtube), style = sans(11.sp), color = c.dim, maxLines = 1)
+                Text(
+                    if (nothing) tr(R.string.live_unavailable) else tr(R.string.live_via_youtube),
+                    style = sans(11.sp), color = if (nothing) c.red else c.dim, maxLines = 1,
+                )
             }
-            Icon(
+            // Nothing to make full screen while there is nothing playing.
+            if (!nothing) Icon(
                 Icons.Outlined.Fullscreen, tr(R.string.live_fullscreen), tint = c.text,
                 modifier = Modifier.clip(CircleShape).clickable(onClick = onFullscreen).padding(8.dp).size(20.dp),
             )
@@ -698,6 +719,21 @@ private fun Monogram(c: LivePalette, name: String, size: Dp) {
         Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(c.red, c.signal))),
         contentAlignment = Alignment.Center,
     ) { Text(letter, style = sans(15.sp, FontWeight.Bold), color = Color.White) }
+}
+
+/**
+ * What is playing in a frame, and whether it has the screen to itself.
+ *
+ * Outside the composition on purpose: a frame has no session to hold it, so this little
+ * object is the only thing that knows a YouTube channel is on — and it has to go on knowing
+ * through a change of layout. Asking for landscape makes a folded phone wide enough for the
+ * unfolded layout, which is a different tree built from nothing; anything the page remembered
+ * for itself was gone by the time the full-screen window would have opened.
+ */
+object LiveEmbedState {
+    var channelId by androidx.compose.runtime.mutableStateOf<String?>(null)
+    var fullscreen by androidx.compose.runtime.mutableStateOf(false)
+    fun clear() { channelId = null; fullscreen = false }
 }
 
 /**

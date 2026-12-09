@@ -12,9 +12,9 @@ android {
     defaultConfig {
         applicationId = "news.editrove"
         minSdk = 26
-        targetSdk = 37
-        versionCode = 36
-        versionName = "0.9.12"
+        targetSdk = 36
+        versionCode = 37
+        versionName = "0.9.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Editrove's built-in voices (sherpa-onnx) ship native code for ARM phones and tablets.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -52,13 +52,10 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
 
     buildTypes {
-        debug {
-            // A debug build is signed with the debug key, so it can never be installed over a
-            // release one. Giving it its own id lets both sit on the same phone at once —
-            // which is the only way to try a change on a device that carries real settings,
-            // and the only honest way to test a release APK without first wiping them.
-            applicationIdSuffix = ".debug"
-        }
+        // One Editrove on the phone, and one only: a debug build shares the release's id, so
+        // it replaces it rather than sitting beside it under a second icon. Testing a change
+        // therefore means building and installing a signed release, which is also the build
+        // the reader actually gets.
         release {
             isMinifyEnabled = true
             isShrinkResources = true

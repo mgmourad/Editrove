@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.13
+
+**The broadsheet's tools move to the masthead, the pile of sheets stops showing through, and the Live page joins the paper.**
+
+- **Turning a page no longer shows two pages at once.** The sheets of a pile are held still and slid over one another, but a page of this app paints no background of its own — the leaf of newsprint is laid once, under the whole app — so for the length of every turn you could see straight through the sheet coming across to the one underneath: both nameplates at once, both sets of headlines. Each sheet now carries the paper's own colour.
+- **The broadsheet's tools sit in the masthead bar.** Unfolded, the section, text size, love, share and save ran across the head of the first column, under the way back; they are across from it now, at the right of the bar, and the headline starts at the top of the page where it belongs.
+- **A photograph takes a second column only if it has the pixels for it.** A newspaper gives its lead two columns because the picture is worth the room; one that has not got the resolution for it goes soft when it is blown up, and a soft photograph twice the size is worse than a sharp one half of it. The picture is measured — the file's own width, not the page's wish — and given the second column only when it can fill it.
+- **Beside the feed, a story is read down rather than across.** A pane is half a screen wide, so a story set in columns came out two or three at a time and the page had to be dragged sideways every few paragraphs. The broadsheet is for the whole screen, where a page's worth is actually on it; in a split the story is set as a paper sets one but scrolls, exactly as it does folded.
+- **The Newspaper nameplate is half the size.** A title across two thirds of an unfolded page is a front page's; on a page you also scroll it is a billboard, and the first story began below the fold. Discover and Audio News come down with it, and the opening animation lands on the smaller nameplate without being told — it flies to wherever the page says its nameplate is.
+- **The Live page is in the Newspaper theme too.** It was a broadcast control room in every theme: studio black, a cyan signal and rounded tiles, on a reader who had set every other page in newsprint. It now takes the theme's own colours, rules and corners. The control room is unchanged in Editrove's own themes.
+- **Unfolded, two channels to a row.** Four tiles across made each logo a thumbnail; a channel grid is for recognising a station at a glance.
+- **Starting a channel takes you to the picture.** Unfolded the picture opens above the grid, and a channel started from halfway down left you looking at the tile you had just tapped.
+- **The now-playing pill is in the corner, and it has one job.** It sat halfway up the right-hand edge unfolded, because it was clearing a navigation pill that is only there when the phone is folded. Tapping it now goes back to what is playing — the Live page, at the top, on the right band — and the pill then goes, because the thing it pointed at is on the screen. Its ✕ is gone: a way back that can also stop the stream is a way back you have to aim at, and the stream has controls on its own page, in the notification and on the lock screen.
+- **A gold rule round the floating players.** The live pill, the briefing player and the story player are frosted, and a frosted pill takes its colour from whatever is behind it — over a photograph it all but disappeared. The rule reads on newsprint, on obsidian and on a picture alike, and it says the three belong together.
+- **Play and pause on the Picture-in-Picture tile.** Beside the headphones button, so a stream can be held without going to the notification shade. Some phones — Samsung's among them — draw their own media controls over the tile instead of an app's, and there the system's own pause is what you get.
+- **New sounds for the alerts, the breaking news and the Headlines Brief.** A channel keeps whatever sound it was made with for as long as it exists, so each is a new channel and the old one is deleted — which also clears any ringtone you had set on the old one by hand.
+- **The Headlines Brief is in the Notification Hub.** Each of its deliveries, by the clock, alongside the topics, the breaking alerts and the audio briefings. It was the one thing in the app that could reach you and did not appear on the page that lists everything that can.
+- **One Editrove on the phone again.** 0.9.12 gave the debug build an id of its own so it could sit beside the release; two icons on a launcher is worse than the problem it solved, so a debug build replaces the real one as it did before.
+
 ### 0.9.12
 
 **An opening of its own, the paper as a sheet you can see the edge of, and stories set like a broadsheet.**

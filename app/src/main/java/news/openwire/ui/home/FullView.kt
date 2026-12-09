@@ -261,7 +261,10 @@ private fun PaperFullPage(
                     .padding(start = 26.dp, end = 26.dp, top = top, bottom = bottom),
             ) {
                 ArticleBody(
-                    article, category, showMetaBar = true, saved = saved, liked = liked, actions = actions,
+                    // The page's tools are up in the masthead bar, not at the head of the first
+                    // column: a broadsheet does not print its own furniture twice, and the column
+                    // wants the room for the headline.
+                    article, category, showMetaBar = false, saved = saved, liked = liked, actions = actions,
                     paperColumns = 2, paperColumnWidth = columnWidth, paperColumnHeight = columnHeight,
                     asPaper = true,
                 )
@@ -280,6 +283,19 @@ private fun PaperFullPage(
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = g.textPrimary, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(backLabel, style = sans(13.sp, FontWeight.SemiBold), color = g.textPrimary)
+            }
+            // The section and the page's tools, across the head of the sheet from the way back.
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    Modifier.clip(PillShape).background(g.accent.copy(alpha = 0.15f))
+                        .border(1.dp, g.accent.copy(alpha = 0.30f), PillShape)
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                ) { Text(category.uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.1.em), color = g.accentSoft) }
+                TextSizeControl(actions.onTextScale, border = g.hairline)
+                SpringToggle(liked, ToggleKind.LIKE, { actions.onToggleLiked(article) }, background = g.chipFill, border = g.hairline, padding = 8.dp)
+                ShareButton(article, background = g.chipFill, border = g.hairline, padding = 8.dp)
+                SpringToggle(saved, ToggleKind.BOOKMARK, { actions.onToggleSaved(article) }, background = g.chipFill, border = g.hairline, padding = 8.dp)
             }
         }
     }

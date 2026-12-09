@@ -189,44 +189,20 @@ fun ReaderPane(
         } else {
             val scroll = rememberScrollState()
             var summaryBottom by remember(a.id) { mutableStateOf(Float.MAX_VALUE) }
-            // Newspaper, with room: the story is set in columns and the page runs sideways,
-            // the way a broadsheet is read — turned across, not scrolled down.
-            if (asPaper) {
-                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val pad = 22.dp
-                    val colHeight = maxHeight - pad * 2
-                    // Columns of about three hundred points: narrow enough that the eye drops
-                    // to the next line without hunting for it, which is why a paper sets them.
-                    val colWidth = 300.dp
-                    val across = rememberScrollState()
-                    androidx.compose.foundation.layout.Row(
-                        Modifier.fillMaxSize().background(Glass.canvas)
-                            .horizontalScroll(across),
-                    ) {
-                        Box(
-                            Modifier.fillMaxHeight().background(Glass.canvas)
-                                .padding(horizontal = 24.dp, vertical = pad),
-                        ) {
-                            ArticleBody(
-                                a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions,
-                                onSummaryBottom = { summaryBottom = it },
-                                paperColumns = 2, paperColumnWidth = colWidth, paperColumnHeight = colHeight,
-                                asPaper = true,
-                            )
-                        }
-                    }
-                }
-            } else {
-            Box(Modifier.fillMaxSize()) {
+            // Beside the feed the story is read down, not across, in either theme. A pane is
+            // half a screen wide: columns of type set in it come out two or three at a time,
+            // so the page has to be dragged sideways every few seconds to read a paragraph —
+            // the broadsheet is for the whole screen, where a page's worth is actually on it.
+            // Newspaper still sets the story as a paper sets one; only the direction changes.
+            Box(Modifier.fillMaxSize().then(if (asPaper) Modifier.background(Glass.canvas) else Modifier)) {
                 Column(
                     Modifier.fillMaxSize().verticalScroll(scroll)
                         .padding(start = 28.dp, end = 28.dp, top = 20.dp, bottom = TO_TOP_CLEARANCE),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it })
+                    ArticleBody(a, category, showMetaBar = true, saved = saved, liked = liked, actions = actions, onSummaryBottom = { summaryBottom = it }, asPaper = asPaper)
                 }
                 BackToTop(scroll, summaryBottom, Modifier.align(Alignment.BottomEnd).padding(end = 24.dp, bottom = 24.dp))
-            }
             }
         }
     }
@@ -1199,14 +1175,8 @@ internal fun HeroPhoto(
 ) {
     val g = Glass
     val feed = article.imageUrl?.takeIf { it.startsWith("http") }
-    val page = content?.imageUrl?.takeIf { it.startsWith("http") }
     val upgraded = remember(feed) { feed?.let { news.openwire.domain.engine.ImageExtractor.highRes(it) } }
-    val full = when {
-        upgraded != null && upgraded != feed -> upgraded // a known large size of the same photo
-        page != null -> news.openwire.domain.engine.ImageExtractor.highRes(page) ?: page
-        loading && feed != null -> null // wait for the page's photo; the thumbnail develops meanwhile
-        else -> feed
-    }
+    val full = heroSource(article, content, loading)
     Box(
         modifier.fillMaxWidth().aspectRatio(aspect)
             .sharedArticleImage(article.id, hasImage = feed != null, cornerRadius = radius)
@@ -1245,6 +1215,49 @@ internal fun HeroPhoto(
 }
 
 /**
+ * The photograph a reading page will actually show, at the largest size known of it: the
+ * publisher's own picture where the page gave one, otherwise the card's, upgraded to a bigger
+ * size of the same image where the address says one exists.
+ */
+internal fun heroSource(
+    article: Article,
+    content: news.openwire.data.remote.ArticleContent?,
+    loading: Boolean,
+): String? {
+    val feed = article.imageUrl?.takeIf { it.startsWith("http") }
+    val page = content?.imageUrl?.takeIf { it.startsWith("http") }
+    val upgraded = feed?.let { news.openwire.domain.engine.ImageExtractor.highRes(it) }
+    return when {
+        upgraded != null && upgraded != feed -> upgraded // a known large size of the same photo
+        page != null -> news.openwire.domain.engine.ImageExtractor.highRes(page) ?: page
+        loading && feed != null -> null // wait for the page's photo; the thumbnail develops meanwhile
+        else -> feed
+    }
+}
+
+/**
+ * How many pixels across the photograph itself is — not how many the page would like it to be.
+ *
+ * Coil is asked for the picture at its own size; the decode is shared with the one the page
+ * then shows, so nothing is fetched twice. Null until the answer is in, and null for a picture
+ * that will not load at all.
+ */
+@Composable
+internal fun rememberPicturePixels(url: String?): Int? {
+    val context = LocalContext.current
+    return androidx.compose.runtime.produceState<Int?>(null, url) {
+        val u = url ?: return@produceState
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val request = coil.request.ImageRequest.Builder(context).data(u)
+                    .size(coil.size.Size.ORIGINAL).allowHardware(false).build()
+                (coil.Coil.imageLoader(context).execute(request) as? coil.request.SuccessResult)?.drawable?.intrinsicWidth
+            }.getOrNull()?.takeIf { it > 0 }
+        }
+    }.value
+}
+
+/**
  * The story made up as a page of a broadsheet, for the unfolded screen.
  *
  * It hands [PaperColumnsPage] the three things a compositor needs — the furniture, the text,
@@ -1273,9 +1286,24 @@ private fun PaperStory(
         RX_RTL.containsMatchIn(article.title.take(40)) || RX_RTL.containsMatchIn(text.take(80))
     }
     val gap = 18.dp * 2 + 1.dp
-    val heroWidth = columnWidth * 2 + gap
-    // 16:9 for the lead across two columns, 4:3 for a single-column picture, each with the
-    // room its credit line needs under it.
+    // One column or two, decided by the photograph rather than by the page.
+    //
+    // A newspaper gives its lead two columns because the picture is worth the room. A picture
+    // that has not got the pixels for it is not: blown up to two columns it goes soft, and a
+    // soft photograph twice the size is worse than a sharp one half of it. So the picture is
+    // measured, and it is given the second column only when it can actually fill it. Until the
+    // measurement is in, one column — the width that can never be wrong.
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val pixels = rememberPicturePixels(if (showFeatureImage) heroSource(article, content, loading) else null)
+    val twoWide = columnWidth * 2 + gap
+    val wideEnough = remember(pixels, twoWide, density.density) {
+        // A little short of the full width still prints sharp; a third short does not.
+        pixels != null && pixels >= with(density) { twoWide.toPx() } * 0.8f
+    }
+    val heroWidth = if (wideEnough) twoWide else columnWidth
+    val heroColumns = if (wideEnough) 2 else 1
+    // 16:9 for the lead, 4:3 for a single-column picture, each with the room its credit line
+    // needs under it.
     val heroHeight = heroWidth * 9f / 16f + 30.dp
     val pictureHeight = columnWidth * 3f / 4f + 30.dp
     val pictures = content?.media.orEmpty()
@@ -1296,6 +1324,7 @@ private fun PaperStory(
             }
         },
         heroHeight = heroHeight,
+        heroColumns = heroColumns,
         pictures = pictures,
         pictureHeight = pictureHeight,
         furniture = furniture,

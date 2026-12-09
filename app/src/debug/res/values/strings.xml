@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
-<resources>
-    <!-- So a debug build is never mistaken for the real one on the launcher. -->
-    <string name="app_name" translatable="false">Editrove (debug)</string>
-</resources>

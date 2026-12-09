@@ -560,6 +560,15 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                 )
             }
 
+            // Coming out of the Picture-in-Picture tile: back to what was in it, wherever
+            // the app was left.
+            LaunchedEffect(news.openwire.live.LiveFocus.wanted) {
+                if (!news.openwire.live.LiveFocus.wanted) return@LaunchedEffect
+                news.openwire.live.LiveFocus.wanted = false
+                news.openwire.live.LiveFocus.pending = true
+                vm.selectTab(NavTab.LIVE)
+            }
+
             // In-app update notification.
             news.openwire.update.UpdateBanner(app.container.updateManager, onOpen = { vm.openUpdates() }, Modifier.align(Alignment.TopCenter))
 

@@ -181,9 +181,7 @@ fun LiveScreen(
     // for Editrove's unfolded layout — a different tree, built from nothing. State remembered
     // in the page, saveable or not, did not survive the switch: the very act of making a
     // channel full screen threw the channel away, and the full-screen window never opened.
-    val embedded = remember(LiveEmbedState.channelId) {
-        LiveCatalog.CHANNELS.firstOrNull { it.id == LiveEmbedState.channelId }
-    }
+    val embedded = embeddedChannel
     val embedFull = LiveEmbedState.fullscreen
     // The page goes, the sound goes — but the channel is remembered, so the pill can offer
     // the way back to it. The frame itself is only built while this is the page in front:
@@ -201,12 +199,23 @@ fun LiveScreen(
     val results by produceState(emptyList<Station>(), searched) { value = radio.search(searched) }
     val languages = remember { (LiveCatalog.CHANNELS.map { it.language } + LiveCatalog.STATIONS.mapNotNull { it.language }).distinct() }
 
-    // Coming back from the pill, or starting a channel with the picture above the grid: the
-    // page goes to the top, where what is on the air actually is.
-    suspend fun toThePicture() { runCatching { grid.animateScrollToItem(0) } }
+    // Coming back from the pill, or starting a channel: the page goes to the picture.
+    //
+    // Unfolded that is the top, where the panel stands above the grid. Folded there is no room
+    // for a panel above the grid, so a channel opens in its own tile — and the top of the page
+    // is then the masthead, not the channel. Going "back to what is playing" and landing on
+    // the band buttons is not going back to it.
+    suspend fun toThePicture() {
+        val onAir = now?.id ?: LiveEmbedState.channelId
+        val row = channels.indexOfFirst { it.id == onAir }
+        // Two items stand before the grid: the head and the language strip.
+        val target = if (compact && row >= 0) row + 2 else 0
+        runCatching { grid.animateScrollToItem(target) }
+    }
     LaunchedEffect(LiveFocus.pending) {
         if (!LiveFocus.pending) return@LaunchedEffect
         now?.let { band = if (it.isVideo) Band.TV else Band.RADIO }
+        if (now == null && LiveEmbedState.channelId != null) band = Band.TV
         toThePicture()
         LiveFocus.pending = false
     }
@@ -258,7 +267,7 @@ fun LiveScreen(
                         // player is stopped first: two channels at once is nobody's intention.
                         ch.embeds -> {
                             live.stop()
-                            LiveEmbedState.channelId = ch.id
+                            LiveEmbedState.play(ch.id)
                             if (!compact) scope.launch { toThePicture() }
                         }
                         else -> ch.webUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
@@ -535,7 +544,7 @@ private fun EmbedPanel(
     onFullscreen: () -> Unit,
 ) {
     val context = LocalContext.current
-    var nothing by remember(channel.id) { mutableStateOf(false) }
+    val nothing = LiveEmbedState.nothingToPlay
     Column(Modifier.clip(Corner(20.dp)).background(Color.Black).border(1.dp, c.line, Corner(20.dp))) {
         Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
             // A newsroom that is between bulletins, or one that does not allow its channel to
@@ -563,7 +572,7 @@ private fun EmbedPanel(
                     }
                 }
             } else if (playing) {
-                LiveEmbed(channel.youtubeId.orEmpty(), Modifier.fillMaxSize()) { nothing = true }
+                LiveEmbedHost(channel.youtubeId.orEmpty(), Modifier.fillMaxSize())
             }
         }
         Row(Modifier.fillMaxWidth().background(c.surface).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -716,26 +725,18 @@ private fun Monogram(c: LivePalette, name: String, size: Dp) {
 }
 
 /**
- * What is playing in a frame, and whether it has the screen to itself.
- *
- * Outside the composition on purpose: a frame has no session to hold it, so this little
- * object is the only thing that knows a YouTube channel is on — and it has to go on knowing
- * through a change of layout. Asking for landscape makes a folded phone wide enough for the
- * unfolded layout, which is a different tree built from nothing; anything the page remembered
- * for itself was gone by the time the full-screen window would have opened.
- */
-object LiveEmbedState {
-    var channelId by androidx.compose.runtime.mutableStateOf<String?>(null)
-    var fullscreen by androidx.compose.runtime.mutableStateOf(false)
-    fun clear() { channelId = null; fullscreen = false }
-}
-
-/**
  * A request to show what is on the air: the Live page goes to the top and switches to the
  * band the stream is on. Set by the now-playing pill, which exists for exactly this.
  */
 object LiveFocus {
     var pending by androidx.compose.runtime.mutableStateOf(false)
+
+    /**
+     * Not just "scroll to it" but "go there": set from outside the app's own navigation —
+     * coming back out of the Picture-in-Picture tile, where the reader expects to land on
+     * what they were watching and not on whatever page the app happened to be left on.
+     */
+    var wanted by androidx.compose.runtime.mutableStateOf(false)
 }
 
 /** A band to open the Live page on (from a deep link), used once. */

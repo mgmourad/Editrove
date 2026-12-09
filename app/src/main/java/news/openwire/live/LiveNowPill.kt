@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Radio
@@ -71,12 +72,11 @@ import news.openwire.ui.theme.rememberReduceMotion
  * the screen. The ✕ at its end closes the stream from wherever they are, which is the one
  * thing the way back cannot do for them.
  *
- * A YouTube channel is here too, and it is the one thing on this pill that is not making a
- * sound. A channel in a frame stops when its page is left — there is no session to carry it
- * and no right to play it out of sight — so what the pill offers for one is the way back to
- * it, and it says so: the band reads PAUSED and the spectrum stands still. Leaving a channel
- * and losing it entirely was the thing worth fixing; a pill that claimed it was still playing
- * would have been a worse fix than none.
+ * A YouTube channel is here too, and it brings its picture with it. A frame may be shown and
+ * may not be used to play YouTube's sound with nothing to look at, so leaving the Live page
+ * does not stop the channel — it moves it into this pill, where it goes on playing at the
+ * size of a postage stamp. That is the whole of what makes it allowed, and it is also, as it
+ * turns out, what a mini player has always been.
  *
  * It is the only thing that says a stream is running once the reader has left that page, so it
  * follows them; it sits above the navigation pill and clear of the reader's back-to-top button
@@ -95,12 +95,8 @@ fun LiveNowPill(
     val now by live.now.collectAsState()
     val g = Glass
     // What the pill is for, whichever player it came from.
-    val paused = now == null
-    val channel = if (paused) {
-        LiveEmbedState.channelId?.let { id -> news.openwire.domain.live.LiveCatalog.CHANNELS.firstOrNull { it.id == id } }
-    } else {
-        null
-    }
+    val channel = if (now == null) embeddedChannel else null
+    val frame = channel?.youtubeId
     val title = now?.title ?: channel?.name
     val video = now?.isVideo ?: true
     AnimatedVisibility(
@@ -110,8 +106,7 @@ fun LiveNowPill(
         modifier = modifier,
     ) {
         val name = title ?: return@AnimatedVisibility
-        val band = tr(if (video) R.string.live_tv else R.string.live_radio) +
-            if (paused) " · " + tr(R.string.live_paused) else ""
+        val band = tr(if (video) R.string.live_tv else R.string.live_radio)
         Box(
             Modifier.widthIn(max = 260.dp)
                 // Outside the clip, so the whole rule shows rather than its inner half.
@@ -132,22 +127,31 @@ fun LiveNowPill(
         ) {
             // The spectrum is the pill's backing, not an ornament beside the words: it fills the
             // pill edge to edge, faint enough to read the name straight over it.
-            news.openwire.ui.home.RibbonWave(now?.playing == true, Modifier.matchParentSize().alpha(if (paused) 0.22f else 0.40f), strands = 5)
+            if (frame == null) news.openwire.ui.home.RibbonWave(now?.playing == true, Modifier.matchParentSize().alpha(0.40f), strands = 5)
             // Over the figure, under the name: the same wash every waveform carries.
-            Box(Modifier.matchParentSize().waveScrim())
+            if (frame == null) Box(Modifier.matchParentSize().waveScrim())
             Row(
                 Modifier.padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    if (video) Icons.Outlined.Tv else Icons.Outlined.Radio, null,
-                    tint = if (paused) g.textSecondary else g.accent, modifier = Modifier.size(17.dp),
-                )
+                // The channel itself, where the glyph would be: still playing, still on screen.
+                if (frame != null) {
+                    news.openwire.live.LiveEmbedHost(
+                        frame,
+                        Modifier.width(62.dp).height(35.dp)
+                            .clip(news.openwire.ui.theme.Corner(8.dp)),
+                    )
+                } else {
+                    Icon(
+                        if (video) Icons.Outlined.Tv else Icons.Outlined.Radio, null,
+                        tint = g.accent, modifier = Modifier.size(17.dp),
+                    )
+                }
                 Spacer(Modifier.width(8.dp))
                 androidx.compose.foundation.layout.Column(Modifier.widthIn(max = 158.dp)) {
                     Text(
                         band.uppercase(), style = mono(8.5.sp, FontWeight.SemiBold, 0.16.sp).copy(shadow = news.openwire.ui.home.WaveShadow),
-                        color = if (paused) g.textSecondary else g.accentSoft, maxLines = 1,
+                        color = g.accentSoft, maxLines = 1,
                     )
                     Text(
                         name, style = sans(12.5.sp, FontWeight.SemiBold).copy(shadow = news.openwire.ui.home.WaveShadow), color = g.textPrimary,

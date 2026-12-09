@@ -37,7 +37,6 @@ import news.openwire.R
 import news.openwire.i18n.tr
 import news.openwire.ui.home.mono
 import news.openwire.ui.home.sans
-import news.openwire.domain.live.LiveCatalog
 
 /**
  * Picture-in-Picture: what to put in the small window when the reader leaves the app with a
@@ -55,12 +54,9 @@ fun LivePipContent(live: LiveController, modifier: Modifier = Modifier) {
         // A YouTube channel is not in the controller — it is a frame, and the frame goes with
         // the page. In the tile it is built again: the picture carries on in the window, which
         // is what the reader asked for by leaving with it playing.
-        val embedded = LiveEmbedState.channelId
-        if (n == null && embedded != null) {
-            LiveCatalog.CHANNELS.firstOrNull { it.id == embedded }?.youtubeId?.let { id ->
-                LiveEmbed(id, Modifier.fillMaxSize())
-                return@Box
-            }
+        embeddedChannel?.youtubeId?.takeIf { n == null }?.let { id ->
+            LiveEmbedHost(id, Modifier.fillMaxSize())
+            return@Box
         }
         if (n == null) return@Box
         if (n.isVideo && player != null) {
@@ -130,7 +126,30 @@ fun livePipParams(
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return null
     val b = PictureInPictureParams.Builder()
         .setAspectRatio(if (isVideo) Rational(16, 9) else Rational(1, 1))
-    if (embedded) return b.build()
+    // A channel in a frame has no controller, but it does have a player: the one button that
+    // means anything on its tile is hold-and-let-go, and the frame answers it through the
+    // same bridge the page uses.
+    if (embedded) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val hold = tr(if (playing) R.string.action_pause else R.string.live_play)
+            b.setActions(
+                listOf(
+                    android.app.RemoteAction(
+                        android.graphics.drawable.Icon.createWithResource(
+                            context, if (playing) R.drawable.ic_pip_pause else R.drawable.ic_pip_play,
+                        ),
+                        hold, hold,
+                        android.app.PendingIntent.getBroadcast(
+                            context, 4703,
+                            android.content.Intent(ACTION_PIP_TOGGLE).setPackage(context.packageName),
+                            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+                        ),
+                    ),
+                ),
+            )
+        }
+        return b.build()
+    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
         fun broadcast(action: String, code: Int) = android.app.PendingIntent.getBroadcast(
             context, code, android.content.Intent(action).setPackage(context.packageName),

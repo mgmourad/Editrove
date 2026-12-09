@@ -401,8 +401,12 @@
     <string name="live_on_now">On Now</string>
     <string name="live_now_playing">Now Playing</string>
     <string name="live_stop">Stop</string>
+    <string name="live_via_youtube">Live on YouTube · playing in Editrove</string>
+    <string name="live_fullscreen">Full screen</string>
+    <string name="live_open_youtube">Open in YouTube</string>
+    <string name="live_embed_nothing">%1$s isn’t on the air on YouTube just now.</string>
     <string name="live_play">Play</string>
-    <string name="live_tv_note">Streams come straight from each broadcaster. Channels marked YouTube have no open stream and open their official live page.</string>
+    <string name="live_tv_note">Streams come straight from each broadcaster. Channels marked YouTube have no open stream of their own: they play here in YouTube\'s own player, and stop when you leave this page.</string>
     <string name="live_radio_note">More stations from the open Radio Browser directory (radio-browser.info). Only your country or search words are sent.</string>
     <string name="text_size">Text Size</string>
     <string name="text_size_hint">Stories open at this size. The small and large A buttons at the top of any story change it too.</string>

@@ -871,6 +871,10 @@ private fun TabFeed(
                     appLanguage = news.openwire.domain.engine.Languages.effective(userSettings.language),
                     country = userSettings.edition.country,
                     compact = compact,
+                    // A channel playing in a frame has no session behind it, so nothing would
+                    // stop it once the page is no longer the one being read. The page says
+                    // whether it is in front, and the frame goes when it is not.
+                    onPage = pager.settledPage == page,
                 )
                 return@page
             }

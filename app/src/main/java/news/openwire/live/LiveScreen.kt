@@ -43,6 +43,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -157,6 +158,8 @@ fun LiveScreen(
     country: String,
     /** Folded, where a channel's picture opens in the channel's own place in the grid. */
     compact: Boolean = true,
+    /** False while the pager is holding this page beside the one being read. */
+    onPage: Boolean = true,
 ) {
     val c = livePalette()
     val context = LocalContext.current
@@ -170,6 +173,12 @@ fun LiveScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var searched by rememberSaveable { mutableStateOf("") }
     var fullscreen by remember { mutableStateOf(false) }
+    // A YouTube channel playing in the page. It is not in [live]: a frame is not a stream we
+    // hold, so nothing else in the app knows about it — and it goes when the page does.
+    var embedded by remember { mutableStateOf<Channel?>(null) }
+    var embedFull by remember { mutableStateOf(false) }
+    LaunchedEffect(onPage) { if (!onPage) { embedded = null; embedFull = false } }
+    LaunchedEffect(now?.id) { if (now != null) { embedded = null; embedFull = false } }
 
     val channels = remember(appLanguage, lang) {
         LiveCatalog.channels(appLanguage).filter { lang == null || it.language == lang }
@@ -217,27 +226,46 @@ fun LiveScreen(
                 // the grid is two columns and a panel on top pushes every channel off the
                 // screen, so the picture opens where the channel's own tile is instead and
                 // the reader's place in the list is kept.
-                if (current != null && !compact) full("player") {
-                    VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
+                val shown = embedded
+                if (!compact) {
+                    if (current != null) full("player") {
+                        VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
+                    } else if (shown != null) full("embed") {
+                        EmbedPanel(c, shown, playing = !embedFull, onClose = { embedded = null }, onFullscreen = { embedFull = true })
+                    }
+                }
+                val open: (Channel) -> Unit = { ch ->
+                    when {
+                        ch.playsInApp -> {
+                            embedded = null
+                            live.play(ch)
+                            // The picture opens above the grid: go up to it, rather than
+                            // leaving the reader looking at the tile they just tapped.
+                            if (!compact) scope.launch { toThePicture() }
+                        }
+                        // A YouTube channel plays here now, not in another app. Editrove's own
+                        // player is stopped first: two channels at once is nobody's intention.
+                        ch.embeds -> {
+                            live.stop()
+                            embedded = ch
+                            if (!compact) scope.launch { toThePicture() }
+                        }
+                        else -> ch.webUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+                    }
                 }
                 items(
                     channels,
                     key = { it.id },
-                    span = { ch -> if (compact && current?.id == ch.id) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                    span = { ch ->
+                        if (compact && (current?.id == ch.id || shown?.id == ch.id)) GridItemSpan(maxLineSpan) else GridItemSpan(1)
+                    },
                 ) { ch ->
-                    if (compact && current != null && current.id == ch.id) {
-                        VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
-                    } else {
-                        ChannelTile(c, ch, selected = current?.id == ch.id) {
-                            if (ch.playsInApp) {
-                                live.play(ch)
-                                // The picture opens above the grid: go up to it, rather than
-                                // leaving the reader looking at the tile they just tapped.
-                                if (!compact) scope.launch { toThePicture() }
-                            } else {
-                                ch.webUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
-                            }
-                        }
+                    when {
+                        compact && current != null && current.id == ch.id ->
+                            VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
+                        compact && shown != null && shown.id == ch.id ->
+                            EmbedPanel(c, shown, playing = !embedFull, onClose = { embedded = null }, onFullscreen = { embedFull = true })
+                        else -> ChannelTile(c, ch, selected = current?.id == ch.id || shown?.id == ch.id) { open(ch) }
                     }
                 }
                 full("note") { Note(c, tr(R.string.live_tv_note)) }
@@ -263,6 +291,7 @@ fun LiveScreen(
     }
 
     if (fullscreen && player != null) FullscreenVideo(player!!) { fullscreen = false }
+    embedded?.youtubeId?.let { id -> if (embedFull) FullscreenEmbed(id) { embedFull = false } }
 }
 
 private fun LazyGridScope.full(key: String, content: @Composable () -> Unit) =
@@ -417,14 +446,18 @@ private fun ChannelThumbnail(c: LivePalette, ch: Channel, selected: Boolean) {
             painterResource(R.drawable.live_sticker), contentDescription = tr(R.string.live),
             modifier = Modifier.align(Alignment.TopEnd).padding(top = w * .05f, end = w * .04f).width(w * .32f),
         )
-        // External channels say where they open.
+        // Whose player a channel comes through, and whether it leaves Editrove to do it. The
+        // arrow is the whole of the difference: a channel that plays in the page does not get
+        // one, because nothing is being opened anywhere.
         if (!ch.playsInApp) Row(
             Modifier.align(Alignment.TopStart).padding(10.dp).clip(Corner(4.dp)).background(c.bg.copy(alpha = 0.7f)).padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("YouTube", style = mono(9.sp, FontWeight.SemiBold), color = c.text)
-            Spacer(Modifier.width(3.dp))
-            Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = c.text, modifier = Modifier.size(10.dp))
+            if (!ch.embeds) {
+                Spacer(Modifier.width(3.dp))
+                Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = c.text, modifier = Modifier.size(10.dp))
+            }
         }
         // The play mark in a dark rounded box, lifted by a soft shadow.
         val play = w * (if (selected) .15f else .13f)
@@ -464,6 +497,81 @@ private fun VideoPanel(c: LivePalette, now: NowLive, player: Player?, onClose: (
                 Text(
                     when { now.error != null -> tr(R.string.live_unavailable); now.buffering -> tr(R.string.live_tuning); else -> tr(R.string.live_on_now) },
                     style = sans(11.sp).copy(shadow = news.openwire.ui.home.WaveShadow), color = if (now.error != null) c.red else c.dim,
+                )
+            }
+            Icon(
+                Icons.Filled.Close, tr(R.string.live_stop), tint = c.text,
+                modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(8.dp).size(20.dp),
+            )
+        }
+    }
+}
+
+/**
+ * A YouTube channel in the page: the frame where the picture goes, and under it the same
+ * band the app's own player carries — the on-air light, the channel's name, a way to make it
+ * full screen, a way out to YouTube itself, and a way to close it.
+ *
+ * [playing] goes false while the full-screen copy is up, so the channel is not playing in two
+ * frames at once.
+ */
+@Composable
+private fun EmbedPanel(
+    c: LivePalette,
+    channel: Channel,
+    playing: Boolean,
+    onClose: () -> Unit,
+    onFullscreen: () -> Unit,
+) {
+    val context = LocalContext.current
+    var nothing by remember(channel.id) { mutableStateOf(false) }
+    Column(Modifier.clip(Corner(20.dp)).background(Color.Black).border(1.dp, c.line, Corner(20.dp))) {
+        Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black), contentAlignment = Alignment.Center) {
+            // A newsroom that is between bulletins, or one that does not allow its channel to
+            // be played anywhere but YouTube, both come back as nothing. Say which it is in
+            // Editrove's own words, and leave the door to YouTube open beside it.
+            if (nothing) {
+                Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        tr(R.string.live_embed_nothing, channel.name),
+                        style = sans(13.sp, lineHeight = 19.sp), color = Color.White.copy(alpha = 0.85f),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    channel.webUrl?.let { url ->
+                        Spacer(Modifier.height(12.dp))
+                        Row(
+                            Modifier.clip(PillShape).background(c.red)
+                                .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(tr(R.string.live_open_youtube), style = sans(13.sp, FontWeight.SemiBold), color = c.onRed)
+                            Spacer(Modifier.width(6.dp))
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, null, tint = c.onRed, modifier = Modifier.size(14.dp))
+                        }
+                    }
+                }
+            } else if (playing) {
+                LiveEmbed(channel.youtubeId.orEmpty(), Modifier.fillMaxSize()) { nothing = true }
+            }
+        }
+        Row(Modifier.fillMaxWidth().background(c.surface).padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            LiveBadge(c)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text(channel.name, style = sans(14.sp, FontWeight.SemiBold), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(tr(R.string.live_via_youtube), style = sans(11.sp), color = c.dim, maxLines = 1)
+            }
+            Icon(
+                Icons.Outlined.Fullscreen, tr(R.string.live_fullscreen), tint = c.text,
+                modifier = Modifier.clip(CircleShape).clickable(onClick = onFullscreen).padding(8.dp).size(20.dp),
+            )
+            channel.webUrl?.let { url ->
+                Icon(
+                    Icons.AutoMirrored.Filled.OpenInNew, tr(R.string.live_open_youtube), tint = c.dim,
+                    modifier = Modifier.clip(CircleShape)
+                        .clickable { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }
+                        .padding(8.dp).size(19.dp),
                 )
             }
             Icon(

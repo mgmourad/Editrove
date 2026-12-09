@@ -399,8 +399,12 @@
     <string name="live_on_now">Läuft jetzt</string>
     <string name="live_now_playing">Läuft</string>
     <string name="live_stop">Stopp</string>
+    <string name="live_via_youtube">Live auf YouTube · läuft in Editrove</string>
+    <string name="live_fullscreen">Vollbild</string>
+    <string name="live_open_youtube">In YouTube öffnen</string>
+    <string name="live_embed_nothing">%1$s ist gerade nicht auf YouTube auf Sendung.</string>
     <string name="live_play">Abspielen</string>
-    <string name="live_tv_note">Die Streams kommen direkt von den Sendern. Mit YouTube markierte Sender haben keinen offenen Stream und öffnen ihre offizielle Live-Seite.</string>
+    <string name="live_tv_note">Die Streams kommen direkt von den Sendern. Mit YouTube markierte Sender haben keinen eigenen offenen Stream: Sie laufen hier in YouTubes eigenem Player und stoppen, wenn Sie diese Seite verlassen.</string>
     <string name="live_radio_note">Weitere Sender aus dem offenen Radio-Browser-Verzeichnis (radio-browser.info). Gesendet werden nur dein Land oder deine Suchwörter.</string>
     <string name="text_size">Textgröße</string>
     <string name="text_size_hint">Meldungen öffnen in dieser Größe. Das kleine und das große A oben in jeder Meldung ändern sie ebenfalls.</string>

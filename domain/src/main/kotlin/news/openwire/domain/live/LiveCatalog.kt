@@ -9,9 +9,21 @@ import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
 /**
- * A live news channel. [stream] is the broadcaster's own public HLS stream, played in the
- * app; channels that publish none link to their official live page instead ([webUrl]),
- * which opens outside Editrove (no embedded third-party players, no trackers).
+ * A live news channel.
+ *
+ * [stream] is the broadcaster's own public HLS stream, played by Editrove's own player —
+ * which can hold a media session, so it carries on with the screen off, shows its controls on
+ * the lock screen and draws its own measured spectrum.
+ *
+ * A broadcaster that publishes no open stream but runs a 24-hour channel on YouTube gives
+ * [youtubeId] instead: the channel's id, which Editrove plays in the page through YouTube's
+ * own privacy-enhanced embed — the same way the Video Moments shelf plays a clip. That is a
+ * web player in a frame rather than a stream we hold, so it stops when the page is left: no
+ * media session, no lock screen, no background sound. It is still in Editrove's page instead
+ * of a jump out to another app.
+ *
+ * [webUrl] is the broadcaster's own live page: the way out for anything that cannot be
+ * played, and the way out a reader can always take.
  */
 data class Channel(
     val id: String,
@@ -20,8 +32,13 @@ data class Channel(
     val domain: String,
     val stream: String? = null,
     val webUrl: String? = null,
+    val youtubeId: String? = null,
 ) {
+    /** Played by Editrove's own player, with everything that brings. */
     val playsInApp: Boolean get() = stream != null
+
+    /** Played inside the page, in YouTube's frame. */
+    val embeds: Boolean get() = stream == null && youtubeId != null
 }
 
 /** A radio station: a direct audio stream (MP3/AAC/HLS). */
@@ -44,35 +61,35 @@ object LiveCatalog {
     val CHANNELS: List<Channel> = listOf(
         // English
         Channel("aje", "Al Jazeera English", "en", "aljazeera.com", "https://live-hls-apps-aje-fa.getaj.net/AJE/index.m3u8"),
-        Channel("f24en", "France 24 English", "en", "france24.com", webUrl = yt("France24_en")),
+        Channel("f24en", "France 24 English", "en", "france24.com", webUrl = yt("France24_en"), youtubeId = "UCQfwfsi5VrQ8yKZ-UWmAEFg"),
         Channel("dwen", "DW News", "en", "dw.com", "https://dwamdstream102.akamaized.net/hls/live/2015525/dwstream102/index.m3u8"),
         Channel("cbs", "CBS News 24/7", "en", "cbsnews.com", "https://cbsn-us.cbsnstream.cbsnews.com/out/v1/55a8648e8f134e82a470f83d562deeca/master.m3u8"),
         Channel("bloomberg", "Bloomberg Television", "en", "bloomberg.com", "https://bloomberg.com/media-manifest/streams/us.m3u8"),
         Channel("trtworld", "TRT World", "en", "trtworld.com", "https://tv-trtworld.medya.trt.com.tr/master.m3u8"),
         Channel("cna", "CNA", "en", "channelnewsasia.com", "https://d2e1asnsl7br7b.cloudfront.net/7782e205e72f43aeb4a48ec97f66ebbe/index.m3u8"),
-        Channel("nhk", "NHK World-Japan", "en", "nhk.or.jp", webUrl = yt("NHKWORLDJAPAN")),
+        Channel("nhk", "NHK World-Japan", "en", "nhk.or.jp", webUrl = yt("NHKWORLDJAPAN"), youtubeId = "UCSPEjw8F2nQDtmUKPFNF7_A"),
         Channel("livenow", "LiveNOW from FOX", "en", "livenowfox.com", "https://fox-foxnewsnow-vizio.amagi.tv/playlist.m3u8"),
-        Channel("sky", "Sky News", "en", "news.sky.com", webUrl = yt("SkyNews")),
-        Channel("nbc", "NBC News NOW", "en", "nbcnews.com", webUrl = yt("NBCNews")),
-        Channel("abc", "ABC News Live", "en", "abcnews.go.com", webUrl = yt("ABCNews")),
-        Channel("euronews", "Euronews", "en", "euronews.com", webUrl = yt("euronews")),
+        Channel("sky", "Sky News", "en", "news.sky.com", webUrl = yt("SkyNews"), youtubeId = "UCoMdktPbSTixAyNGwb-UYkQ"),
+        Channel("nbc", "NBC News NOW", "en", "nbcnews.com", webUrl = yt("NBCNews"), youtubeId = "UCeY0bbntWzzVIaj2z3QigXg"),
+        Channel("abc", "ABC News Live", "en", "abcnews.go.com", webUrl = yt("ABCNews"), youtubeId = "UCBi2mrWuNuyYy4gbM6fU18Q"),
+        Channel("euronews", "Euronews", "en", "euronews.com", webUrl = yt("euronews"), youtubeId = "UCSrZ3UV4jOidv8ppoVuvW9Q"),
         // Arabic
         Channel("aja", "Al Jazeera · الجزيرة", "ar", "aljazeera.net", "https://live-hls-web-aja.getaj.net/AJA/index.m3u8"),
         Channel("alarabiya", "Al Arabiya · العربية", "ar", "alarabiya.net", "https://live.alarabiya.net/alarabiapublish/alarabiya.smil/playlist.m3u8"),
         Channel("sna", "Sky News Arabia · سكاي نيوز عربية", "ar", "skynewsarabia.com", "https://stream.skynewsarabia.com/hls/sna.m3u8"),
-        Channel("f24ar", "France 24 Arabic · فرانس 24", "ar", "france24.com", webUrl = yt("France24_ar")),
+        Channel("f24ar", "France 24 Arabic · فرانس 24", "ar", "france24.com", webUrl = yt("France24_ar"), youtubeId = "UCdTyuXgmJkG_O8_75eqej-w"),
         Channel("dwar", "DW Arabic · دي دبليو عربية", "ar", "dw.com", "https://dwamdstream103.akamaized.net/hls/live/2015526/dwstream103/index.m3u8"),
         Channel("trtarabi", "TRT Arabi · تي آر تي عربي", "ar", "trtarabi.com", "https://tv-trtarabi.medya.trt.com.tr/master.m3u8"),
-        Channel("asharq", "Asharq News · الشرق", "ar", "asharq.com", webUrl = yt("AsharqNews")),
-        Channel("bbcar", "BBC News Arabic · بي بي سي عربي", "ar", "bbc.com", webUrl = "https://www.youtube.com/bbcarabic/live"),
-        Channel("alqahera", "Al Qahera News · القاهرة الإخبارية", "ar", "alqaheranews.net", webUrl = yt("AlQaheraNews")),
+        Channel("asharq", "Asharq News · الشرق", "ar", "asharq.com", webUrl = yt("AsharqNews"), youtubeId = "UCRJUVYt9gjg8MnlGacySUdg"),
+        Channel("bbcar", "BBC News Arabic · بي بي سي عربي", "ar", "bbc.com", webUrl = "https://www.youtube.com/bbcarabic/live", youtubeId = "UCelk6aHijZq-GJBBB9YpReA"),
+        Channel("alqahera", "Al Qahera News · القاهرة الإخبارية", "ar", "alqaheranews.net", webUrl = yt("AlQaheraNews"), youtubeId = "UCi97xPhaYMe9HAzLCh8CC9g"),
         // French
-        Channel("f24fr", "France 24", "fr", "france24.com", webUrl = yt("FRANCE24")),
-        Channel("euronewsfr", "Euronews en français", "fr", "fr.euronews.com", webUrl = yt("euronewsfr")),
+        Channel("f24fr", "France 24", "fr", "france24.com", webUrl = yt("FRANCE24"), youtubeId = "UCCCPCZNChQdGa9EkATeye4g"),
+        Channel("euronewsfr", "Euronews en français", "fr", "fr.euronews.com", webUrl = yt("euronewsfr"), youtubeId = "UCW2QcKZiU8aUGg4yxCIditg"),
         // Spanish
-        Channel("f24es", "France 24 Español", "es", "france24.com", webUrl = yt("France24_es")),
+        Channel("f24es", "France 24 Español", "es", "france24.com", webUrl = yt("France24_es"), youtubeId = "UCUdOoVWuWmgo1wByzcsyKDQ"),
         Channel("dwes", "DW Español", "es", "dw.com", "https://dwamdstream104.akamaized.net/hls/live/2015530/dwstream104/index.m3u8"),
-        Channel("rtve24h", "RTVE Canal 24 Horas", "es", "rtve.es", webUrl = yt("rtvenoticias")),
+        Channel("rtve24h", "RTVE Canal 24 Horas", "es", "rtve.es", webUrl = yt("rtvenoticias"), youtubeId = "UC7QZIf0dta-XPXsp9Hv4dTw"),
         // German
         Channel("tagesschau24", "tagesschau24", "de", "tagesschau.de", "https://tagesschau.akamaized.net/hls/live/2020115/tagesschau/tagesschau_1/master.m3u8"),
     )

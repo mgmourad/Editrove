@@ -399,8 +399,12 @@
     <string name="live_on_now">يُعرض الآن</string>
     <string name="live_now_playing">قيد التشغيل</string>
     <string name="live_stop">إيقاف</string>
+    <string name="live_via_youtube">مباشر على يوتيوب · يُعرض داخل Editrove</string>
+    <string name="live_fullscreen">ملء الشاشة</string>
+    <string name="live_open_youtube">فتح في يوتيوب</string>
+    <string name="live_embed_nothing">‏%1$s ليست على الهواء على يوتيوب الآن.</string>
     <string name="live_play">تشغيل</string>
-    <string name="live_tv_note">يأتي البث مباشرة من كل قناة. القنوات المعلّمة بـ YouTube ليس لها بث مفتوح وتُفتح صفحتها الرسمية للبث المباشر.</string>
+    <string name="live_tv_note">يأتي البث مباشرة من كل قناة. القنوات المعلّمة بـ YouTube ليس لها بث مفتوح خاص بها: تُعرض هنا داخل مشغّل يوتيوب نفسه، وتتوقف عند مغادرة هذه الصفحة.</string>
     <string name="live_radio_note">مزيد من المحطات من دليل Radio Browser المفتوح (radio-browser.info). لا يُرسل سوى بلدك أو كلمات البحث.</string>
     <string name="text_size">حجم النص</string>
     <string name="text_size_hint">تُفتح الأخبار بهذا الحجم. ويمكن تغييره أيضاً من زرّي A الصغير والكبير أعلى أي خبر.</string>

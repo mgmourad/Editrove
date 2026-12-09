@@ -399,8 +399,12 @@
     <string name="live_on_now">Ahora</string>
     <string name="live_now_playing">Sonando</string>
     <string name="live_stop">Detener</string>
+    <string name="live_via_youtube">En directo en YouTube · se reproduce en Editrove</string>
+    <string name="live_fullscreen">Pantalla completa</string>
+    <string name="live_open_youtube">Abrir en YouTube</string>
+    <string name="live_embed_nothing">%1$s no está en directo en YouTube ahora mismo.</string>
     <string name="live_play">Reproducir</string>
-    <string name="live_tv_note">Las emisiones llegan directamente de cada cadena. Los canales marcados con YouTube no tienen emisión abierta y abren su página oficial.</string>
+    <string name="live_tv_note">Las emisiones llegan directamente de cada cadena. Los canales marcados con YouTube no tienen emisión abierta propia: se reproducen aquí en el reproductor de YouTube y se detienen al salir de esta página.</string>
     <string name="live_radio_note">Más emisoras del directorio abierto Radio Browser (radio-browser.info). Solo se envía tu país o tus palabras de búsqueda.</string>
     <string name="text_size">Tamaño del texto</string>
     <string name="text_size_hint">Las noticias se abren con este tamaño. Los botones A pequeña y A grande de cada noticia también lo cambian.</string>

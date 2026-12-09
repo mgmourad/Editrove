@@ -8,6 +8,7 @@ Editrove 0.9.13
 • A photograph takes a second column only when it has the pixels to fill it. A sharp picture half the size beats a soft one twice it.
 • Beside the feed, a story is read down rather than across: columns are for the whole screen.
 • The Newspaper nameplate is half the size, so the first story is above the fold. Discover and Audio News come down with it.
+• New: the fourteen YouTube news channels — France 24, Sky News, NBC News NOW, ABC News Live, euronews, NHK, Asharq, BBC Arabic and the rest — play inside Editrove instead of handing the screen to the YouTube app.
 • The Live page is in the Newspaper theme too, and unfolded it shows two channels to a row.
 • Starting a channel takes you up to the picture.
 • The now-playing pill sits in the corner and takes you back to what is playing.

@@ -911,6 +911,7 @@ fun FloatingPlayerPill(player: BriefingPlayer, haze: HazeState?, modifier: Modif
                 if (haze != null) Modifier.glassSurface(PillShape, fill = Color.Transparent, elevation = 18.dp).frostedGlass(haze)
                 else Modifier.glassSurface(PillShape, fill = g.glassElevated, elevation = 18.dp),
             )
+            .goldRim()
             .clip(PillShape),
     ) {
       Row(

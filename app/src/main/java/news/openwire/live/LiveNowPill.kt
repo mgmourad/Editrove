@@ -25,14 +25,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Tv
 import androidx.compose.material3.Icon
@@ -55,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import news.openwire.R
 import news.openwire.i18n.tr
 import news.openwire.ui.home.glassSurface
+import news.openwire.ui.home.goldRim
 import news.openwire.ui.home.mono
 import news.openwire.ui.home.sans
 import news.openwire.ui.theme.Glass
@@ -63,23 +62,32 @@ import news.openwire.ui.theme.rememberReduceMotion
 
 /**
  * What is on the air, anywhere in the app: a small pill in the bottom corner with the band's
- * glyph (TV or radio), the station's name over a spectrum of its own, and an ✕ that closes the
- * stream. A tap goes back to the Live page. It is the only thing that says a stream is running
- * once the reader has left that page, so it follows them; it sits above the navigation pill and
- * clear of the reader's back-to-top button (see the caller's offset).
+ * glyph (TV or radio) and the station's name over a spectrum of its own.
+ *
+ * It does one thing. A tap takes the reader back to what is playing — the Live page, at the
+ * top, on the right band — and the pill then goes, because the thing it was pointing at is on
+ * the screen. It carried an ✕ as well, which made it a second set of controls for a stream
+ * that already has them in the notification, on the lock screen and on its own page; a way
+ * back that can also stop the stream is a way back you have to aim at.
+ *
+ * It is the only thing that says a stream is running once the reader has left that page, so it
+ * follows them; it sits above the navigation pill and clear of the reader's back-to-top button
+ * (see the caller's offset).
  */
 @Composable
 fun LiveNowPill(
     live: LiveController,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    /** False where what is playing is already on the screen — the Live page itself. */
+    show: Boolean = true,
     /** The page behind, for the frosted backing; without one the pill falls back to a fill. */
     haze: dev.chrisbanes.haze.HazeState? = null,
 ) {
     val now by live.now.collectAsState()
     val g = Glass
     AnimatedVisibility(
-        visible = now != null,
+        visible = now != null && show,
         enter = slideInVertically { it / 2 } + fadeIn() + scaleIn(initialScale = 0.85f),
         exit = slideOutVertically { it / 2 } + fadeOut() + scaleOut(targetScale = 0.85f),
         modifier = modifier,
@@ -87,7 +95,10 @@ fun LiveNowPill(
         val n = now ?: return@AnimatedVisibility
         val band = tr(if (n.isVideo) R.string.live_tv else R.string.live_radio)
         Box(
-            Modifier.widthIn(max = 260.dp).clip(PillShape)
+            Modifier.widthIn(max = 260.dp)
+                // Outside the clip, so the whole rule shows rather than its inner half.
+                .goldRim()
+                .clip(PillShape)
                 .then(
                     // Frosted over whatever it is sitting on, like every other floating pill;
                     // a flat fill only where there is no page behind to blur.
@@ -107,7 +118,7 @@ fun LiveNowPill(
             // Over the figure, under the name: the same wash every waveform carries.
             Box(Modifier.matchParentSize().waveScrim())
             Row(
-                Modifier.padding(start = 12.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
+                Modifier.padding(start = 12.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Icon(
@@ -123,16 +134,6 @@ fun LiveNowPill(
                     Text(
                         n.title, style = sans(12.5.sp, FontWeight.SemiBold).copy(shadow = news.openwire.ui.home.WaveShadow), color = g.textPrimary,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(4.dp))
-                Box(
-                    Modifier.size(30.dp).clip(CircleShape).clickable { live.stop() },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        Icons.Filled.Close, tr(R.string.cd_close_player),
-                        tint = g.textSecondary, modifier = Modifier.size(16.dp),
                     )
                 }
             }

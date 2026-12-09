@@ -66,6 +66,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -90,6 +91,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.launch
 import news.openwire.R
 import news.openwire.data.remote.RadioBrowserSource
 import news.openwire.domain.engine.Languages
@@ -125,6 +127,25 @@ private val Day = LivePalette(
     line = Color(0x22000000),
 )
 
+/**
+ * Which of those the page is painted in — or, in the Newspaper theme, neither.
+ *
+ * The control room is Editrove's own room, and it has no business in a paper: a reader who
+ * has set every page in newsprint arrived here to find a cyan signal and a studio-black
+ * background. So in that theme the page takes its colours from the theme itself and the room
+ * is simply printed, like everything else.
+ */
+@Composable
+private fun livePalette(): LivePalette {
+    val g = Glass
+    if (!g.paper) return if (g.isDark) Night else Day
+    return LivePalette(
+        bg = g.canvas, surface = g.glassSurface, surfaceHi = g.chipFill,
+        text = g.textPrimary, dim = g.textSecondary,
+        red = g.accent, signal = g.accent, line = g.rule, onRed = g.onAccent,
+    )
+}
+
 private enum class Band { TV, RADIO }
 
 @Composable
@@ -137,8 +158,10 @@ fun LiveScreen(
     /** Folded, where a channel's picture opens in the channel's own place in the grid. */
     compact: Boolean = true,
 ) {
-    val c = if (Glass.isDark) Night else Day
+    val c = livePalette()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val grid = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     LaunchedEffect(Unit) { live.connect() }
     val now by live.now.collectAsState()
     val player by live.player.collectAsState()
@@ -158,9 +181,22 @@ fun LiveScreen(
     val results by produceState(emptyList<Station>(), searched) { value = radio.search(searched) }
     val languages = remember { (LiveCatalog.CHANNELS.map { it.language } + LiveCatalog.STATIONS.mapNotNull { it.language }).distinct() }
 
+    // Coming back from the pill, or starting a channel with the picture above the grid: the
+    // page goes to the top, where what is on the air actually is.
+    suspend fun toThePicture() { runCatching { grid.animateScrollToItem(0) } }
+    LaunchedEffect(LiveFocus.pending) {
+        if (!LiveFocus.pending) return@LaunchedEffect
+        now?.let { band = if (it.isVideo) Band.TV else Band.RADIO }
+        toThePicture()
+        LiveFocus.pending = false
+    }
     Box(Modifier.fillMaxSize().background(c.bg)) {
         LazyVerticalGrid(
-            columns = GridCells.Adaptive(168.dp),
+            state = grid,
+            // Unfolded, two channels to a row rather than four tiles' worth of thumbnails: a
+            // logo at this size is a station you recognise across the room, which is what a
+            // channel grid is for.
+            columns = if (compact) GridCells.Adaptive(168.dp) else GridCells.Fixed(2),
             contentPadding = padding,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -193,8 +229,14 @@ fun LiveScreen(
                         VideoPanel(c, current, if (fullscreen) null else player, onClose = { live.stop() }, onFullscreen = { fullscreen = true })
                     } else {
                         ChannelTile(c, ch, selected = current?.id == ch.id) {
-                            if (ch.playsInApp) live.play(ch)
-                            else ch.webUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+                            if (ch.playsInApp) {
+                                live.play(ch)
+                                // The picture opens above the grid: go up to it, rather than
+                                // leaving the reader looking at the tile they just tapped.
+                                if (!compact) scope.launch { toThePicture() }
+                            } else {
+                                ch.webUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+                            }
                         }
                     }
                 }
@@ -548,6 +590,14 @@ private fun Monogram(c: LivePalette, name: String, size: Dp) {
         Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(c.red, c.signal))),
         contentAlignment = Alignment.Center,
     ) { Text(letter, style = sans(15.sp, FontWeight.Bold), color = Color.White) }
+}
+
+/**
+ * A request to show what is on the air: the Live page goes to the top and switches to the
+ * band the stream is on. Set by the now-playing pill, which exists for exactly this.
+ */
+object LiveFocus {
+    var pending by androidx.compose.runtime.mutableStateOf(false)
 }
 
 /** A band to open the Live page on (from a deep link), used once. */

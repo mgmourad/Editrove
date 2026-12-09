@@ -141,6 +141,20 @@ class EditroveActivity : ComponentActivity() {
             this, pipBackground, android.content.IntentFilter(news.openwire.live.ACTION_PIP_BACKGROUND),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        androidx.core.content.ContextCompat.registerReceiver(
+            this, pipToggle, android.content.IntentFilter(news.openwire.live.ACTION_PIP_TOGGLE),
+            androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+        // The tile's play/pause button has to say which it is, so the window's buttons are set
+        // again every time the stream stops or starts while the tile is up.
+        lifecycleScope.launch {
+            container.live.now.collect { now ->
+                if (!inPip.value || now == null) return@collect
+                if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O) return@collect
+                news.openwire.live.livePipParams(this@EditroveActivity, now.isVideo, now.playing)
+                    ?.let { runCatching { setPictureInPictureParams(it) } }
+            }
+        }
         // A language picked in the phone's own per-app setting becomes Editrove's too.
         news.openwire.i18n.AppLocale.systemChoice(this)?.let { sys ->
             if (sys != container.settingsRepository.settings.value.language) container.settingsRepository.update { it.copy(language = sys) }
@@ -352,7 +366,7 @@ class EditroveActivity : ComponentActivity() {
         if (isInPictureInPictureMode || isChangingConfigurations) return
         val now = container.live.now.value ?: return
         if (!now.playing) return
-        val params = news.openwire.live.livePipParams(this, now.isVideo) ?: return
+        val params = news.openwire.live.livePipParams(this, now.isVideo, now.playing) ?: return
         runCatching { enterPictureInPictureMode(params) }
     }
 
@@ -367,6 +381,14 @@ class EditroveActivity : ComponentActivity() {
             if (intent?.action != news.openwire.live.ACTION_PIP_BACKGROUND) return
             android.util.Log.i("EditrovePip", "keep listening: closing the tile")
             finish()
+        }
+    }
+
+    /** The tile's play/pause button: hold the stream where it is, or take it up again. */
+    private val pipToggle = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
+            if (intent?.action != news.openwire.live.ACTION_PIP_TOGGLE) return
+            container.live.toggle()
         }
     }
 
@@ -420,6 +442,7 @@ class EditroveActivity : ComponentActivity() {
 
     override fun onDestroy() {
         runCatching { unregisterReceiver(pipBackground) }
+        runCatching { unregisterReceiver(pipToggle) }
         super.onDestroy()
     }
 

@@ -285,8 +285,17 @@ private fun PaperFullPage(
         val columnWidth = 300.dp
         val columnHeight = (maxHeight - top - bottom).coerceAtLeast(120.dp)
         val across = rememberScrollState()
-        // The broadsheet is read across, so "back to the top" is back to the first column.
-        LaunchedEffect(article.id) { across.scrollTo(0) }
+        // Which way the page runs. An Arabic story opens at its right edge and is read
+        // leftwards; the story's own words say which, so the page starts the way the app
+        // reads and turns when the text arrives.
+        var storyRtl by remember(article.id) { mutableStateOf(false) }
+        // The broadsheet is read across, so "back to the top" is back to the first column —
+        // whichever edge that is.
+        LaunchedEffect(article.id, storyRtl) { across.scrollTo(0) }
+        CompositionLocalProvider(
+            androidx.compose.ui.platform.LocalLayoutDirection provides
+                if (storyRtl) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+        ) {
         androidx.compose.foundation.layout.Row(
             Modifier.fillMaxSize().hazeSource(haze).horizontalScroll(across),
         ) {
@@ -302,9 +311,11 @@ private fun PaperFullPage(
                         a, category, showMetaBar = false, saved = saved, liked = liked, actions = actions,
                         paperColumns = 2, paperColumnWidth = columnWidth, paperColumnHeight = columnHeight,
                         asPaper = true,
+                        onDirection = { storyRtl = it },
                     )
                 }
             }
+        }
         }
         StatusBarGlass(haze, extra = barHeight + 22.dp)
         Row(

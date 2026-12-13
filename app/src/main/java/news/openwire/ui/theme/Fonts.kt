@@ -50,6 +50,14 @@ private val InstrumentBold = listOf(
     R.font.instrument_serif_b3 to R.font.instrument_serif_italic_b3,
 )
 
+/** Zilla Slab's four cuts, lightest first. */
+private val ZillaCuts = listOf(
+    400 to R.font.zilla_slab_regular,
+    500 to R.font.zilla_slab_medium,
+    600 to R.font.zilla_slab_semibold,
+    700 to R.font.zilla_slab_bold,
+)
+
 /** Newsreader — Editrove's editorial serif for headlines (variable font, weight axis). */
 val NewsreaderFamily = variable(R.font.newsreader, 200, 800)
 
@@ -64,13 +72,23 @@ val JetBrainsMonoFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold, variationSettings = FontVariation.Settings(FontVariation.weight(700))),
 )
 
-/** The primary font: headlines. [id] is what's saved ("" = Editrove's own). */
+/**
+ * The primary font: headlines. [id] is what's saved ("" = Editrove's own).
+ *
+ * Anton holds the empty id, so it is what a reader gets who has never chosen — the paper's
+ * own voice. Newsreader keeps its place in the list and keeps the wordmark, which is drawn
+ * from it by name and never follows this choice.
+ */
 enum class PrimaryFont(val id: String, val label: String, @FontRes val res: Int, val minWeight: Int, val maxWeight: Int, val opsz: IntRange?) {
-    NEWSREADER("", "Newsreader", R.font.newsreader, 200, 800, 6..72),
+    ANTON("", "Anton", R.font.anton, 400, 400, null),
+    NEWSREADER("newsreader", "Newsreader", R.font.newsreader, 200, 800, 6..72),
     INSTRUMENT_SERIF("instrument_serif", "Instrument Serif", R.font.instrument_serif, 400, 400, null),
     FRAUNCES("fraunces", "Fraunces", R.font.fraunces, 100, 900, 9..144),
     PLAYFAIR("playfair_display", "Playfair Display", R.font.playfair_display, 400, 900, null),
     EB_GARAMOND("eb_garamond", "EB Garamond", R.font.eb_garamond, 400, 800, null),
+    ZILLA_SLAB("zilla_slab", "Zilla Slab", R.font.zilla_slab_regular, 400, 700, null),
+    LIBRE_FRANKLIN("libre_franklin", "Libre Franklin", R.font.libre_franklin, 100, 900, null),
+    BEBAS_NEUE("bebas_neue", "Bebas Neue", R.font.bebas_neue, 400, 400, null),
     ;
 
     val family: FontFamily get() = family(AppFonts.boost)
@@ -84,12 +102,15 @@ enum class PrimaryFont(val id: String, val label: String, @FontRes val res: Int,
             NEWSREADER -> if (k == 0) NewsreaderFamily else variable(res, minWeight, maxWeight, boost)
             INSTRUMENT_SERIF -> if (k == 0) singleWeight(R.font.instrument_serif, R.font.instrument_serif_italic)
             else InstrumentBold[k - 1].let { (up, it) -> singleWeight(up, it) }
+            // One cut, every weight: a display face has no bold, and a faked one is a smear.
+            ANTON, BEBAS_NEUE -> singleWeight(res)
+            ZILLA_SLAB -> cuts(ZillaCuts, boost)
             else -> variable(res, maxOf(100, minWeight / 100 * 100), maxWeight, boost)
         }.also { families[k] = it }
     }
 
     companion object {
-        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: NEWSREADER
+        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: ANTON
     }
 }
 
@@ -146,6 +167,8 @@ fun PrimaryFont.cut(w: Int, boost: Int, italic: Boolean = false): Cut = when (th
         Cut(if (italic) it else up, null)
     }
     PrimaryFont.NEWSREADER -> variableCut(res, minWeight, maxWeight, w, boost)
+    PrimaryFont.ANTON, PrimaryFont.BEBAS_NEUE -> Cut(res, null)
+    PrimaryFont.ZILLA_SLAB -> fixedCut(ZillaCuts, w, boost)
     else -> variableCut(res, maxOf(100, minWeight / 100 * 100), maxWeight, w, boost)
 }
 
@@ -169,8 +192,8 @@ fun SecondaryFont.cut(w: Int, boost: Int): Cut = when (this) {
  * shared 0.420 it reads smaller than the rest. It is normalized to 0.525, a quarter larger.
  */
 enum class ArabicHeadlineFont(val id: String, val label: String) {
-    PHONE("", ""),
-    ALEXANDRIA("alexandria", "Alexandria"),
+    ALEXANDRIA("", "Alexandria"),
+    PHONE("phone", ""),
     CAIRO("cairo", "Cairo"),
     AMIRI("amiri", "Amiri"),
     READEX_PRO("readex_pro", "Readex Pro"),
@@ -189,17 +212,17 @@ enum class ArabicHeadlineFont(val id: String, val label: String) {
     }
 
     companion object {
-        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: PHONE
+        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: ALEXANDRIA
     }
 }
 
-/** Arabic (right-to-left) fonts for article text and the rest of the interface. "" is the phone's own. */
+/** Arabic (right-to-left) fonts for article text and the rest of the interface. */
 enum class ArabicBodyFont(val id: String, val label: String) {
-    PHONE("", ""),
+    RUBIK("", "Rubik"),
+    PHONE("phone", ""),
     IBM_PLEX("ibm_plex_sans_arabic", "IBM Plex Sans Arabic"),
     LATEEF("lateef", "Lateef"),
     MARKAZI("markazi_text", "Markazi Text"),
-    RUBIK("rubik", "Rubik"),
     NOTO_NASKH("noto_naskh_arabic", "Noto Naskh Arabic"),
     ;
 
@@ -213,7 +236,7 @@ enum class ArabicBodyFont(val id: String, val label: String) {
     }
 
     companion object {
-        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: PHONE
+        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: RUBIK
     }
 }
 
@@ -285,11 +308,11 @@ private fun pairedFamily(latin: (Int) -> Cut, latinItalic: ((Int) -> Cut)?, arab
  * activity is recreated when it changes), so every text style built anywhere picks it up.
  */
 object AppFonts {
-    @Volatile var primary: PrimaryFont = PrimaryFont.NEWSREADER
+    @Volatile var primary: PrimaryFont = PrimaryFont.ANTON
     @Volatile var secondary: SecondaryFont = SecondaryFont.INTER
-    /** Arabic text's fonts (the phone's own unless the reader picked one). */
-    @Volatile var arabicHeadline: ArabicHeadlineFont = ArabicHeadlineFont.PHONE
-    @Volatile var arabicBody: ArabicBodyFont = ArabicBodyFont.PHONE
+    /** Arabic text's fonts: Editrove's own two unless the reader picked others. */
+    @Volatile var arabicHeadline: ArabicHeadlineFont = ArabicHeadlineFont.ALEXANDRIA
+    @Volatile var arabicBody: ArabicBodyFont = ArabicBodyFont.RUBIK
     /** Bolder text: 0 (off) to 3; both fonts are set this many steps (×100 weight) heavier. */
     @Volatile var bold: Int = 0
     val boost: Int get() = bold.coerceIn(0, 3) * 100

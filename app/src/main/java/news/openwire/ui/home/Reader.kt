@@ -428,6 +428,8 @@ internal fun ArticleBody(
      * keeps Editrove's own colours but is laid out as a page of a paper.
      */
     asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
+    /** Told which way the story runs, once its own words say (the broadsheet turns with it). */
+    onDirection: ((Boolean) -> Unit)? = null,
 ) {
     val g = Glass
     val url = article.originalUrl ?: article.targetUrl ?: ""
@@ -781,7 +783,7 @@ internal fun ArticleBody(
             article = article, content = shownContent, loading = state is BodyState.Loading && !columnsFromOthers,
             showFeatureImage = showFeatureImage,
             columnWidth = paperColumnWidth, columnHeight = paperColumnHeight,
-            furniture = furniture, tail = tailSection,
+            furniture = furniture, tail = tailSection, onDirection = onDirection,
         )
     } else {
         Column(Modifier.widthIn(max = 672.dp).fillMaxWidth().onSizeChanged { columnWidthDp = with(densityNow) { it.width.toDp().value.toInt() } }) {
@@ -1433,6 +1435,7 @@ private fun PaperStory(
     columnHeight: androidx.compose.ui.unit.Dp,
     furniture: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
     tail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    onDirection: ((Boolean) -> Unit)? = null,
 ) {
     val text = remember(content) {
         buildString {
@@ -1444,6 +1447,9 @@ private fun PaperStory(
     val rtl = remember(text, article.title) {
         RX_RTL.containsMatchIn(article.title.take(40)) || RX_RTL.containsMatchIn(text.take(80))
     }
+    // The page around the columns turns with them: a broadsheet in Arabic opens at its right
+    // edge and is read leftwards, and only the story itself knows which it is.
+    LaunchedEffect(rtl) { onDirection?.invoke(rtl) }
     val gap = 18.dp * 2 + 1.dp
     // One column or two, decided by the photograph rather than by the page.
     //

@@ -869,9 +869,17 @@ fun LiveTicker(items: List<TickerItem>, onOpen: (Article) -> Unit) {
     val goRight = leading?.article?.title?.let { RX_AR.containsMatchIn(it) } == true
     val density = androidx.compose.ui.platform.LocalDensity.current
     val speed = with(density) { TICKER_DP_PER_SEC.dp.toPx() }
+    // A pause belongs at the start and after a push, and nowhere else. The bar is an item in
+    // a scrolling feed: scrolled off and back it is built again, and the long settling pause
+    // meant for a finger leaving the strip was being served to a reader who had merely looked
+    // away — the bar stood still for the best part of two seconds every time it came back.
+    var pushed by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(dragged) { if (dragged) pushed = true }
     LaunchedEffect(items, dragged, goRight) {
         if (dragged) return@LaunchedEffect
-        delay(if (listState.firstVisibleItemScrollOffset == 0 && listState.firstVisibleItemIndex == items.size * (LOOPS / 2)) 400 else 1800)
+        val atStart = listState.firstVisibleItemScrollOffset == 0 && listState.firstVisibleItemIndex == items.size * (LOOPS / 2)
+        delay(if (pushed) 1500L else if (atStart) 400L else 0L)
+        pushed = false
         var last = 0L
         while (isActive) {
             val t = androidx.compose.runtime.withFrameNanos { it }

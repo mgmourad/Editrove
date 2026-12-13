@@ -1456,8 +1456,11 @@ private fun PaperStory(
     val pixels = rememberPicturePixels(if (showFeatureImage) heroSource(article, content, loading) else null)
     val twoWide = columnWidth * 2 + gap
     val wideEnough = remember(pixels, twoWide, density.density) {
-        // A little short of the full width still prints sharp; a third short does not.
-        pixels != null && pixels >= with(density) { twoWide.toPx() } * 0.8f
+        // Well short of the full width still prints well enough at reading distance, and a
+        // lead photograph given one column of a broadsheet looks like a thumbnail that lost
+        // its story. The bar is deliberately generous; what it is there to catch is the
+        // thumbnail-sized picture, not the merely-less-than-perfect one.
+        pixels != null && pixels >= with(density) { twoWide.toPx() } * 0.55f
     }
     val heroWidth = if (wideEnough) twoWide else columnWidth
     val heroColumns = if (wideEnough) 2 else 1

@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.13.1
+
+**The nameplate fills its band, a line too long to fit reads itself out, and the light theme has something to look at.**
+
+- **The nameplate fills the band it stands in.** 0.9.13 halved it, which was right about the room it takes and wrong about the size it is: a title set small between two heavy rules reads as a caption that has lost its picture. The band stays where it is; Editrove, Discover and Audio News are now measured to the width of it, which is what a nameplate is.
+- **The page begins where the glass fade ends.** It used to start a finger's width below it, which read as a margin nobody had asked for.
+- **One rule for a line that will not fit.** Given several lines and cut, text crawls upwards; given one line and cut, it now crawls sideways — the status line ("Updated just now · 2 sources offline"), the dateline, the edition in the paper's ear. An ellipsis is a promise that something was there and a refusal to say what: fair enough on a headline you can open, useless on a line that is all there is.
+- **The briefing says which story it is reading, all of it.** The headline on the Audio Briefing card was cut at three lines; it crawls now, like the headline on a card.
+- **The live bar turns with the headline on it.** A bar of Arabic drifts to the right, because that is the way the line is read. It used to need the whole tab to be Arabic; an Arabic story among English ones now turns the bar as it comes round, and the next English one turns it back.
+- **A photograph takes two columns more readily**, and the ones after the first are set *into* a column rather than on top of it — the type runs above the picture and on below it, which is where a paper puts them. Only the lead photograph belongs at the head of the page.
+- **The button in the corner goes back to the feed; the system's back goes back one story.** Following a headline from the foot of a story and then pressing the button that says "Today" gave you another article instead. The two now say different things because they mean different things.
+- **Editorial Paper has something to look at.** It was white cards on a white page with a hairline you had to look for: nothing stood in front of anything else. The ground goes down to a warm newsprint and the cards stay white, which gives every card an edge without drawing one; the rule, the shadow and the chips come up to where they can be seen; and the three soft washes behind it all are given enough strength to tint the corners of the page.
+
 ### 0.9.13
 
 **What else there is to read at the end of a story, the broadsheet's tools in the masthead, and the Live page joins the paper.**

@@ -310,6 +310,12 @@ private fun Gutter(gutter: Dp) {
 private const val MAX_COLUMNS = 24
 
 /**
+ * How far down a column a picture is set: a little above the middle, which is where the eye
+ * is when it meets one and far enough from both ends that the column still reads as a column.
+ */
+private const val PICTURE_SET_AT = 0.45f
+
+/**
  * The story set as a broadsheet: the page runs sideways, not down.
  *
  * The first column carries the furniture a front page puts above its text — the kicker, the
@@ -335,7 +341,7 @@ internal fun PaperColumnsPage(
     heroHeight: Dp,
     /** How many columns it is given: one or two, never more (see the page's own note). */
     heroColumns: Int = 2,
-    /** The story's other pictures, each one column wide at the head of a later column. */
+    /** The story's other pictures, each one column wide, set into a later column. */
     pictures: List<@Composable (Dp) -> Unit>,
     pictureHeight: Dp,
     furniture: @Composable ColumnScope.() -> Unit,
@@ -345,20 +351,41 @@ internal fun PaperColumnsPage(
     val gap = gutter * 2 + 1.dp
     val lead = heroColumns.coerceIn(1, 2)
     val heroWidth = if (lead == 2) columnWidth * 2 + gap else columnWidth
-    // Which column each later picture heads: spread down the page, never two running, and
-    // never under the lead photograph, which already stands at the head of its own.
+    // Which column each later picture is set into: spread down the page, never two running,
+    // and never under the lead photograph, which already stands at the head of its own.
     val picAt = remember(pictures.size, lead) { pictures.indices.associateBy { lead + it * 3 } }
-    val heights = remember(columnHeight, heroHeight, pictureHeight, picAt, hero != null, lead) {
-        List(MAX_COLUMNS) { i ->
-            when {
-                hero != null && i < lead -> columnHeight - heroHeight
-                picAt.containsKey(i) -> columnHeight - pictureHeight
-                else -> columnHeight
-            }.coerceAtLeast(0.dp)
+
+    // The page as a list of places type can go.
+    //
+    // A column is one such place, unless a picture is set into it, and then it is two: the
+    // type above the picture and the type below it. That is the difference between a picture
+    // in a column and a picture on top of one — only the lead photograph belongs at the head
+    // of the page, and a paper sets the rest *into* the text, where they fall.
+    val slots = remember(columnHeight, heroHeight, pictureHeight, picAt, hero != null, lead) {
+        buildList {
+            for (i in 0 until MAX_COLUMNS) {
+                when {
+                    hero != null && i < lead -> add(i to (columnHeight - heroHeight).coerceAtLeast(0.dp))
+                    picAt.containsKey(i) -> {
+                        val room = (columnHeight - pictureHeight).coerceAtLeast(0.dp)
+                        add(i to room * PICTURE_SET_AT)
+                        add(i to room * (1f - PICTURE_SET_AT))
+                    }
+                    else -> add(i to columnHeight)
+                }
+            }
         }
     }
-    val chunks = rememberColumnFlow(bodyText, style, columnWidth, heights)
-    val used = (chunks.indexOfLast { it.isNotBlank() } + 1).coerceAtLeast(if (hero != null) lead else 1)
+    val chunks = rememberColumnFlow(bodyText, style, columnWidth, slots.map { it.second })
+    // The text of each column, in the order it is laid: one piece, or two with a picture
+    // between them.
+    val byColumn = remember(chunks, slots) {
+        buildMap<Int, MutableList<String>> {
+            slots.forEachIndexed { k, (col, _) -> getOrPut(col) { mutableListOf() } += chunks.getOrElse(k) { "" } }
+        }
+    }
+    val lastWritten = slots.indices.lastOrNull { chunks.getOrElse(it) { "" }.isNotBlank() }?.let { slots[it].first } ?: 0
+    val used = (lastWritten + 1).coerceAtLeast(if (hero != null) lead else 1)
 
     CompositionLocalProvider(
         LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
@@ -374,18 +401,22 @@ internal fun PaperColumnsPage(
                 ) { furniture() }
                 Gutter(gutter)
                 for (i in 0 until used) {
+                    val pieces = byColumn[i].orEmpty()
                     Column(Modifier.width(columnWidth).fillMaxHeight()) {
                         if (hero != null && i < lead) {
                             // The lead photograph's room; it is drawn across both columns below.
                             Spacer(Modifier.height(heroHeight))
+                            Text(pieces.firstOrNull().orEmpty(), style = style, color = Glass.textPrimary)
                         } else {
-                            picAt[i]?.let { n ->
+                            val picture = picAt[i]
+                            Text(pieces.firstOrNull().orEmpty(), style = style, color = Glass.textPrimary)
+                            if (picture != null) {
                                 Box(Modifier.width(columnWidth).height(pictureHeight).clipToBounds()) {
-                                    pictures[n](columnWidth)
+                                    pictures[picture](columnWidth)
                                 }
+                                Text(pieces.getOrElse(1) { "" }, style = style, color = Glass.textPrimary)
                             }
                         }
-                        Text(chunks.getOrElse(i) { "" }, style = style, color = Glass.textPrimary)
                     }
                     Gutter(gutter)
                 }

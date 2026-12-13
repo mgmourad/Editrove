@@ -73,28 +73,44 @@ private val DarkTokens = GlassTokens(
     meshEmerald = Color(0xFF10B981).copy(alpha = 0.08f),
 )
 
+/**
+ * Editorial Paper, with something to look at.
+ *
+ * The first version was white cards on a white page with a hairline you had to look for, and
+ * it read as a document rather than as a paper: nothing stood in front of anything else. The
+ * dark scheme never had that problem, because a lit surface on an unlit ground separates
+ * itself.
+ *
+ * So the ground is taken down to a warm newsprint and the cards left white, which is the one
+ * move that gives every card an edge without drawing one; the rule, the shadow and the
+ * chips are each brought up to where they can be seen; and the mesh behind it all — three
+ * soft washes that were all but invisible — is given enough strength to tint the corners of
+ * the page, which is what stops a pale screen reading as blank paper.
+ */
 private val LightTokens = GlassTokens(
     isDark = false,
     canvas = PaperCanvas,
-    deviceBg = Paper,
-    glassSurface = GlassSurfaceLight,
-    glassElevated = GlassElevatedLight,
+    // A warm ground a clear step below the cards: the separation the scheme was missing.
+    deviceBg = Color(0xFFEDEAE1),
+    glassSurface = Color(0xF2FFFFFF),
+    glassElevated = Color(0xFFFFFFFF),
     glassPill = GlassPillLight,
     specularHighlight = SpecularHighlightLight,
     specularBorder = SpecularBorderLight,
-    innerBorder = InnerBorderLight,
+    innerBorder = Color(0x1F0F172A),
     textPrimary = TextPrimaryLight,
-    textSecondary = TextSecondaryLight,
-    textMuted = TextMutedLight,
+    // Dark enough to be read on white at eleven points, which the old slate was not.
+    textSecondary = Color(0xFF3F4A5C),
+    textMuted = Color(0xFF5B6675),
     accent = RoseLight,
-    accentSoft = RoseLight,
+    accentSoft = Color(0xFFBE123C),
     indigo = IndigoLight,
-    hairline = Slate900.copy(alpha = 0.08f),
-    chipFill = Slate900.copy(alpha = 0.05f),
-    shadow = Slate900.copy(alpha = 0.18f),
-    meshIndigo = Indigo.copy(alpha = 0.09f),
-    meshRose = RoseLight.copy(alpha = 0.07f),
-    meshEmerald = Color.Transparent,
+    hairline = Slate900.copy(alpha = 0.14f),
+    chipFill = Slate900.copy(alpha = 0.07f),
+    shadow = Color(0xFF1E293B).copy(alpha = 0.26f),
+    meshIndigo = Indigo.copy(alpha = 0.16f),
+    meshRose = RoseLight.copy(alpha = 0.10f),
+    meshEmerald = Color(0xFF10B981).copy(alpha = 0.09f),
 )
 
 // "Newspaper" — the Analysis & Opinion pages' newsprint, across the whole app.

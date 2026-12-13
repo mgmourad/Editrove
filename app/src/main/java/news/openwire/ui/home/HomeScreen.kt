@@ -332,9 +332,8 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     savedIds = savedIds,
                     likedIds = liked,
                     actions = actions,
-                    // Back steps out of a thread first: to the story this one was opened
-                    // from, and only out of the reader once there is none left.
-                    onClose = { if (!vm.backInReader()) vm.closeSheet() },
+                    onClose = { vm.closeSheet() },
+                    onBack = { if (!vm.backInReader()) vm.closeSheet() },
                     // Analysis & Opinion reads as a paper whatever the theme is.
                     asPaper = news.openwire.ui.theme.UiStyle.newspaper || tab == NavTab.OPINION,
                 )
@@ -495,9 +494,8 @@ fun HomeScreen(vm: HomeViewModel, settingsVm: news.openwire.ui.settings.Settings
                     savedIds = savedIds,
                     likedIds = liked,
                     actions = actions,
-                    // Back steps out of a thread first: to the story this one was opened
-                    // from, and only out of the reader once there is none left.
-                    onClose = { if (!vm.backInReader()) vm.closeSheet() },
+                    onClose = { vm.closeSheet() },
+                    onBack = { if (!vm.backInReader()) vm.closeSheet() },
                     // Analysis & Opinion reads as a paper whatever the theme is.
                     asPaper = news.openwire.ui.theme.UiStyle.newspaper || tab == NavTab.OPINION,
                 )
@@ -667,6 +665,13 @@ private fun SharedTransitionScope.ReaderSheetHost(
     likedIds: Set<String>,
     actions: ReaderActions,
     onClose: () -> Unit,
+    /**
+     * The system's back: one step, to the story this one was opened from. The button in the
+     * corner is [onClose] and leaves the reader altogether, however deep the reader went —
+     * it says "back to the feed", and a button that says that and gives you another article
+     * instead has told you the wrong thing.
+     */
+    onBack: () -> Unit = onClose,
     /** Set the story as a page of a newspaper. */
     asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
@@ -676,7 +681,7 @@ private fun SharedTransitionScope.ReaderSheetHost(
     PredictiveBackHandler(enabled = visible) { events ->
         try {
             events.collect { backProgress.snapTo(it.progress) }
-            onClose()
+            onBack()
         } catch (e: CancellationException) {
             scope.launch { backProgress.animateTo(0f, springTween(300)) }
             throw e
@@ -822,8 +827,11 @@ private fun TabFeed(
 
     val padding = PaddingValues(
         start = horizontalPadding, end = horizontalPadding,
-        // Clear of the top glass fade (status bar + 28dp) so the date sits in front of it.
-        top = if (insetTop) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 38.dp else 14.dp,
+        // Just clear of the top glass fade, and no further: the page used to start a finger's
+        // width below the line the fade draws, which read as a margin nobody had asked for.
+        // Not flush with it either — the fade ends at 28dp, and the edition and the settings
+        // button sitting on that line looked like a mistake rather than a tighter page.
+        top = if (insetTop) WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 32.dp else 10.dp,
         bottom = (if (insetBottom) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp) + bottomPadding,
     )
 
@@ -1210,10 +1218,10 @@ private fun HeadlineBriefingCard(
         val transport: @androidx.compose.runtime.Composable (Modifier) -> Unit = { m ->
             Row(m, verticalAlignment = Alignment.CenterVertically) {
                 SkipButton(Icons.Filled.SkipPrevious, tr(R.string.previous_story), box = 54.dp, glyph = 34.dp) { player.skipPrevious() }
-                Text(
+                ScrollingHeadline(
                     player.storyTitle.orEmpty(),
                     style = sans(15.sp, FontWeight.Medium, lineHeight = 20.sp).copy(shadow = WaveShadow),
-                    color = g.textPrimary, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    color = g.textPrimary, maxLines = 3,
                     modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
                 )
                 SkipButton(Icons.Filled.SkipNext, tr(R.string.next_story), box = 54.dp, glyph = 34.dp) { player.skipNext() }

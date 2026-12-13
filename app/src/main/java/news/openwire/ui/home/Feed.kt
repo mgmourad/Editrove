@@ -164,7 +164,7 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
     // settings (sized so the whole edition name shows); the wordmark below.
     Column(modifier = modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(date, style = mono(11.sp, FontWeight.SemiBold, 0.18.em), color = g.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            ScrollingLine(date, style = mono(11.sp, FontWeight.SemiBold, 0.18.em), color = g.accent, modifier = Modifier.weight(1f))
             Spacer(Modifier.width(8.dp))
             if (slogan == null) Box(
                 modifier = Modifier
@@ -230,8 +230,8 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
     Column(modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             // Today: the edition (tap to change it). The other pages: the paper's name in the ear.
-            Text(
-                (if (slogan == null) edition else "Editrove").uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = g.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            ScrollingLine(
+                (if (slogan == null) edition else "Editrove").uppercase(), style = mono(10.sp, FontWeight.SemiBold, 0.16.em), color = g.textSecondary,
                 modifier = Modifier.weight(1f).then(if (slogan == null) Modifier.clickable(onClick = onEdition) else Modifier).padding(vertical = 8.dp),
             )
             androidx.compose.material3.Icon(
@@ -245,21 +245,25 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
             // Unfolded: the nameplate spans the page like a front page's title, with no rule above it.
             // Folded: a ruled nameplate at a fixed size.
             val wide = maxWidth >= 600.dp
-            // Half the size it was. A nameplate across two thirds of an unfolded page is a
-            // front page's title; on a page you also scroll it is a billboard, and the first
-            // story sits below the fold before it has begun. At half, the paper still says its
-            // name first and the news starts on the screen it is read on.
+            // The nameplate fills its band rather than floating in the middle of it.
+            //
+            // 0.9.13 halved it, which was right about the room it took and wrong about the
+            // size it is: a title set small between two heavy rules reads as a caption that
+            // has lost its picture. The band stays where it is; the name is measured to the
+            // width of it, which is what a nameplate is — the paper's name, across the page.
+            val fill = if (wide) 0.46f else 0.80f
             val base = serif(23.sp, FontWeight.Black, lineHeight = 24.sp, tracking = (-0.02).em).let { if (title == WORDMARK) wordmark(it, 800) else it }
             // The size every page name takes is set by the wordmark in its own font.
             val markBase = wordmark(serif(23.sp, FontWeight.Black, lineHeight = 24.sp, tracking = (-0.02).em), 800)
             val measurer = androidx.compose.ui.text.rememberTextMeasurer()
             val density = androidx.compose.ui.platform.LocalDensity.current
-            val style = if (!wide) (if (title.length > 9) base.copy(fontSize = 19.sp, lineHeight = 21.sp) else base) else {
-                // Every page's name at the size "Editrove" takes, smaller only when a longer name wouldn't fit.
+            val style = run {
+                // Every page's name at the size "Editrove" takes, smaller only when a longer
+                // name would not fit the page.
                 val w = remember(maxWidth) { measurer.measure(WORDMARK, markBase.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
                 val tw = remember(maxWidth, AppFonts.primary, title) { measurer.measure(title, base.copy(lineHeight = TextUnit.Unspecified)).size.width.toFloat() }
                 val px = with(density) { maxWidth.toPx() }
-                val k = minOf(px * 0.31f / w, px * 0.475f / tw)
+                val k = minOf(px * fill / w, px * 0.94f / tw)
                 base.copy(fontSize = base.fontSize * k, lineHeight = base.fontSize * k * 1.02f)
             }
             Column(Modifier.fillMaxWidth()) {
@@ -271,7 +275,7 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
                 // folded it sits centred at a fixed size.
                 if (title == WORDMARK) BrandLogo(
                     Modifier.align(Alignment.CenterHorizontally).padding(vertical = 2.dp)
-                        .then(if (wide) Modifier.fillMaxWidth(0.31f).heightIn(max = 75.dp) else Modifier.height(32.dp))
+                        .then(Modifier.fillMaxWidth(fill).heightIn(max = if (wide) 112.dp else 92.dp))
                         // The opening flies its wordmark to this nameplate. Without this the
                         // Newspaper theme reported no nameplate at all, and the figure had
                         // nowhere to land: it stayed in the middle of the screen and faded.
@@ -295,7 +299,7 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
         Spacer(Modifier.height(2.dp))
         Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(today.uppercase(), style = mono(9.5.sp, FontWeight.SemiBold, 0.12.em), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            ScrollingLine(today.uppercase(), style = mono(9.5.sp, FontWeight.SemiBold, 0.12.em), color = g.textPrimary, modifier = Modifier.weight(1f))
             Text(tr(R.string.paper_edition), style = mono(9.5.sp, FontWeight.Bold, 0.12.em), color = g.accent, maxLines = 1)
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(g.textPrimary))
@@ -411,7 +415,7 @@ fun FeedControls(
         ) {
             PulseDot(refreshing)
             Spacer(Modifier.width(7.dp))
-            Odometer(label, style = mono(10.sp, tracking = 0.sp), color = g.textSecondary)
+            Odometer(label, style = mono(10.sp, tracking = 0.sp), color = g.textSecondary, modifier = Modifier.weight(1f, fill = false))
         }
     }
 }
@@ -436,12 +440,15 @@ private fun PulseDot(refreshing: Boolean) {
  * the rest rolls up (420 ms, emphasized decelerate). "18 min ago" → "just now".
  */
 @Composable
-internal fun Odometer(text: String, style: androidx.compose.ui.text.TextStyle, color: Color) {
+internal fun Odometer(text: String, style: androidx.compose.ui.text.TextStyle, color: Color, modifier: Modifier = Modifier) {
     var previous by remember { mutableStateOf(text) }
     val keep = remember(text) { previous.commonPrefixWith(text).let { p -> p.substring(0, p.lastIndexOf(' ').let { if (it < 0) 0 else it + 1 }) } }
     LaunchedEffect(text) { previous = text }
-    Row {
-        if (keep.isNotEmpty()) Text(keep, style = style, color = color, maxLines = 1)
+    // "Updated just now · 2 sources offline" is longer than the corner it sits in, and what it
+    // had to say was always the part that got cut. The rolling part keeps its place; the line
+    // as a whole travels when there is more of it than there is room.
+    Row(modifier) {
+        if (keep.isNotEmpty()) Text(keep, style = style, color = color, maxLines = 1, softWrap = false)
         androidx.compose.animation.AnimatedContent(
             targetState = text.removePrefix(keep),
             transitionSpec = {
@@ -449,7 +456,7 @@ internal fun Odometer(text: String, style: androidx.compose.ui.text.TextStyle, c
                     (androidx.compose.animation.slideOutVertically(tween(420, easing = EmphasizedDecelerate)) { -it } + androidx.compose.animation.fadeOut(tween(200)))
             },
             label = "odometer",
-        ) { Text(it, style = style, color = color, maxLines = 1) }
+        ) { ScrollingLine(it, style = style, color = color) }
     }
 }
 
@@ -851,11 +858,18 @@ fun LiveTicker(items: List<TickerItem>, onOpen: (Article) -> Unit) {
     val loop = remember(items) { List(LOOPS) { r -> items.mapIndexed { i, it -> Triple(r * items.size + i, it, i) } }.flatten() }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = items.size * (LOOPS / 2))
     val dragged by listState.interactionSource.collectIsDraggedAsState()
-    // Right-moving only when every headline on it is Arabic; a mix keeps the English drift.
-    val arabic = remember(items) { items.all { RX_AR.containsMatchIn(it.article.title) } }
+    // Which way the bar travels is decided by the headline on it, not by the tab.
+    //
+    // A bar of Arabic drifts to the right, because that is the way the line is read and a
+    // headline arriving from the wrong side arrives backwards. A mixed bar — an Arabic story
+    // among English ones, which is the usual case on a world topic — used to drift one way
+    // for all of them. It now turns with the headline at the head of the strip and turns back
+    // when the next English one reaches it.
+    val leading by remember { androidx.compose.runtime.derivedStateOf { loop.getOrNull(listState.firstVisibleItemIndex)?.second } }
+    val goRight = leading?.article?.title?.let { RX_AR.containsMatchIn(it) } == true
     val density = androidx.compose.ui.platform.LocalDensity.current
     val speed = with(density) { TICKER_DP_PER_SEC.dp.toPx() }
-    LaunchedEffect(items, dragged) {
+    LaunchedEffect(items, dragged, goRight) {
         if (dragged) return@LaunchedEffect
         delay(if (listState.firstVisibleItemScrollOffset == 0 && listState.firstVisibleItemIndex == items.size * (LOOPS / 2)) 400 else 1800)
         var last = 0L
@@ -863,10 +877,13 @@ fun LiveTicker(items: List<TickerItem>, onOpen: (Article) -> Unit) {
             val t = androidx.compose.runtime.withFrameNanos { it }
             val dt = if (last == 0L) 0f else ((t - last) / 1e9f).coerceAtMost(0.05f)
             last = t
-            try { listState.scrollBy(speed * dt) } catch (e: CancellationException) { if (!isActive) throw e }
-            // Far along the loop: jump back by whole copies (invisible), so it never ends.
+            val way = if (goRight) -1f else 1f
+            try { listState.scrollBy(speed * dt * way) } catch (e: CancellationException) { if (!isActive) throw e }
+            // Far along the loop either way: jump by whole copies (invisible), so it never ends.
             if (listState.firstVisibleItemIndex > items.size * (LOOPS - 1)) {
                 listState.scrollToItem(listState.firstVisibleItemIndex - items.size * (LOOPS / 2), listState.firstVisibleItemScrollOffset)
+            } else if (listState.firstVisibleItemIndex < items.size) {
+                listState.scrollToItem(listState.firstVisibleItemIndex + items.size * (LOOPS / 2), listState.firstVisibleItemScrollOffset)
             }
         }
     }
@@ -879,8 +896,10 @@ fun LiveTicker(items: List<TickerItem>, onOpen: (Article) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             LivePill(pulsing = true)
             Spacer(Modifier.width(10.dp))
+            // The strip itself is laid out one way and always the same way; only its travel
+            // turns. Turning the layout as well would reshuffle every headline on screen.
             androidx.compose.runtime.CompositionLocalProvider(
-                androidx.compose.ui.platform.LocalLayoutDirection provides if (arabic) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr,
+                androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr,
             ) {
                 LazyRow(state = listState, modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     items(loop.size, key = { loop[it].first }) { k ->

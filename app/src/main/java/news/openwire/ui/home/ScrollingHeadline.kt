@@ -9,6 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -87,6 +93,52 @@ fun ScrollingHeadline(
             modifier = Modifier.fillMaxWidth()
                 .wrapContentHeight(Alignment.Top, unbounded = true)
                 .graphicsLayer { translationY = shift.value },
+        )
+    }
+}
+
+/**
+ * A single line that will not fit, read in full the only way one line can be: it slides
+ * sideways, holds at the end, and glides back.
+ *
+ * This is the other half of the app's rule. Text given several lines and cut crawls upwards
+ * ([ScrollingHeadline]); text given one line and cut crawls sideways. An ellipsis is a promise
+ * that something was there and a refusal to say what — fair enough on a headline you can open,
+ * useless on a status line, a station's name or a brief's own title, where the line is all
+ * there is.
+ *
+ * Nothing is measured for its own sake: whether the line is cut comes out of the layout the
+ * [Text] does anyway. Until it is cut this is an ordinary [Text], and with the system's
+ * animations off it stays one, ellipsis and all.
+ */
+@Composable
+fun ScrollingLine(
+    text: String,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    val still = rememberReduceMotion()
+    val density = LocalDensity.current
+    val measurer = rememberTextMeasurer(cacheSize = 8)
+    BoxWithConstraints(modifier.clipToBounds()) {
+        val room = constraints.maxWidth
+        // Measured against no width at all: how long the line would be if it were let run.
+        val full = remember(text, style, density.density, density.fontScale) {
+            measurer.measure(AnnotatedString(text), style, softWrap = false, maxLines = 1).size.width
+        }
+        val over = (full - room).coerceAtLeast(0)
+        if (still || over == 0 || room <= 0) {
+            Text(text, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            return@BoxWithConstraints
+        }
+        val shift = headlineCrawl(text to room, over)
+        val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+        Text(
+            text, style = style, color = color, maxLines = 1, softWrap = false,
+            // Given exactly the width it asked for, and moved inside a box that is narrower.
+            modifier = Modifier.width(with(density) { full.toDp() })
+                .graphicsLayer { translationX = if (rtl) -shift.value else shift.value },
         )
     }
 }

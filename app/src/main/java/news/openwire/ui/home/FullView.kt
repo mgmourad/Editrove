@@ -91,6 +91,13 @@ fun SharedTransitionScope.FullReaderHost(
     likedIds: Set<String>,
     actions: ReaderActions,
     onClose: () -> Unit,
+    /**
+     * The system's back: one step, to the story this one was opened from. The pill in the
+     * corner is [onClose] and leaves the reader altogether, however deep it went — it names
+     * the page it goes back to, and a button that names a page and gives you an article
+     * instead has told you the wrong thing.
+     */
+    onBack: () -> Unit = onClose,
     /** Set the story as a page of a newspaper: columns, read sideways. */
     asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
 ) {
@@ -100,7 +107,7 @@ fun SharedTransitionScope.FullReaderHost(
     PredictiveBackHandler(enabled = visible) { events ->
         try {
             events.collect { back.snapTo(it.progress) }
-            onClose()
+            onBack()
         } catch (e: CancellationException) {
             scope.launch { back.animateTo(0f, springTween(300)) }
             throw e

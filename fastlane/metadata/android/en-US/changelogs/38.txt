@@ -5,4 +5,5 @@ Editrove 0.9.13.1
 • The live bar turns with the headline on it: Arabic drifts right, English drifts back.
 • A photograph takes two columns more readily, and later pictures are set into a column rather than on top of it.
 • The button in the corner goes back to the feed; the system's back goes back one story.
+• The breaking sting and the Headlines Brief are a fifth quieter — both were mastered to within a whisker of full scale, which is where a notification starts to rasp.
 • Editorial Paper has contrast: a warm ground under white cards, rules and shadows you can see, and a tinted wash behind the page.

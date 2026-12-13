@@ -123,6 +123,14 @@ fun sans(size: TextUnit, weight: FontWeight = FontWeight.Normal, lineHeight: Tex
 /** Reading text (excerpts, decks, key points): Arabic sits on the right, whatever the app's language. */
 fun TextStyle.reading(): TextStyle = copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
 
+/**
+ * The reading serif: standfirsts, pull quotes, drop caps, the italic lines a paper sets under
+ * its own name. The reader's headline face sets these too, unless it is a display face — see
+ * [news.openwire.ui.theme.AppFonts.editorial].
+ */
+fun editorial(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp) =
+    TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.editorial, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+
 fun serif(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp) =
     TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.headline, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
 
@@ -211,7 +219,7 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
             modifier = Modifier.padding(top = 6.dp),
         )
         slogan?.let {
-            Text(it, style = serif(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary, modifier = Modifier.padding(top = 4.dp))
+            Text(it, style = editorial(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -307,7 +315,7 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
         slogan?.let {
             Spacer(Modifier.height(10.dp))
             Text(
-                it, style = serif(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary,
+                it, style = editorial(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
         }

@@ -58,6 +58,7 @@ import news.openwire.ui.home.BriefingPlayer
 import news.openwire.ui.home.GlassCard
 import news.openwire.ui.home.mono
 import news.openwire.ui.home.sans
+import news.openwire.ui.home.editorial
 import news.openwire.ui.home.serif
 import news.openwire.ui.theme.Glass
 
@@ -187,7 +188,7 @@ fun BriefingSettings(vm: SettingsViewModel, chip: @Composable (String, Boolean, 
             }
             Spacer(Modifier.height(10.dp))
             Text(
-                "“$sample”", style = serif(14.sp, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
+                "“$sample”", style = editorial(14.sp, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic),
                 color = g.textPrimary.copy(alpha = 0.85f),
                 modifier = Modifier.fillMaxWidth().clip(Corner(14.dp)).background(g.chipFill).padding(12.dp),
             )

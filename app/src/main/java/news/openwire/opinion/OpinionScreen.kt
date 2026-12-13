@@ -91,6 +91,7 @@ import news.openwire.ui.home.SourceLogo
 import news.openwire.ui.home.LocalArticleExcerpt
 import news.openwire.ui.home.mono
 import news.openwire.ui.home.sans
+import news.openwire.ui.home.editorial
 import news.openwire.ui.home.serif
 import news.openwire.ui.home.storyAudio
 import news.openwire.ui.home.clearOfSpeaker
@@ -328,7 +329,7 @@ private fun DiscoverSheet(
                         Text(tr(R.string.op_discover_title), style = serif(28.sp, FontWeight.Bold), color = c.text, modifier = Modifier.weight(1f))
                         Icon(Icons.Filled.Close, tr(R.string.action_close), tint = c.text, modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(8.dp).size(22.dp))
                     }
-                    Text(tr(R.string.op_discover_sub), style = serif(15.sp, lineHeight = 21.sp).copy(fontStyle = FontStyle.Italic), color = c.dim, modifier = Modifier.widthIn(max = 1100.dp).fillMaxWidth())
+                    Text(tr(R.string.op_discover_sub), style = editorial(15.sp, lineHeight = 21.sp).copy(fontStyle = FontStyle.Italic), color = c.dim, modifier = Modifier.widthIn(max = 1100.dp).fillMaxWidth())
                 }
                 if (trending.isNotEmpty()) item("d-trend") {
                     Column(Modifier.widthIn(max = 1100.dp).fillMaxWidth()) { Trending(c, trending) { t -> actions.addTab(t); onTab(t); onClose() } }
@@ -373,7 +374,7 @@ private fun LazyListScope.followingTab(
     if (authors.isEmpty() && accounts.isEmpty()) item("f-empty") {
         Column(Modifier.widthIn(max = 1100.dp).fillMaxWidth().padding(vertical = 18.dp)) {
             Text("“", style = serif(64.sp, FontWeight.Bold, lineHeight = 50.sp), color = c.accent)
-            Text(tr(R.string.op_follow_empty), style = serif(19.sp, lineHeight = 27.sp).copy(fontStyle = FontStyle.Italic), color = c.text)
+            Text(tr(R.string.op_follow_empty), style = editorial(19.sp, lineHeight = 27.sp).copy(fontStyle = FontStyle.Italic), color = c.text)
         }
     }
     item("f-discover") {
@@ -609,7 +610,7 @@ private fun FillText(c: OpEdPalette, a: Article, modifier: Modifier, actions: Op
                 // pages fills the space; the text fades in over it when it arrives.
                 if (lines >= 2) androidx.compose.animation.Crossfade(!t.isNullOrEmpty(), label = "fill") { hasText ->
                     if (hasText) Text(
-                        t.orEmpty(), style = serif(14.sp, FontWeight.Normal, lineHeight = 20.sp), color = c.text.copy(alpha = 0.72f),
+                        t.orEmpty(), style = editorial(14.sp, FontWeight.Normal, lineHeight = 20.sp), color = c.text.copy(alpha = 0.72f),
                         maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
                     ) else MoreFrom(c, a, constraints.maxHeight, actions)
                 }
@@ -756,8 +757,8 @@ private fun StoryLead(c: OpEdPalette, a: Article, followed: Boolean, actions: Op
             Spacer(Modifier.height(10.dp))
             // A drop cap: the first letter set large in the accent, the paragraph beside it.
             Row {
-                Text(body.first().uppercase(), style = serif(50.sp, FontWeight.Bold, lineHeight = 48.sp), color = c.accent, modifier = Modifier.padding(end = 8.dp))
-                Text(body.drop(1), style = serif(15.5.sp, FontWeight.Normal, lineHeight = 23.sp), color = c.text, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                Text(body.first().uppercase(), style = editorial(50.sp, FontWeight.Bold, lineHeight = 48.sp), color = c.accent, modifier = Modifier.padding(end = 8.dp))
+                Text(body.drop(1), style = editorial(15.5.sp, FontWeight.Normal, lineHeight = 23.sp), color = c.text, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -777,7 +778,7 @@ private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: O
         }
         a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, style = serif(if (big) 15.sp else 13.5.sp, FontWeight.SemiBold, lineHeight = if (big) 21.sp else 19.sp), color = c.dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(it, style = editorial(if (big) 15.sp else 13.5.sp, FontWeight.SemiBold, lineHeight = if (big) 21.sp else 19.sp), color = c.dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         // The article's own text runs on into any space left; bylines sit level along the bottom.
         FillText(c, a, Modifier.weight(1f), actions)
@@ -795,7 +796,7 @@ private fun StoryColumn(c: OpEdPalette, a: Article, followed: Boolean, actions: 
         Headline(a.title, style = serif(18.sp, FontWeight.Bold, lineHeight = 23.sp), color = c.text, maxLines = 5)
         a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, style = serif(13.5.sp, FontWeight.Normal, lineHeight = 19.sp), color = c.dim, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            Text(it, style = editorial(13.5.sp, FontWeight.Normal, lineHeight = 19.sp), color = c.dim, maxLines = 5, overflow = TextOverflow.Ellipsis)
         }
         // The article's own text runs on into any space left; the byline sits on the box's bottom line.
         FillText(c, a, Modifier.weight(1f), actions)
@@ -813,7 +814,7 @@ private fun StoryFeature(c: OpEdPalette, a: Article, followed: Boolean, actions:
             Headline(a.title, style = serif(24.sp, FontWeight.Bold, lineHeight = 29.sp), color = c.text, maxLines = 5)
             a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
                 Spacer(Modifier.height(8.dp))
-                Text(it, style = serif(15.sp, FontWeight.Normal, lineHeight = 22.sp), color = c.text.copy(alpha = 0.85f), maxLines = 6, overflow = TextOverflow.Ellipsis)
+                Text(it, style = editorial(15.sp, FontWeight.Normal, lineHeight = 22.sp), color = c.text.copy(alpha = 0.85f), maxLines = 6, overflow = TextOverflow.Ellipsis)
             }
             // Beside a photo, the article's text runs on to the photo's foot.
             FillText(c, a, Modifier.weight(1f), actions)
@@ -838,7 +839,7 @@ private fun StoryFeature(c: OpEdPalette, a: Article, followed: Boolean, actions:
 private fun StoryQuote(c: OpEdPalette, a: Article, followed: Boolean, actions: OpinionActions) {
     Column(Modifier.fillMaxSize().storyAudio(a, outset = 14.dp).clickable { actions.openArticle(a) }) {
         Text("“", style = serif(54.sp, FontWeight.Bold, lineHeight = 54.sp), color = c.accent, modifier = Modifier.clearOfSpeaker(a).height(34.dp))
-        Headline(a.title, style = serif(19.sp, FontWeight.SemiBold, lineHeight = 25.sp).copy(fontStyle = FontStyle.Italic), color = c.text, maxLines = 6)
+        Headline(a.title, style = editorial(19.sp, FontWeight.SemiBold, lineHeight = 25.sp).copy(fontStyle = FontStyle.Italic), color = c.text, maxLines = 6)
         FillText(c, a, Modifier.weight(1f), actions)
         Spacer(Modifier.height(10.dp))
         Box(Modifier.width(36.dp).height(2.dp).background(c.accent))
@@ -927,7 +928,7 @@ private fun Header(c: OpEdPalette, refreshing: Boolean, onDiscover: () -> Unit, 
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.text))
         Spacer(Modifier.height(10.dp))
         Text(
-            tr(R.string.op_sub), style = serif(15.sp, lineHeight = 21.sp).copy(fontStyle = FontStyle.Italic), color = c.dim,
+            tr(R.string.op_sub), style = editorial(15.sp, lineHeight = 21.sp).copy(fontStyle = FontStyle.Italic), color = c.dim,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -1009,7 +1010,7 @@ private fun Rule(c: OpEdPalette, title: String) {
 
 @Composable
 private fun Status(c: OpEdPalette, text: String) =
-    Text(text, style = serif(15.sp).copy(fontStyle = FontStyle.Italic), color = c.dim, modifier = Modifier.padding(vertical = 18.dp))
+    Text(text, style = editorial(15.sp).copy(fontStyle = FontStyle.Italic), color = c.dim, modifier = Modifier.padding(vertical = 18.dp))
 
 @Composable
 private fun FollowChip(c: OpEdPalette, followed: Boolean, onClick: () -> Unit) {
@@ -1042,7 +1043,7 @@ private fun ColumnCard(c: OpEdPalette, a: Article, followed: Boolean, actions: O
         }
         a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, style = serif(14.sp, lineHeight = 20.sp), color = c.dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(it, style = editorial(14.sp, lineHeight = 20.sp), color = c.dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1109,7 +1110,7 @@ private fun PostCell(c: OpEdPalette, p: SocialPost, followed: Boolean, actions: 
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(p.text, style = serif(15.sp, FontWeight.Normal, lineHeight = 22.sp), color = c.text.copy(alpha = 0.88f), maxLines = 9, overflow = TextOverflow.Ellipsis)
+        Text(p.text, style = editorial(15.sp, FontWeight.Normal, lineHeight = 22.sp), color = c.text.copy(alpha = 0.88f), maxLines = 9, overflow = TextOverflow.Ellipsis)
         val link = p.linkUrl
         if (link != null) {
             Spacer(Modifier.height(10.dp))
@@ -1201,7 +1202,7 @@ private fun WriterRow(c: OpEdPalette, w: Writer, followed: Boolean, onFollow: ()
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(w.name, style = serif(16.sp, FontWeight.SemiBold).copy(fontStyle = FontStyle.Italic), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(w.name, style = editorial(16.sp, FontWeight.SemiBold).copy(fontStyle = FontStyle.Italic), color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOf(w.outlet, tr(R.string.op_pieces, w.count)).filter { it.isNotBlank() }.joinToString("  ·  "),
                 style = sans(11.sp), color = c.dim, maxLines = 1, overflow = TextOverflow.Ellipsis,

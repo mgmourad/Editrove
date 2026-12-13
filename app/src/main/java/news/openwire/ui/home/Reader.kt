@@ -704,7 +704,7 @@ internal fun ArticleBody(
                         Spacer(Modifier.width(16.dp))
                         Text(
                             quote,
-                            style = serif(20.sp, FontWeight.Normal, lineHeight = 26.sp).copy(fontStyle = FontStyle.Italic),
+                            style = editorial(20.sp, FontWeight.Normal, lineHeight = 26.sp).copy(fontStyle = FontStyle.Italic),
                             color = g.textPrimary.copy(alpha = 0.95f),
                         )
                     }
@@ -825,7 +825,7 @@ private fun DropCapParagraph(text: String) {
         Row {
             Text(
                 text.take(1),
-                style = serif(48.sp, FontWeight.Bold, lineHeight = 44.sp),
+                style = editorial(48.sp, FontWeight.Bold, lineHeight = 44.sp),
                 color = g.accent,
                 modifier = Modifier.padding(end = 10.dp, top = 2.dp),
             )

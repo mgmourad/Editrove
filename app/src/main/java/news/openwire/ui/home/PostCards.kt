@@ -79,7 +79,7 @@ fun PostCardGlass(p: SocialPost) {
         }
         if (p.text.isNotBlank()) {
             Spacer(Modifier.height(10.dp))
-            Text(p.text, style = serif(17.sp, lineHeight = 25.sp), color = g.textPrimary)
+            Text(p.text, style = editorial(17.sp, lineHeight = 25.sp), color = g.textPrimary)
         }
         if (p.media.isNotEmpty()) {
             Spacer(Modifier.height(12.dp))

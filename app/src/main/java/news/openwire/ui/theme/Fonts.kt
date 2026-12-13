@@ -79,8 +79,20 @@ val JetBrainsMonoFamily = FontFamily(
  * own voice. Newsreader keeps its place in the list and keeps the wordmark, which is drawn
  * from it by name and never follows this choice.
  */
-enum class PrimaryFont(val id: String, val label: String, @FontRes val res: Int, val minWeight: Int, val maxWeight: Int, val opsz: IntRange?) {
-    ANTON("", "Anton", R.font.anton, 400, 400, null),
+enum class PrimaryFont(
+    val id: String,
+    val label: String,
+    @FontRes val res: Int,
+    val minWeight: Int,
+    val maxWeight: Int,
+    val opsz: IntRange?,
+    /**
+     * A display face: one weight, no italic, and letterforms drawn for six words at thirty
+     * points. It sets headlines and nothing else — see [AppFonts.editorial].
+     */
+    val display: Boolean = false,
+) {
+    ANTON("", "Anton", R.font.anton, 400, 400, null, display = true),
     NEWSREADER("newsreader", "Newsreader", R.font.newsreader, 200, 800, 6..72),
     INSTRUMENT_SERIF("instrument_serif", "Instrument Serif", R.font.instrument_serif, 400, 400, null),
     FRAUNCES("fraunces", "Fraunces", R.font.fraunces, 100, 900, 9..144),
@@ -88,7 +100,7 @@ enum class PrimaryFont(val id: String, val label: String, @FontRes val res: Int,
     EB_GARAMOND("eb_garamond", "EB Garamond", R.font.eb_garamond, 400, 800, null),
     ZILLA_SLAB("zilla_slab", "Zilla Slab", R.font.zilla_slab_regular, 400, 700, null),
     LIBRE_FRANKLIN("libre_franklin", "Libre Franklin", R.font.libre_franklin, 100, 900, null),
-    BEBAS_NEUE("bebas_neue", "Bebas Neue", R.font.bebas_neue, 400, 400, null),
+    BEBAS_NEUE("bebas_neue", "Bebas Neue", R.font.bebas_neue, 400, 400, null, display = true),
     ;
 
     val family: FontFamily get() = family(AppFonts.boost)
@@ -321,6 +333,26 @@ object AppFonts {
     private val pairing = android.os.Build.VERSION.SDK_INT >= 29
 
     private val paired = HashMap<String, FontFamily>()
+
+    /**
+     * The reading serif: a standfirst, a pull quote, a drop cap, the italic line under a
+     * nameplate, an Opinion page's own voice. The reader's headline face sets these as well —
+     * unless it is a display face, and then it does not. Anton has one weight and no italic,
+     * and a pull quote set in it is not a style but a mistake; the headline stays theirs and
+     * the reading text falls back to Editrove's own serif.
+     */
+    val editorial: FontFamily get() {
+        if (!primary.display) return headline
+        val ar = arabicHeadline
+        val p = PrimaryFont.NEWSREADER
+        if (!pairing || ar == ArabicHeadlineFont.PHONE) return p.family
+        val b = boost
+        return synchronized(paired) {
+            paired.getOrPut("e:${p.name}:${ar.name}:$b") {
+                pairedFamily(latin = { w -> p.cut(w, b) }, latinItalic = null, arabic = { w -> ar.cut(w, b)!! })
+            }
+        }
+    }
 
     /** Headlines: the headline font, with the Arabic headline font for Arabic letters. */
     val headline: FontFamily get() {

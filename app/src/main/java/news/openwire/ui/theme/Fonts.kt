@@ -103,6 +103,14 @@ enum class PrimaryFont(
     BEBAS_NEUE("bebas_neue", "Bebas Neue", R.font.bebas_neue, 400, 400, null, display = true),
     ;
 
+    /**
+     * How much larger than the size asked for a headline is set in this face. Every face is
+     * normalised to one x-height, but width is not height: a condensed face fits more letters
+     * into a line and so reads smaller beside the text next to it. The condensed ones are given
+     * the room back; the rest get the small lift the paper wanted anyway.
+     */
+    val headroom: Float get() = if (display) 1.22f else 1.08f
+
     val family: FontFamily get() = family(AppFonts.boost)
 
     private val families = arrayOfNulls<FontFamily>(4)

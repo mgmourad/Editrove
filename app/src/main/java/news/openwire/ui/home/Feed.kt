@@ -131,8 +131,28 @@ fun TextStyle.reading(): TextStyle = copy(textDirection = androidx.compose.ui.te
 fun editorial(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp) =
     TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.editorial, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
 
-fun serif(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp) =
-    TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.headline, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+/**
+ * Below this, the headline face is setting a label — a section rule, a writer's name, a settings
+ * row — and is left at the size it was asked for. At or above it, it is setting a headline.
+ */
+private const val HEADLINE_FROM = 16f
+
+/**
+ * Headlines. A headline is set a little larger than the size asked for, by [PrimaryFont.headroom]:
+ * the sizes were drawn around Newsreader, and a face narrower than it reads smaller at the same
+ * point size however carefully its x-height was matched. Labels set in the same face are left alone.
+ */
+fun serif(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp): TextStyle {
+    val k = if (size.isSp && size.value >= HEADLINE_FROM) news.openwire.ui.theme.AppFonts.primary.headroom else 1f
+    return TextStyle(
+        fontFamily = news.openwire.ui.theme.AppFonts.headline,
+        fontSize = if (k == 1f) size else size * k,
+        fontWeight = weight,
+        lineHeight = if (k == 1f || !lineHeight.isSp) lineHeight else lineHeight * k,
+        letterSpacing = tracking,
+        textDirection = androidx.compose.ui.text.style.TextDirection.Content,
+    )
+}
 
 fun Article.publication(): String = (source ?: domain ?: "").uppercase()
 

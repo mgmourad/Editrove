@@ -1,0 +1,6 @@
+Editrove 0.9.13.2
+• Four more headline faces: Anton, Bebas Neue, Zilla Slab and Libre Franklin — each cut to the app's own optical size, so one size setting looks the same size in any of them.
+• Anton is Editrove's own headline face now, for anyone who has not chosen another. Newsreader keeps its place in the list, and keeps the wordmark.
+• Arabic starts in Alexandria for headlines and Rubik for article text, rather than in whatever the phone happens to have.
+• An Arabic story on the unfolded newspaper page opens at its right edge and is read leftwards.
+• The live bar stops pausing every time you scroll back to it.

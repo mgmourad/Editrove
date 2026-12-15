@@ -123,8 +123,53 @@ fun sans(size: TextUnit, weight: FontWeight = FontWeight.Normal, lineHeight: Tex
 /** Reading text (excerpts, decks, key points): Arabic sits on the right, whatever the app's language. */
 fun TextStyle.reading(): TextStyle = copy(textDirection = androidx.compose.ui.text.style.TextDirection.Content)
 
-fun serif(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp) =
-    TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.headline, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+/**
+ * The reading serif: standfirsts, pull quotes, drop caps, the italic lines a paper sets under
+ * its own name. The reader's headline face sets these too, unless it is a display face — see
+ * [news.openwire.ui.theme.AppFonts.editorial].
+ */
+fun editorial(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp) =
+    TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.editorial, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, lineHeightStyle = SnugLines, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+
+/**
+ * Below this, the headline face is setting a label — a section rule, a writer's name, a settings
+ * row — and is left at the size it was asked for. At or above it, it is setting a headline.
+ */
+private const val HEADLINE_FROM = 16f
+
+/**
+ * Headlines. A headline is set a little larger than the size asked for, by [PrimaryFont.headroom]:
+ * the sizes were drawn around Newsreader, and a face narrower than it reads smaller at the same
+ * point size however carefully its x-height was matched. Labels set in the same face are left alone.
+ */
+fun serif(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp): TextStyle {
+    val face = news.openwire.ui.theme.AppFonts.primary
+    val head = size.isSp && size.value >= HEADLINE_FROM
+    val pt = if (head) size.value * face.headroom else size.value
+    return TextStyle(
+        fontFamily = news.openwire.ui.theme.AppFonts.headline,
+        fontSize = pt.sp,
+        fontWeight = weight,
+        // Snug: the leading the style asked for, or this face's ceiling, whichever is less.
+        lineHeight = when {
+            !lineHeight.isSp -> lineHeight
+            !head -> lineHeight
+            else -> (pt * minOf(lineHeight.value / size.value, face.leading)).sp
+        },
+        letterSpacing = tracking,
+        // Not justified. A headline is a handful of words, and setting them out to both edges
+        // opens gaps you could park in; a headline fills its measure by being set large enough
+        // to, which is what headroom is for. The right-hand edge is left to fall where it falls.
+        lineHeightStyle = SnugLines,
+        textDirection = androidx.compose.ui.text.style.TextDirection.Content,
+    )
+}
+
+/** Lines that hug their letters: no half-line of air above the first or below the last. */
+internal val SnugLines = androidx.compose.ui.text.style.LineHeightStyle(
+    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+)
 
 fun Article.publication(): String = (source ?: domain ?: "").uppercase()
 
@@ -211,7 +256,7 @@ fun Masthead(edition: String, onEdition: () -> Unit, onSettings: () -> Unit, mod
             modifier = Modifier.padding(top = 6.dp),
         )
         slogan?.let {
-            Text(it, style = serif(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary, modifier = Modifier.padding(top = 4.dp))
+            Text(it, style = editorial(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -307,7 +352,7 @@ private fun PaperMasthead(edition: String, onEdition: () -> Unit, onSettings: ()
         slogan?.let {
             Spacer(Modifier.height(10.dp))
             Text(
-                it, style = serif(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary,
+                it, style = editorial(15.sp, FontWeight.Normal, lineHeight = 21.sp).copy(fontStyle = androidx.compose.ui.text.font.FontStyle.Italic), color = g.textSecondary,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -869,9 +914,17 @@ fun LiveTicker(items: List<TickerItem>, onOpen: (Article) -> Unit) {
     val goRight = leading?.article?.title?.let { RX_AR.containsMatchIn(it) } == true
     val density = androidx.compose.ui.platform.LocalDensity.current
     val speed = with(density) { TICKER_DP_PER_SEC.dp.toPx() }
+    // A pause belongs at the start and after a push, and nowhere else. The bar is an item in
+    // a scrolling feed: scrolled off and back it is built again, and the long settling pause
+    // meant for a finger leaving the strip was being served to a reader who had merely looked
+    // away — the bar stood still for the best part of two seconds every time it came back.
+    var pushed by remember { androidx.compose.runtime.mutableStateOf(false) }
+    LaunchedEffect(dragged) { if (dragged) pushed = true }
     LaunchedEffect(items, dragged, goRight) {
         if (dragged) return@LaunchedEffect
-        delay(if (listState.firstVisibleItemScrollOffset == 0 && listState.firstVisibleItemIndex == items.size * (LOOPS / 2)) 400 else 1800)
+        val atStart = listState.firstVisibleItemScrollOffset == 0 && listState.firstVisibleItemIndex == items.size * (LOOPS / 2)
+        delay(if (pushed) 1500L else if (atStart) 400L else 0L)
+        pushed = false
         var last = 0L
         while (isActive) {
             val t = androidx.compose.runtime.withFrameNanos { it }

@@ -428,6 +428,8 @@ internal fun ArticleBody(
      * keeps Editrove's own colours but is laid out as a page of a paper.
      */
     asPaper: Boolean = news.openwire.ui.theme.UiStyle.newspaper,
+    /** Told which way the story runs, once its own words say (the broadsheet turns with it). */
+    onDirection: ((Boolean) -> Unit)? = null,
 ) {
     val g = Glass
     val url = article.originalUrl ?: article.targetUrl ?: ""
@@ -557,7 +559,10 @@ internal fun ArticleBody(
             )
         }
 
-        // Reader-service pill: tells you how this story is unlocked and opens that page.
+        // Reader-service pill: tells you how this story is unlocked and opens that page. Without
+        // one there is nothing to put on this line, and the line is not kept: how long ago the
+        // story ran is set in the bar above, where there was room for it all along.
+        if (service != null) {
         Row(Modifier.fillMaxWidth().cascadeIn(1, settled), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -577,9 +582,6 @@ internal fun ArticleBody(
             }
         }
         }
-        // Without the top bar (folded): how long ago, across from the reader-service pill.
-        if (!showMetaBar) NewsProcessor.formatRelativeTime(article.publishedAt).takeIf { it.isNotBlank() }?.let {
-            Text(it, style = mono(11.sp, tracking = 0.04.em), color = g.textPrimary.copy(alpha = 0.6f), modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
         }
         }
 
@@ -628,8 +630,13 @@ internal fun ArticleBody(
                     style = sans(12.sp, FontWeight.SemiBold), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (shownContent?.author != null) (article.source ?: article.domain ?: "") else (article.domain ?: ""),
-                    style = sans(11.sp), color = g.textPrimary.copy(alpha = 0.6f), maxLines = 1,
+                    // Who ran it and how long ago, on one line under the byline. The age used to
+                    // have a band of its own above the headline, empty but for four characters.
+                    listOfNotNull(
+                        (if (shownContent?.author != null) (article.source ?: article.domain) else article.domain)?.takeIf { it.isNotBlank() },
+                        NewsProcessor.formatRelativeTime(article.publishedAt).takeIf { it.isNotBlank() },
+                    ).joinToString(" · "),
+                    style = sans(11.sp), color = g.textPrimary.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             // Optional: the same story as other newsrooms reported it (nothing is fetched until tapped).
@@ -702,7 +709,7 @@ internal fun ArticleBody(
                         Spacer(Modifier.width(16.dp))
                         Text(
                             quote,
-                            style = serif(20.sp, FontWeight.Normal, lineHeight = 26.sp).copy(fontStyle = FontStyle.Italic),
+                            style = editorial(20.sp, FontWeight.Normal, lineHeight = 26.sp).copy(fontStyle = FontStyle.Italic),
                             color = g.textPrimary.copy(alpha = 0.95f),
                         )
                     }
@@ -781,7 +788,7 @@ internal fun ArticleBody(
             article = article, content = shownContent, loading = state is BodyState.Loading && !columnsFromOthers,
             showFeatureImage = showFeatureImage,
             columnWidth = paperColumnWidth, columnHeight = paperColumnHeight,
-            furniture = furniture, tail = tailSection,
+            furniture = furniture, tail = tailSection, onDirection = onDirection,
         )
     } else {
         Column(Modifier.widthIn(max = 672.dp).fillMaxWidth().onSizeChanged { columnWidthDp = with(densityNow) { it.width.toDp().value.toInt() } }) {
@@ -823,7 +830,7 @@ private fun DropCapParagraph(text: String) {
         Row {
             Text(
                 text.take(1),
-                style = serif(48.sp, FontWeight.Bold, lineHeight = 44.sp),
+                style = editorial(48.sp, FontWeight.Bold, lineHeight = 44.sp),
                 color = g.accent,
                 modifier = Modifier.padding(end = 10.dp, top = 2.dp),
             )
@@ -1433,6 +1440,7 @@ private fun PaperStory(
     columnHeight: androidx.compose.ui.unit.Dp,
     furniture: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
     tail: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    onDirection: ((Boolean) -> Unit)? = null,
 ) {
     val text = remember(content) {
         buildString {
@@ -1444,6 +1452,9 @@ private fun PaperStory(
     val rtl = remember(text, article.title) {
         RX_RTL.containsMatchIn(article.title.take(40)) || RX_RTL.containsMatchIn(text.take(80))
     }
+    // The page around the columns turns with them: a broadsheet in Arabic opens at its right
+    // edge and is read leftwards, and only the story itself knows which it is.
+    LaunchedEffect(rtl) { onDirection?.invoke(rtl) }
     val gap = 18.dp * 2 + 1.dp
     // One column or two, decided by the photograph rather than by the page.
     //

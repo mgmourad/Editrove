@@ -262,11 +262,16 @@ private val RX_RTL_HEAD = Regex("[\\u0590-\\u08FF]")
 fun SettingHeadline(text: String, start: Boolean, size: androidx.compose.ui.unit.TextUnit, lineHeight: androidx.compose.ui.unit.TextUnit, color: Color, modifier: Modifier = Modifier) {
     val reduce = rememberReduceMotion()
     val words = remember(text) { text.split(' ').filter { it.isNotEmpty() } }
-    val boldStyle = remember(size, lineHeight) {
-        TextStyle(fontFamily = VariableType.headline(640, 72), fontWeight = FontWeight(640), fontSize = size, lineHeight = lineHeight, letterSpacing = (-0.01).em)
+    // This headline is set a word at a time, so it cannot go through serif(); it keeps the same
+    // rules by hand — the face's own size, and lines led close enough to read as one block.
+    val face = news.openwire.ui.theme.AppFonts.primary
+    val pt = size * face.headroom
+    val lead = androidx.compose.ui.unit.TextUnit.run { (pt.value * minOf(lineHeight.value / size.value, face.leading)).sp }
+    val boldStyle = remember(pt, lead, face) {
+        TextStyle(fontFamily = VariableType.headline(640, 72), fontWeight = FontWeight(640), fontSize = pt, lineHeight = lead, letterSpacing = (-0.01).em)
     }
-    val thinStyle = remember(size, lineHeight) {
-        TextStyle(fontFamily = VariableType.headline(220, 8), fontWeight = FontWeight(220), fontSize = size, lineHeight = lineHeight, letterSpacing = 0.05.em)
+    val thinStyle = remember(pt, lead, face) {
+        TextStyle(fontFamily = VariableType.headline(220, 8), fontWeight = FontWeight(220), fontSize = pt, lineHeight = lead, letterSpacing = 0.05.em)
     }
     // One clock for every word, read only in the draw phase.
     val clock = remember(text) { androidx.compose.runtime.mutableLongStateOf(if (reduce) Long.MAX_VALUE / 4 else -1L) }

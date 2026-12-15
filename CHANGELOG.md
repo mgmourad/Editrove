@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 0.9.13.2
+
+**Four more faces for a headline, Anton as the paper's own, and an Arabic page that opens on its right.**
+
+- **An Arabic story opens at its right edge.** The broadsheet already set its columns right to left; the page around them still began at the left, so an Arabic story opened at its last column and was read backwards. The page now turns with the story — which only the story's own words can say, so it begins the way the app reads and turns when the text arrives.
+- **The live bar stops pausing every time you come back to it.** It is an item in a scrolling feed: scrolled off and back it is built again, and the long settling pause meant for a finger leaving the strip was being served to a reader who had merely looked away. A pause belongs at the start and after a push, and nowhere else.
+- **Four more headline faces: Anton, Bebas Neue, Zilla Slab and Libre Franklin.** Each is cut to the app's own optical size, so the same size setting looks the same size in any of them — the two display faces are condensed and keep a larger body, as Instrument Serif already does.
+- **Anton is Editrove's own headline face now**, for anyone who has not chosen another. Newsreader keeps its place in the list, and keeps the wordmark: the paper's name is drawn from it by name and never follows this choice.
+- **Arabic starts in Alexandria and Rubik** — headlines and article text — rather than in whatever the phone happens to have. The phone's own Arabic font is still there, one chip along.
+
 ### 0.9.13.1
 
 **The nameplate fills its band, a line too long to fit reads itself out, and the light theme has something to look at.**

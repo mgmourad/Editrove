@@ -234,7 +234,11 @@ object HeadlineBrief {
     private fun rowLayout(context: Context): Int {
         val prefs = context.getSharedPreferences("openwire_appearance", Context.MODE_PRIVATE)
         return when (news.openwire.ui.theme.PrimaryFont.of(prefs.getString("font_primary", null))) {
+            news.openwire.ui.theme.PrimaryFont.ANTON -> R.layout.notif_brief_row_anton
             news.openwire.ui.theme.PrimaryFont.NEWSREADER -> R.layout.notif_brief_row_newsreader
+            news.openwire.ui.theme.PrimaryFont.ZILLA_SLAB -> R.layout.notif_brief_row_zilla
+            news.openwire.ui.theme.PrimaryFont.LIBRE_FRANKLIN -> R.layout.notif_brief_row_franklin
+            news.openwire.ui.theme.PrimaryFont.BEBAS_NEUE -> R.layout.notif_brief_row_bebas
             news.openwire.ui.theme.PrimaryFont.INSTRUMENT_SERIF -> R.layout.notif_brief_row_instrument
             news.openwire.ui.theme.PrimaryFont.FRAUNCES -> R.layout.notif_brief_row_fraunces
             news.openwire.ui.theme.PrimaryFont.PLAYFAIR -> R.layout.notif_brief_row_playfair

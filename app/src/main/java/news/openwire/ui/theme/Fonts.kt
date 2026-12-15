@@ -109,7 +109,18 @@ enum class PrimaryFont(
      * into a line and so reads smaller beside the text next to it. The condensed ones are given
      * the room back; the rest get the small lift the paper wanted anyway.
      */
-    val headroom: Float get() = if (display) 1.22f else 1.08f
+    val headroom: Float get() = if (display) 1.34f else 1.12f
+
+    /** Capital height as a share of the em, after the normaliser: how much of the size shows. */
+    val capShare: Float get() = if (display) 0.549f else 0.62f
+
+    /**
+     * The most a headline's lines may be set apart, as a share of its size. A display face is
+     * all capitals with nothing below the baseline, so the leading drawn for a serif with
+     * descenders opens a gutter between its lines; it is set solid, and the rest nearly so.
+     * Styles that ask for less than this keep what they asked for.
+     */
+    val leading: Float get() = if (display) 0.86f else 1.06f
 
     val family: FontFamily get() = family(AppFonts.boost)
 

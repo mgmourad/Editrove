@@ -90,6 +90,7 @@ import news.openwire.ui.home.ScrollingHeadline as Headline
 import news.openwire.ui.home.SourceLogo
 import news.openwire.ui.home.LocalArticleExcerpt
 import news.openwire.ui.home.mono
+import news.openwire.ui.home.reading
 import news.openwire.ui.home.sans
 import news.openwire.ui.home.editorial
 import news.openwire.ui.home.serif
@@ -610,7 +611,7 @@ private fun FillText(c: OpEdPalette, a: Article, modifier: Modifier, actions: Op
                 // pages fills the space; the text fades in over it when it arrives.
                 if (lines >= 2) androidx.compose.animation.Crossfade(!t.isNullOrEmpty(), label = "fill") { hasText ->
                     if (hasText) Text(
-                        t.orEmpty(), style = editorial(14.sp, FontWeight.Normal, lineHeight = 20.sp), color = c.text.copy(alpha = 0.72f),
+                        t.orEmpty(), style = sans(14.sp, FontWeight.Normal, lineHeight = 20.sp).reading(), color = c.text.copy(alpha = 0.72f),
                         maxLines = lines, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
                     ) else MoreFrom(c, a, constraints.maxHeight, actions)
                 }
@@ -758,7 +759,7 @@ private fun StoryLead(c: OpEdPalette, a: Article, followed: Boolean, actions: Op
             // A drop cap: the first letter set large in the accent, the paragraph beside it.
             Row {
                 Text(body.first().uppercase(), style = editorial(50.sp, FontWeight.Bold, lineHeight = 48.sp), color = c.accent, modifier = Modifier.padding(end = 8.dp))
-                Text(body.drop(1), style = editorial(15.5.sp, FontWeight.Normal, lineHeight = 23.sp), color = c.text, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                Text(body.drop(1), style = sans(15.5.sp, FontWeight.Normal, lineHeight = 23.sp).reading(), color = c.text, maxLines = 6, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -778,7 +779,7 @@ private fun StoryBrief(c: OpEdPalette, a: Article, followed: Boolean, actions: O
         }
         a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, style = editorial(if (big) 15.sp else 13.5.sp, FontWeight.SemiBold, lineHeight = if (big) 21.sp else 19.sp), color = c.dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(it, style = sans(if (big) 15.sp else 13.5.sp, FontWeight.SemiBold, lineHeight = if (big) 21.sp else 19.sp).reading(), color = c.dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         // The article's own text runs on into any space left; bylines sit level along the bottom.
         FillText(c, a, Modifier.weight(1f), actions)
@@ -796,7 +797,7 @@ private fun StoryColumn(c: OpEdPalette, a: Article, followed: Boolean, actions: 
         Headline(a.title, style = serif(18.sp, FontWeight.Bold, lineHeight = 23.sp), color = c.text, maxLines = 5)
         a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, style = editorial(13.5.sp, FontWeight.Normal, lineHeight = 19.sp), color = c.dim, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            Text(it, style = sans(13.5.sp, FontWeight.Normal, lineHeight = 19.sp).reading(), color = c.dim, maxLines = 5, overflow = TextOverflow.Ellipsis)
         }
         // The article's own text runs on into any space left; the byline sits on the box's bottom line.
         FillText(c, a, Modifier.weight(1f), actions)
@@ -814,7 +815,7 @@ private fun StoryFeature(c: OpEdPalette, a: Article, followed: Boolean, actions:
             Headline(a.title, style = serif(24.sp, FontWeight.Bold, lineHeight = 29.sp), color = c.text, maxLines = 5)
             a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
                 Spacer(Modifier.height(8.dp))
-                Text(it, style = editorial(15.sp, FontWeight.Normal, lineHeight = 22.sp), color = c.text.copy(alpha = 0.85f), maxLines = 6, overflow = TextOverflow.Ellipsis)
+                Text(it, style = sans(15.sp, FontWeight.Normal, lineHeight = 22.sp).reading(), color = c.text.copy(alpha = 0.85f), maxLines = 6, overflow = TextOverflow.Ellipsis)
             }
             // Beside a photo, the article's text runs on to the photo's foot.
             FillText(c, a, Modifier.weight(1f), actions)
@@ -1043,7 +1044,7 @@ private fun ColumnCard(c: OpEdPalette, a: Article, followed: Boolean, actions: O
         }
         a.summary?.takeIf { it.isNotBlank() && it != a.title }?.let {
             Spacer(Modifier.height(6.dp))
-            Text(it, style = editorial(14.sp, lineHeight = 20.sp), color = c.dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            Text(it, style = sans(14.sp, lineHeight = 20.sp).reading(), color = c.dim, maxLines = 3, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1110,7 +1111,7 @@ private fun PostCell(c: OpEdPalette, p: SocialPost, followed: Boolean, actions: 
             }
         }
         Spacer(Modifier.height(10.dp))
-        Text(p.text, style = editorial(15.sp, FontWeight.Normal, lineHeight = 22.sp), color = c.text.copy(alpha = 0.88f), maxLines = 9, overflow = TextOverflow.Ellipsis)
+        Text(p.text, style = sans(15.sp, FontWeight.Normal, lineHeight = 22.sp).reading(), color = c.text.copy(alpha = 0.88f), maxLines = 9, overflow = TextOverflow.Ellipsis)
         val link = p.linkUrl
         if (link != null) {
             Spacer(Modifier.height(10.dp))

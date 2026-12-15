@@ -559,7 +559,10 @@ internal fun ArticleBody(
             )
         }
 
-        // Reader-service pill: tells you how this story is unlocked and opens that page.
+        // Reader-service pill: tells you how this story is unlocked and opens that page. Without
+        // one there is nothing to put on this line, and the line is not kept: how long ago the
+        // story ran is set in the bar above, where there was room for it all along.
+        if (service != null) {
         Row(Modifier.fillMaxWidth().cascadeIn(1, settled), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.foundation.layout.FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -579,9 +582,6 @@ internal fun ArticleBody(
             }
         }
         }
-        // Without the top bar (folded): how long ago, across from the reader-service pill.
-        if (!showMetaBar) NewsProcessor.formatRelativeTime(article.publishedAt).takeIf { it.isNotBlank() }?.let {
-            Text(it, style = mono(11.sp, tracking = 0.04.em), color = g.textPrimary.copy(alpha = 0.6f), modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
         }
         }
 
@@ -630,8 +630,13 @@ internal fun ArticleBody(
                     style = sans(12.sp, FontWeight.SemiBold), color = g.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    if (shownContent?.author != null) (article.source ?: article.domain ?: "") else (article.domain ?: ""),
-                    style = sans(11.sp), color = g.textPrimary.copy(alpha = 0.6f), maxLines = 1,
+                    // Who ran it and how long ago, on one line under the byline. The age used to
+                    // have a band of its own above the headline, empty but for four characters.
+                    listOfNotNull(
+                        (if (shownContent?.author != null) (article.source ?: article.domain) else article.domain)?.takeIf { it.isNotBlank() },
+                        NewsProcessor.formatRelativeTime(article.publishedAt).takeIf { it.isNotBlank() },
+                    ).joinToString(" · "),
+                    style = sans(11.sp), color = g.textPrimary.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
             // Optional: the same story as other newsrooms reported it (nothing is fetched until tapped).

@@ -129,7 +129,7 @@ fun TextStyle.reading(): TextStyle = copy(textDirection = androidx.compose.ui.te
  * [news.openwire.ui.theme.AppFonts.editorial].
  */
 fun editorial(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp) =
-    TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.editorial, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
+    TextStyle(fontFamily = news.openwire.ui.theme.AppFonts.editorial, fontSize = size, fontWeight = weight, lineHeight = lineHeight, letterSpacing = tracking, lineHeightStyle = SnugLines, textDirection = androidx.compose.ui.text.style.TextDirection.Content)
 
 /**
  * Below this, the headline face is setting a label — a section rule, a writer's name, a settings
@@ -143,16 +143,33 @@ private const val HEADLINE_FROM = 16f
  * point size however carefully its x-height was matched. Labels set in the same face are left alone.
  */
 fun serif(size: TextUnit, weight: FontWeight = FontWeight.Bold, lineHeight: TextUnit = TextUnit.Unspecified, tracking: TextUnit = 0.sp): TextStyle {
-    val k = if (size.isSp && size.value >= HEADLINE_FROM) news.openwire.ui.theme.AppFonts.primary.headroom else 1f
+    val face = news.openwire.ui.theme.AppFonts.primary
+    val head = size.isSp && size.value >= HEADLINE_FROM
+    val pt = if (head) size.value * face.headroom else size.value
     return TextStyle(
         fontFamily = news.openwire.ui.theme.AppFonts.headline,
-        fontSize = if (k == 1f) size else size * k,
+        fontSize = pt.sp,
         fontWeight = weight,
-        lineHeight = if (k == 1f || !lineHeight.isSp) lineHeight else lineHeight * k,
+        // Snug: the leading the style asked for, or this face's ceiling, whichever is less.
+        lineHeight = when {
+            !lineHeight.isSp -> lineHeight
+            !head -> lineHeight
+            else -> (pt * minOf(lineHeight.value / size.value, face.leading)).sp
+        },
         letterSpacing = tracking,
+        // Not justified. A headline is a handful of words, and setting them out to both edges
+        // opens gaps you could park in; a headline fills its measure by being set large enough
+        // to, which is what headroom is for. The right-hand edge is left to fall where it falls.
+        lineHeightStyle = SnugLines,
         textDirection = androidx.compose.ui.text.style.TextDirection.Content,
     )
 }
+
+/** Lines that hug their letters: no half-line of air above the first or below the last. */
+internal val SnugLines = androidx.compose.ui.text.style.LineHeightStyle(
+    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
+    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both,
+)
 
 fun Article.publication(): String = (source ?: domain ?: "").uppercase()
 
